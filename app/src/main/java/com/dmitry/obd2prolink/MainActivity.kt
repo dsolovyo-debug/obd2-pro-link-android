@@ -17,6 +17,7 @@ import android.webkit.JavascriptInterface
 import android.webkit.WebSettings
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.FrameLayout
@@ -44,6 +45,11 @@ class MainActivity : AppCompatActivity() {
     ) { results ->
         val granted = results.values.count { it }
         Toast.makeText(this, "Granted $granted/${results.size} permissions", Toast.LENGTH_SHORT).show()
+        if (pendingStartAfterPerms) {
+            pendingStartAfterPerms = false
+            if (hasBluetoothPermissions()) startCaptureService()
+            else Toast.makeText(this, "Nearby devices permission is needed to connect to IOS-Vlink", Toast.LENGTH_LONG).show()
+        }
     }
 
     @SuppressLint("SetJavaScriptEnabled")
@@ -65,7 +71,18 @@ class MainActivity : AppCompatActivity() {
         // UI source (2026-11-29): the old obd2-pro-link GitHub Pages site was deleted, so the app no
         // longer depends on any website. It shows the newest UI it has (downloaded copy or the one
         // bundled in the APK) and quietly checks this repo for a newer index.html in the background.
-        webView.webViewClient = WebViewClient()
+        // Serve the UI from a private https address inside the app (never goes to the network), so the
+        // page gets a normal secure origin: localStorage works and startup code runs as it did on Pages.
+        webView.webViewClient = object : WebViewClient() {
+            override fun shouldInterceptRequest(view: WebView?, request: WebResourceRequest?): WebResourceResponse? {
+                val u = request?.url ?: return null
+                if (u.host == UI_HOST && u.path == UI_PATH) {
+                    val bytes = currentUiHtml().toByteArray(Charsets.UTF_8)
+                    return WebResourceResponse("text/html", "UTF-8", java.io.ByteArrayInputStream(bytes))
+                }
+                return null
+            }
+        }
         webView.settings.apply {
             javaScriptEnabled = true
             domStorageEnabled = true
@@ -77,8 +94,27 @@ class MainActivity : AppCompatActivity() {
         webView.addJavascriptInterface(AndroidObdBridge(), "AndroidObd")
         loadUi()
         refreshUiInBackground()
+        if (!hasBluetoothPermissions()) requestRequiredPermissions()
 
         checkDriveHealthAndFlush()
+    }
+
+    @Volatile private var pendingStartAfterPerms = false
+
+    private fun hasBluetoothPermissions(): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return true
+        return listOf(Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT).all {
+            ContextCompat.checkSelfPermission(this, it) == android.content.pm.PackageManager.PERMISSION_GRANTED
+        }
+    }
+
+    private fun startCaptureService() {
+        val intent = Intent(this, ObdCaptureService::class.java).apply {
+            action = ObdCaptureService.ACTION_START
+            putExtra("trigger_device", "Manual")
+        }
+        runCatching { ContextCompat.startForegroundService(this, intent) }
+            .onFailure { Toast.makeText(this, "Couldn't start capture: ${it.message}", Toast.LENGTH_LONG).show() }
     }
 
     private fun requestRequiredPermissions() {
@@ -121,7 +157,8 @@ class MainActivity : AppCompatActivity() {
     // ---- Self-updating web UI (no GitHub Pages needed) ----
     private val remoteUiUrl =
         "https://raw.githubusercontent.com/dsolovyo-debug/obd2-pro-link-android/main/app/src/main/assets/index.html"
-    private val uiBaseUrl = "file:///android_asset/"
+    private val UI_HOST = "appassets.androidplatform.net"   // reserved by Android for in-app content
+    private val UI_PATH = "/ui/index.html"
 
     private fun cachedUiFile(): java.io.File = java.io.File(filesDir, "ui/index.html")
 
@@ -147,7 +184,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun loadUi() {
-        webView.loadDataWithBaseURL(uiBaseUrl, currentUiHtml(), "text/html", "UTF-8", null)
+        webView.loadUrl("https://$UI_HOST$UI_PATH")
     }
 
     private fun refreshUiInBackground() {
@@ -186,12 +223,14 @@ class MainActivity : AppCompatActivity() {
         @JavascriptInterface
         fun startCapture() {
             runOnUiThread {
-                requestRequiredPermissions()
-                val intent = Intent(this@MainActivity, ObdCaptureService::class.java).apply {
-                    action = ObdCaptureService.ACTION_START
-                    putExtra("trigger_device", "Manual")
+                if (!hasBluetoothPermissions()) {
+                    // After a reinstall Android resets permissions; starting the service without them fails silently.
+                    pendingStartAfterPerms = true
+                    requestRequiredPermissions()
+                    Toast.makeText(this@MainActivity, "Allow Nearby devices, then capture starts", Toast.LENGTH_LONG).show()
+                    return@runOnUiThread
                 }
-                ContextCompat.startForegroundService(this@MainActivity, intent)
+                startCaptureService()
             }
         }
 

@@ -2259,7 +2259,7 @@
 
     function renderDtcs() {
       const box = document.getElementById('dtcListContainer');
-      document.getElementById('dtcCountPill').textContent = state.dtcs.length;
+      const dtcPill = document.getElementById('dtcCountPill'); if (dtcPill) dtcPill.textContent = state.dtcs.length;
       document.getElementById('dtcStoredCount').textContent = state.dtcs.length;
       document.getElementById('homeDtcCount').textContent = state.dtcScanned ? state.dtcs.length : '--';
       if (!state.dtcScanned) {
