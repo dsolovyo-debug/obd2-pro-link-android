@@ -62,19 +62,10 @@ class MainActivity : AppCompatActivity() {
 
         webView = findViewById(R.id.webView)
         webView.setBackgroundColor(Color.parseColor("#0A0F1D"))
-        val liveUrl = "https://dsolovyo-debug.github.io/obd2-pro-link/?t=" + (System.currentTimeMillis() / 60000L)
-        val offlineFallbackUrl = "file:///android_asset/index.html"
-        webView.webViewClient = object : WebViewClient() {
-            override fun onReceivedError(
-                view: WebView?,
-                request: WebResourceRequest?,
-                error: WebResourceError?
-            ) {
-                if (request?.isForMainFrame == true && request.url.toString().startsWith("https://")) {
-                    view?.loadUrl(offlineFallbackUrl)
-                }
-            }
-        }
+        // UI source (2026-11-29): the old obd2-pro-link GitHub Pages site was deleted, so the app no
+        // longer depends on any website. It shows the newest UI it has (downloaded copy or the one
+        // bundled in the APK) and quietly checks this repo for a newer index.html in the background.
+        webView.webViewClient = WebViewClient()
         webView.settings.apply {
             javaScriptEnabled = true
             domStorageEnabled = true
@@ -84,7 +75,8 @@ class MainActivity : AppCompatActivity() {
             mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
         }
         webView.addJavascriptInterface(AndroidObdBridge(), "AndroidObd")
-        webView.loadUrl(liveUrl)
+        loadUi()
+        refreshUiInBackground()
 
         checkDriveHealthAndFlush()
     }
@@ -123,6 +115,67 @@ class MainActivity : AppCompatActivity() {
             if (health.ok) {
                 DriveSyncManager.flushQueue(this@MainActivity, db)
             }
+        }
+    }
+
+    // ---- Self-updating web UI (no GitHub Pages needed) ----
+    private val remoteUiUrl =
+        "https://raw.githubusercontent.com/dsolovyo-debug/obd2-pro-link-android/main/app/src/main/assets/index.html"
+    private val uiBaseUrl = "file:///android_asset/"
+
+    private fun cachedUiFile(): java.io.File = java.io.File(filesDir, "ui/index.html")
+
+    private fun appVersionCode(): Long = try {
+        val info = packageManager.getPackageInfo(packageName, 0)
+        if (Build.VERSION.SDK_INT >= 28) info.longVersionCode else @Suppress("DEPRECATION") info.versionCode.toLong()
+    } catch (e: Exception) { 0L }
+
+    private fun looksLikeUi(html: String): Boolean =
+        html.length > 20000 && html.contains("</html>", ignoreCase = true)
+
+    /** Newest usable UI: the downloaded copy if it was saved by this APK version, else the bundled asset. */
+    private fun currentUiHtml(): String {
+        val f = cachedUiFile()
+        val stamp = java.io.File(filesDir, "ui/version.txt")
+        try {
+            if (f.exists() && stamp.exists() && stamp.readText().trim() == appVersionCode().toString()) {
+                val html = f.readText()
+                if (looksLikeUi(html)) return html
+            }
+        } catch (_: Exception) { }
+        return assets.open("index.html").bufferedReader().use { it.readText() }
+    }
+
+    private fun loadUi() {
+        webView.loadDataWithBaseURL(uiBaseUrl, currentUiHtml(), "text/html", "UTF-8", null)
+    }
+
+    private fun refreshUiInBackground() {
+        uiScope.launch {
+            val fresh = withContext(Dispatchers.IO) {
+                try {
+                    val conn = java.net.URL(remoteUiUrl + "?t=" + (System.currentTimeMillis() / 60000L))
+                        .openConnection() as java.net.HttpURLConnection
+                    conn.connectTimeout = 8000
+                    conn.readTimeout = 15000
+                    conn.useCaches = false
+                    try {
+                        if (conn.responseCode == 200) conn.inputStream.bufferedReader().use { it.readText() } else null
+                    } finally { conn.disconnect() }
+                } catch (e: Exception) { null }
+            } ?: return@launch
+            if (!looksLikeUi(fresh) || fresh == currentUiHtml()) return@launch
+            withContext(Dispatchers.IO) {
+                try {
+                    val f = cachedUiFile()
+                    f.parentFile?.mkdirs()
+                    val tmp = java.io.File(f.parentFile, "index.html.tmp")
+                    tmp.writeText(fresh)
+                    tmp.renameTo(f)
+                    java.io.File(filesDir, "ui/version.txt").writeText(appVersionCode().toString())
+                } catch (_: Exception) { }
+            }
+            Toast.makeText(this@MainActivity, "Dashboard updated - reopen the app to use it", Toast.LENGTH_SHORT).show()
         }
     }
 

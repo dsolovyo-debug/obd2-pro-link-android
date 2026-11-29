@@ -11,11 +11,30 @@ android {
         applicationId = "com.dmitry.obd2prolink"
         minSdk = 26
         targetSdk = 35
-        versionCode = 7
-        versionName = "3.3.0"
+        // CI passes -PciVersionCode / -PciVersionName so every build installs as an update.
+        versionCode = (project.findProperty("ciVersionCode") as String?)?.toIntOrNull() ?: 7
+        versionName = (project.findProperty("ciVersionName") as String?) ?: "3.3.0"
+    }
+
+    // Permanent signing key, supplied only by GitHub Actions secrets (never stored in the repo).
+    // Without the secrets the build falls back to the throwaway debug key, as before.
+    val keystorePath = System.getenv("ANDROID_KEYSTORE_FILE")
+    val hasPermanentKey = !keystorePath.isNullOrBlank() && file(keystorePath).exists()
+    signingConfigs {
+        if (hasPermanentKey) {
+            create("permanent") {
+                storeFile = file(keystorePath!!)
+                storePassword = System.getenv("ANDROID_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("ANDROID_KEY_ALIAS")
+                keyPassword = System.getenv("ANDROID_KEY_PASSWORD")
+            }
+        }
     }
 
     buildTypes {
+        debug {
+            if (hasPermanentKey) signingConfig = signingConfigs.getByName("permanent")
+        }
         release {
             isMinifyEnabled = false
             proguardFiles(

@@ -11,6 +11,8 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
+    env:
+      KS_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -26,8 +28,22 @@ jobs:
         with:
           gradle-version: '8.7'
 
-      - name: Build Debug APK (ready to install on Galaxy S25)
-        run: gradle assembleDebug --no-daemon
+      - name: Restore permanent signing key (if the secrets are set)
+        if: env.KS_B64 != ''
+        run: |
+          echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/obd2prolink.jks"
+          echo "ANDROID_KEYSTORE_FILE=$RUNNER_TEMP/obd2prolink.jks" >> "$GITHUB_ENV"
+
+      - name: Build APK (signed with the permanent key when available)
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          gradle assembleDebug --no-daemon \
+            -PciVersionCode=$((100 + GITHUB_RUN_NUMBER)) \
+            -PciVersionName=3.3.$GITHUB_RUN_NUMBER
+          if [ -n "$ANDROID_KEYSTORE_FILE" ]; then echo "Signed with permanent key"; else echo "::warning::Signed with throwaway debug key (add ANDROID_KEYSTORE_* secrets)"; fi
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
@@ -41,7 +57,7 @@ jobs:
           tag_name: latest
           name: OBD2 Pro Link Android (Latest APK)
           body: |
-            Automated cloud build of **OBD2 Pro Link** for Samsung Galaxy S25 (Android 15).
+            Automated cloud build of **OBD2 Pro Link** for Android 8+ phones (Galaxy S25, S21/S22 and others).
             Download `app-debug.apk` on your phone to install or update.
           files: app/build/outputs/apk/debug/app-debug.apk
           make_latest: true
