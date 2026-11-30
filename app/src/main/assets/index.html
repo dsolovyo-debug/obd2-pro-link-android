@@ -618,33 +618,14 @@
 
     <!-- ==================== VIEW 6: FLEET, SERVICE, UDS MODULES & LOGS ==================== -->
     <section id="view-fleet" class="view-panel hidden space-y-4">
-      <!-- One-Tap App Update & Sync Card -->
-      <div class="rounded-2xl bg-gradient-to-r from-emerald-950/50 to-slate-900 border border-emerald-500/30 p-4 flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 class="text-sm font-bold text-white">App Update &amp; Sync (OBD2 Pro Link)</h2>
-          <p class="text-xs text-slate-300">Pulls the latest GitHub APK release &amp; UI directly. On Galaxy S25, pause Auto Blocker for 30m before tapping Update.</p>
-        </div>
-        <button id="fleetApkUpdateBtn" type="button" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white shadow-sm whitespace-nowrap transition">
-          <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-          <span>Sync &amp; Update APK</span>
-        </button>
-      </div>
-
-      <!-- Fleet Subtab A: UDS Extended Modules -->
-      <div id="fleet-sub-modules" class="fleet-sub-panel rounded-2xl bg-[#111827] border border-slate-800 p-4 sm:p-5 space-y-4">
-        <div class="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h2 class="text-base font-bold text-white">Auto-Monitored Car Sensors (All 4 Cars)</h2>
-            <p class="text-xs text-slate-400">Automatically polled every 30s for whichever car is connected and logged to Google Drive — no manual polling needed</p>
-          </div>
-          <div id="moduleVehicleFilter" class="flex flex-wrap gap-1.5"></div>
-        </div>
-        <div id="moduleProtocolBanner" class="rounded-xl bg-slate-900/90 border border-slate-800 p-3.5 text-xs text-slate-300"></div>
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-3" id="extendedPidsGrid"></div>
+      <div class="flex items-center gap-1.5 overflow-x-auto pb-1">
+        <button type="button" data-fleet-sub="specs" class="subtab-btn active shrink-0 px-3 py-1.5 rounded-lg text-xs font-semibold border border-slate-800 text-slate-300">Vehicle Specs &amp; Drive Sync</button>
+        <button type="button" data-fleet-sub="service" class="subtab-btn shrink-0 px-3 py-1.5 rounded-lg text-xs font-semibold border border-slate-800 text-slate-300">Service &amp; Bi-Directional Guide</button>
+        <button type="button" data-fleet-sub="logs" class="subtab-btn shrink-0 px-3 py-1.5 rounded-lg text-xs font-semibold border border-slate-800 text-slate-300">Session Logs &amp; Terminal</button>
       </div>
 
       <!-- Fleet Subtab B: Service Resets & Bi-Directional Capability Matrix -->
-      <div id="fleet-sub-service" class="fleet-sub-panel rounded-2xl bg-[#111827] border border-slate-800 p-4 sm:p-5 space-y-4">
+      <div id="fleet-sub-service" class="fleet-sub-panel hidden rounded-2xl bg-[#111827] border border-slate-800 p-4 sm:p-5 space-y-4">
         <div>
           <h2 class="text-base font-bold text-white">Pro Service Resets &amp; Bi-Directional Capability Matrix</h2>
           <p class="text-xs text-slate-400">Honest breakdown of what Vgate iCar Pro BLE can do live vs. OEM seed-key routines that require ICON T10 / TopScan</p>
@@ -740,10 +721,21 @@
           </div>
           <div id="driveSyncStatusLine" class="text-xs font-mono text-slate-400">Status: Ready</div>
         </div>
+
+        <div class="pt-4 border-t border-slate-800 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h3 class="text-sm font-semibold text-white">App Update &amp; Sync</h3>
+            <p class="text-xs text-slate-400">Pulls the latest GitHub APK release &amp; UI directly. Pause Samsung Auto Blocker for 30m before installing a new APK.</p>
+          </div>
+          <button id="fleetApkUpdateBtn" type="button" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white shadow-sm whitespace-nowrap transition">
+            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+            <span>Sync &amp; Update APK</span>
+          </button>
+        </div>
       </div>
 
       <!-- Fleet Subtab D: Logs & ELM327 Terminal -->
-      <div id="fleet-sub-logs" class="fleet-sub-panel space-y-4">
+      <div id="fleet-sub-logs" class="fleet-sub-panel hidden space-y-4">
         <div class="rounded-2xl bg-[#111827] border border-slate-800 p-4 sm:p-5 space-y-3">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <div>
