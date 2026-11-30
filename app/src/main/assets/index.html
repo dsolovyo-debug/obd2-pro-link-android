@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#080c15" />
   <link rel="manifest" href="manifest.json" />
   <link rel="icon" type="image/svg+xml" href="icon.svg" />
-  <title>OBD2 Pro Link v3.5 — ICON T10 Deep Diagnostics</title>
+  <title>OBD2 Pro Link v3.6 — ICON T10 Deep Diagnostics</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
@@ -451,11 +451,8 @@
 
     <!-- ==================== VIEW 4: DIAGNOSTICS SUITE (MODES 01-0A) ==================== -->
     <section id="view-diag" class="view-panel hidden space-y-4">
-      <div class="flex items-center gap-1.5 overflow-x-auto pb-1">
-        <button type="button" data-diag-sub="dtc" class="subtab-btn active shrink-0 px-3 py-1.5 rounded-lg text-xs font-semibold border border-slate-800 text-slate-300">Trouble Codes (03/07/0A)</button>
-        <button type="button" data-diag-sub="im" class="subtab-btn shrink-0 px-3 py-1.5 rounded-lg text-xs font-semibold border border-slate-800 text-slate-300">Smog / I/M Readiness (0101)</button>
-        <button type="button" data-diag-sub="freeze" class="subtab-btn shrink-0 px-3 py-1.5 rounded-lg text-xs font-semibold border border-slate-800 text-slate-300">Freeze Frame (Mode 02)</button>
-        <button type="button" data-diag-sub="mode06" class="subtab-btn shrink-0 px-3 py-1.5 rounded-lg text-xs font-semibold border border-slate-800 text-slate-300">On-Board Tests (Mode 06)</button>
+      <div class="rounded-xl bg-cyan-500/10 border border-cyan-500/30 px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs">
+        <span class="text-cyan-200"><strong>Auto-Diagnostic Monitors Active:</strong> Fault codes, Freeze Frame (on fault), Smog Readiness, and Mode 06 misfires scan automatically on connect &amp; every 2 minutes.</span>
       </div>
 
       <!-- Subtab A: DTCs -->
@@ -492,7 +489,7 @@
       </div>
 
       <!-- Subtab B: I/M Readiness (Mode 01 PID 01) -->
-      <div id="diag-sub-im" class="diag-sub-panel hidden rounded-2xl bg-[#111827] border border-slate-800 p-4 sm:p-5 space-y-4">
+      <div id="diag-sub-im" class="diag-sub-panel rounded-2xl bg-[#111827] border border-slate-800 p-4 sm:p-5 space-y-4">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h2 class="text-base font-bold text-white">I/M Emissions Readiness (Smog Check)</h2>
@@ -500,12 +497,12 @@
           </div>
           <button id="scanImBtn" type="button" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-cyan-600 hover:bg-cyan-500 text-white">Check Readiness (0101)</button>
         </div>
-        <div id="imSummaryBanner" class="rounded-xl bg-slate-900/80 border border-slate-800 p-3 text-xs text-slate-300">Connect and tap <strong>Check Readiness (0101)</strong> to inspect state emissions monitors.</div>
+        <div id="imSummaryBanner" class="rounded-xl bg-slate-900/80 border border-slate-800 p-3 text-xs text-slate-300">Populates automatically when connected (refreshes every 2 minutes).</div>
         <div id="imMonitorsGrid" class="grid grid-cols-2 sm:grid-cols-4 gap-2.5"></div>
       </div>
 
       <!-- Subtab C: Freeze Frame (Mode 02) -->
-      <div id="diag-sub-freeze" class="diag-sub-panel hidden rounded-2xl bg-[#111827] border border-slate-800 p-4 sm:p-5 space-y-4">
+      <div id="diag-sub-freeze" class="diag-sub-panel rounded-2xl bg-[#111827] border border-slate-800 p-4 sm:p-5 space-y-4">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h2 class="text-base font-bold text-white">Freeze Frame Snapshot (Mode 02)</h2>
@@ -519,7 +516,7 @@
       </div>
 
       <!-- Subtab D: Mode 06 On-Board Monitoring -->
-      <div id="diag-sub-mode06" class="diag-sub-panel hidden rounded-2xl bg-[#111827] border border-slate-800 p-4 sm:p-5 space-y-4">
+      <div id="diag-sub-mode06" class="diag-sub-panel rounded-2xl bg-[#111827] border border-slate-800 p-4 sm:p-5 space-y-4">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h2 class="text-base font-bold text-white">Mode 06 On-Board Test Results</h2>
@@ -3187,6 +3184,52 @@
           }
           if (snap.extraSensors) {
             state.extraSensors = snap.extraSensors;
+          }
+          if (snap.diag && snap.diag.ts) {
+            const dg = snap.diag;
+            const dtcArr = Array.isArray(dg.dtcs) ? dg.dtcs : [];
+            const milEl = document.getElementById('milStatusVal');
+            const cntEl = document.getElementById('dtcStoredCount');
+            const tsEl = document.getElementById('dtcLastScan');
+            const homeDtc = document.getElementById('homeDtcCount');
+            const homeIm = document.getElementById('homeImStatus');
+            if (cntEl) cntEl.textContent = String(dtcArr.length);
+            if (homeDtc) homeDtc.textContent = String(dtcArr.length);
+            if (tsEl) tsEl.textContent = dg.ts;
+            if (dg.im) {
+              if (milEl) {
+                milEl.textContent = dg.im.milOn ? 'MIL ON' : 'MIL OFF';
+                milEl.className = 'text-sm sm:text-base font-bold font-mono mt-0.5 ' + (dg.im.milOn ? 'text-rose-400' : 'text-emerald-400');
+              }
+              if (homeIm) homeIm.textContent = `${dg.im.readyCount}/${dg.im.supportedCount} Ready`;
+              const imBanner = document.getElementById('imSummaryBanner');
+              if (imBanner) imBanner.innerHTML = `<strong>Auto-Scanned (${dg.ts}):</strong> ${dg.im.readyCount}/${dg.im.supportedCount} emissions monitors READY | MIL: <strong>${dg.im.milOn ? 'ON' : 'OFF'}</strong>`;
+              const imGrid = document.getElementById('imMonitorsGrid');
+              if (imGrid && dg.im.monitors) {
+                imGrid.innerHTML = Object.entries(dg.im.monitors).map(([k, v]) => `
+                  <div class="rounded-xl bg-slate-900/80 border ${v === 'READY' ? 'border-emerald-500/40' : 'border-amber-500/40'} p-2.5 flex items-center justify-between gap-2">
+                    <span class="text-xs text-slate-200">${k}</span>
+                    <span class="text-[10px] font-mono font-bold ${v === 'READY' ? 'text-emerald-300' : 'text-amber-300'}">${v}</span>
+                  </div>
+                `).join('');
+              }
+            }
+            const ffBox = document.getElementById('freezeFrameGrid') || document.getElementById('freezeFrameOutput');
+            if (ffBox) {
+              if (dg.freezeFrame) {
+                ffBox.innerHTML = Object.entries(dg.freezeFrame).map(([k, v]) =>
+                  `<div class="rounded-lg bg-slate-900 border border-amber-500/30 p-2 text-xs font-mono"><span class="text-slate-400 uppercase">${k}:</span> <span class="text-white">${v}</span></div>`
+                ).join('');
+              } else {
+                ffBox.innerHTML = '<div class="text-xs text-emerald-300">No active fault codes — Freeze Frame triggers automatically if a fault occurs.</div>';
+              }
+            }
+            const m06Box = document.getElementById('mode06Output');
+            if (m06Box && dg.mode06) {
+              m06Box.innerHTML = Object.entries(dg.mode06).map(([cyl, vals]) =>
+                `<div class="flex justify-between border-b border-slate-800/70 py-1 text-xs font-mono"><span class="text-slate-300 uppercase">${cyl} Misfires</span><span class="text-emerald-300">Current: ${vals.current} | 10-Drive Avg: ${vals.ewma10}</span></div>`
+              ).join('');
+            }
           }
 
           if (snap.vin && snap.vin !== state.detectedVin) {

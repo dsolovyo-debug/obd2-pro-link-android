@@ -153,11 +153,19 @@ class ObdLocalDb(context: Context) : SQLiteOpenHelper(context, "obd2_pro_link.db
         // Claude, 2026-11-30: skip sessions written in the last 10 minutes (the drive being recorded), so its
         // row is not deleted and re-created with synced_rows = 0 on every sync.
         val cutoff = System.currentTimeMillis() - 10 * 60_000L
-        val deleted = writableDatabase.delete(
-            "sessions",
-            "session_id NOT IN (SELECT DISTINCT session_id FROM pending_batches) AND ended_at > 0 AND ended_at < ?",
-            arrayOf(cutoff.toString())
-        )
+        // Keep the latest session summary for each car (grouped by VIN or vehicle name) while wiping older synced rows
+        val whereClause = """
+            session_id NOT IN (SELECT DISTINCT session_id FROM pending_batches)
+            AND session_id NOT IN (
+                SELECT s1.session_id FROM sessions s1
+                WHERE s1.started_at = (
+                    SELECT MAX(s2.started_at) FROM sessions s2
+                    WHERE COALESCE(NULLIF(s2.vin, ''), s2.vehicle_name) = COALESCE(NULLIF(s1.vin, ''), s1.vehicle_name)
+                )
+            )
+            AND ended_at > 0 AND ended_at < ?
+        """.trimIndent()
+        val deleted = writableDatabase.delete("sessions", whereClause, arrayOf(cutoff.toString()))
         if (deleted > 0) {
             runCatching { writableDatabase.execSQL("VACUUM") }
         }

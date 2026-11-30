@@ -272,4 +272,50 @@ object ObdDecoders {
         val oilC = (b[34] * 3.0 / 4.0) - 48.0
         return if (oilC in -40.0..150.0) Math.round((oilC * 9.0 / 5.0 + 32.0) * 10.0) / 10.0 else null
     }
+
+    // Mode 01 PID 01: MIL status, DTC count, and I/M readiness monitor summary
+    fun decodeImReadiness(raw: String): JSONObject? {
+        val b = findPidBytes(raw, "41", "01", 4) ?: return null
+        val milOn = (b[0] and 0x80) != 0
+        val dtcCount = b[0] and 0x7F
+        val monitors = listOf(
+            Triple("Misfire", (b[1] and 0x01) != 0, (b[1] and 0x10) == 0),
+            Triple("Fuel System", (b[1] and 0x02) != 0, (b[1] and 0x20) == 0),
+            Triple("Components", (b[1] and 0x04) != 0, (b[1] and 0x40) == 0),
+            Triple("Catalyst", (b[2] and 0x01) != 0, (b[3] and 0x01) == 0),
+            Triple("EVAP", (b[2] and 0x04) != 0, (b[3] and 0x04) == 0),
+            Triple("O2 Sensor", (b[2] and 0x20) != 0, (b[3] and 0x20) == 0),
+            Triple("O2 Heater", (b[2] and 0x40) != 0, (b[3] and 0x40) == 0),
+            Triple("EGR / VVT", (b[2] and 0x80) != 0, (b[3] and 0x80) == 0)
+        )
+        var supported = 0
+        var ready = 0
+        val monObj = JSONObject()
+        for ((name, sup, rdy) in monitors) {
+            if (sup) {
+                supported++
+                if (rdy) ready++
+                monObj.put(name, if (rdy) "READY" else "INC")
+            }
+        }
+        return JSONObject().apply {
+            put("milOn", milOn)
+            put("dtcCount", dtcCount)
+            put("readyCount", ready)
+            put("supportedCount", supported)
+            put("monitors", monObj)
+        }
+    }
+
+    // Mode 06 MID A2-A5: per-cylinder current + 10-drive EWMA misfire counts
+    fun decodeMode06Misfire(raw: String, midHex: String): Pair<Int, Int>? {
+        val hex = reassembleIsoTpHex(raw)
+        val mid = midHex.uppercase()
+        val curIdx = hex.indexOf("${mid}0C24")
+        val ewmaIdx = hex.indexOf("${mid}0B24")
+        if (curIdx < 0 && ewmaIdx < 0) return null
+        val cur = if (curIdx >= 0 && curIdx + 10 <= hex.length) hex.substring(curIdx + 6, curIdx + 10).toIntOrNull(16) ?: 0 else 0
+        val ewma = if (ewmaIdx >= 0 && ewmaIdx + 10 <= hex.length) hex.substring(ewmaIdx + 6, ewmaIdx + 10).toIntOrNull(16) ?: 0 else 0
+        return Pair(cur, ewma)
+    }
 }

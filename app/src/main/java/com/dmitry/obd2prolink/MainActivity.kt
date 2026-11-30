@@ -386,6 +386,9 @@ class MainActivity : AppCompatActivity() {
                 if (ObdCaptureService.extraSensorsJson.isNotEmpty()) {
                     runCatching { put("extraSensors", JSONObject(ObdCaptureService.extraSensorsJson)) }
                 }
+                if (ObdCaptureService.diagSnapshotJson.isNotEmpty()) {
+                    runCatching { put("diag", JSONObject(ObdCaptureService.diagSnapshotJson)) }
+                }
                 put("bufferedBatches", qBatches)
                 put("bufferedRows", qRows)
                 put("driveHealth", JSONObject().apply {

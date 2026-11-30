@@ -35,6 +35,7 @@ class ObdCaptureService : Service() {
         @Volatile var liveSnapshotJson = "{}"
         @Volatile var hvBmsJson = ""
         @Volatile var extraSensorsJson = "{}"
+        @Volatile var diagSnapshotJson = "{}"
         @Volatile var interactivePauseUntilMs = 0L
 
         suspend fun sendLiveCommand(cmd: String): String {
@@ -203,6 +204,8 @@ class ObdCaptureService : Service() {
             var lastAtf: JSONObject? = null
             var lastHvSoh: JSONObject? = null
             var last30sPollMs = 0L
+            var lastDiagPollMs = 0L
+            var latestDiagObj: JSONObject? = null
 
             while (currentCoroutineContext().isActive && ble.isConnected && System.currentTimeMillis() < endAtMs) {
                 val now = System.currentTimeMillis()
@@ -221,6 +224,58 @@ class ObdCaptureService : Service() {
                 val thr = ObdDecoders.decodeThrottlePct(ble.sendCommand("0111", 1500))
                 val pedalD = ObdDecoders.decodePct(ble.sendCommand("0149", 1200), "49")
                 val maf = if ((rpm ?: 0.0) > 400.0) ObdDecoders.decodeMafGs(ble.sendCommand("0110", 1500)) else null
+
+
+                // 2-minute automatic Diagnostic Monitor Tier (DTCs + auto-Freeze Frame on fault + I/M Readiness + Mode 06 Misfires)
+                if (now - lastDiagPollMs >= 120_000L) {
+                    lastDiagPollMs = now
+                    val sd03 = ble.sendCommand("03", 2000)
+                    val sd07 = ble.sendCommand("07", 2000)
+                    val sd0a = ble.sendCommand("0A", 2000)
+                    val curDtcs = mutableListOf<String>()
+                    curDtcs.addAll(ObdDecoders.decodeDtcs(sd03, "43"))
+                    curDtcs.addAll(ObdDecoders.decodeDtcs(sd07, "47"))
+                    curDtcs.addAll(ObdDecoders.decodeDtcs(sd0a, "4A"))
+
+                    val imObj = ObdDecoders.decodeImReadiness(ble.sendCommand("0101", 1800))
+
+                    // Auto-capture Freeze Frame (Mode 02) ONLY when a fault code is present
+                    var ffObj: JSONObject? = null
+                    if (curDtcs.isNotEmpty()) {
+                        ffObj = JSONObject().apply {
+                            put("dtc", ble.sendCommand("0202", 1500))
+                            put("rpm", ble.sendCommand("020C", 1500))
+                            put("mph", ble.sendCommand("020D", 1500))
+                            put("load", ble.sendCommand("0204", 1500))
+                            put("coolant", ble.sendCommand("0205", 1500))
+                            put("stft", ble.sendCommand("0206", 1500))
+                            put("ltft", ble.sendCommand("0207", 1500))
+                            put("map", ble.sendCommand("020B", 1500))
+                        }
+                    }
+
+                    // Mode 06 Per-Cylinder Misfire Counters (Cyl 1-4: 06A2-06A5)
+                    val m06Obj = JSONObject()
+                    for ((cyl, mid) in listOf(Pair("cyl1", "A2"), Pair("cyl2", "A3"), Pair("cyl3", "A4"), Pair("cyl4", "A5"))) {
+                        ObdDecoders.decodeMode06Misfire(ble.sendCommand("06$mid", 1800), mid)?.let { (curM, ewmaM) ->
+                            m06Obj.put(cyl, JSONObject().apply {
+                                put("current", curM)
+                                put("ewma10", ewmaM)
+                            })
+                        }
+                    }
+
+                    latestDiagObj = JSONObject().apply {
+                        put("ts", SimpleDateFormat("HH:mm:ss", Locale.US).format(Date()))
+                        put("dtcs", JSONArray(curDtcs))
+                        if (imObj != null) put("im", imObj)
+                        if (ffObj != null) put("freezeFrame", ffObj)
+                        if (m06Obj.length() > 0) put("mode06", m06Obj)
+                    }
+                    diagSnapshotJson = latestDiagObj.toString()
+                    dtcList.clear()
+                    dtcList.addAll(curDtcs)
+                }
 
                 // 30-second extended module sweep (Odometer, TPMS 4-wheel, DCT/ATF temps & pressures, HV BMS + SOH, Oil Temp)
                 if (now - last30sPollMs >= 30_000L) {
@@ -342,6 +397,16 @@ class ObdCaptureService : Service() {
                     }
                     lastAtf?.let { af ->
                         af.keys().forEach { k -> put(k, af.get(k)) }
+                    }
+                    latestDiagObj?.optJSONObject("im")?.let { im ->
+                        put("imReady", im.optInt("readyCount"))
+                        put("imTotal", im.optInt("supportedCount"))
+                        put("milOn", im.optBoolean("milOn"))
+                    }
+                    latestDiagObj?.optJSONObject("mode06")?.let { m6 ->
+                        var totCur = 0
+                        m6.keys().forEach { ck -> totCur += m6.optJSONObject(ck)?.optInt("current", 0) ?: 0 }
+                        put("misfireCurTotal", totCur)
                     }
                 }
                 liveSnapshotJson = row.toString()
