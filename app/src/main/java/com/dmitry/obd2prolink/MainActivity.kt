@@ -190,7 +190,10 @@ class MainActivity : AppCompatActivity() {
         webView.loadUrl("https://$UI_HOST$UI_PATH")
     }
 
-    private fun refreshUiInBackground() {
+    private val latestApkUrl =
+        "https://github.com/dsolovyo-debug/obd2-pro-link-android/releases/download/latest/app-debug.apk"
+
+    private fun refreshUiInBackground(forceReloadOnUpdate: Boolean = false) {
         uiScope.launch {
             val fresh = withContext(Dispatchers.IO) {
                 try {
@@ -215,7 +218,12 @@ class MainActivity : AppCompatActivity() {
                     java.io.File(filesDir, "ui/version.txt").writeText(appVersionCode().toString())
                 } catch (_: Exception) { }
             }
-            Toast.makeText(this@MainActivity, "Dashboard updated - reopen the app to use it", Toast.LENGTH_SHORT).show()
+            if (forceReloadOnUpdate) {
+                Toast.makeText(this@MainActivity, "Dashboard UI synced — reloading...", Toast.LENGTH_SHORT).show()
+                loadUi()
+            } else {
+                Toast.makeText(this@MainActivity, "Dashboard updated - reopen the app to use it", Toast.LENGTH_SHORT).show()
+            }
         }
     }
 
@@ -260,6 +268,18 @@ class MainActivity : AppCompatActivity() {
         @JavascriptInterface
         fun flushNow() {
             checkDriveHealthAndFlush()
+        }
+
+        @JavascriptInterface
+        fun openApkUpdate() {
+            runOnUiThread {
+                Toast.makeText(this@MainActivity, "Syncing UI & downloading latest APK...", Toast.LENGTH_LONG).show()
+                refreshUiInBackground(forceReloadOnUpdate = true)
+                val intent = Intent(Intent.ACTION_VIEW, Uri.parse(latestApkUrl))
+                runCatching { startActivity(intent) }.onFailure {
+                    Toast.makeText(this@MainActivity, "Could not open APK link: ${it.message}", Toast.LENGTH_LONG).show()
+                }
+            }
         }
 
         @JavascriptInterface

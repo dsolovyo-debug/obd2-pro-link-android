@@ -1,6 +1,7 @@
 package com.dmitry.obd2prolink
 
 import org.json.JSONObject
+import java.util.Locale
 
 object ObdDecoders {
 
@@ -317,5 +318,135 @@ object ObdDecoders {
         val cur = if (curIdx >= 0 && curIdx + 10 <= hex.length) hex.substring(curIdx + 6, curIdx + 10).toIntOrNull(16) ?: 0 else 0
         val ewma = if (ewmaIdx >= 0 && ewmaIdx + 10 <= hex.length) hex.substring(ewmaIdx + 6, ewmaIdx + 10).toIntOrNull(16) ?: 0 else 0
         return Pair(cur, ewma)
+    }
+
+    // Cleanly extracts positive UDS response hex payload (returns null on NO DATA / 7F NRC / ERROR)
+    fun extractUdsPayloadHex(raw: String, positivePrefix: String): String? {
+        val up = raw.uppercase()
+        if (up.contains("NO DATA") || up.contains("ERROR") || up.contains("UNABLE") || up.contains("STOPPED")) return null
+        val hex = reassembleIsoTpHex(raw)
+        if (hex.isEmpty() || hex.startsWith("7F")) return null
+        val idx = hex.indexOf(positivePrefix.uppercase())
+        if (idx < 0) return null
+        val payload = hex.substring(idx + positivePrefix.length)
+        return if (payload.length >= 2) payload else null
+    }
+
+    // Formats a generic decoded summary string + raw hex for 4-car UDS logging
+    fun decodeFleetUdsModule(carKey: String, cmd: String, raw: String): JSONObject? {
+        val cleanCmd = cmd.uppercase().trim()
+        val posPrefix = when {
+            cleanCmd.startsWith("22") && cleanCmd.length >= 6 -> "62" + cleanCmd.substring(2, 6)
+            cleanCmd.startsWith("21") && cleanCmd.length >= 4 -> "61" + cleanCmd.substring(2, 4)
+            else -> return null
+        }
+        val payloadHex = extractUdsPayloadHex(raw, posPrefix) ?: return null
+        val bytes = payloadHex.chunked(2).mapNotNull { it.toIntOrNull(16) }
+        if (bytes.isEmpty()) return null
+
+        val out = JSONObject()
+        out.put("cmd", cleanCmd)
+        out.put("rawHex", payloadHex.take(64))
+
+        // Car-specific decoded fields where formulas are verified
+        when ("$carKey:$cleanCmd") {
+            "elantra:22BC03" -> {
+                val b0 = bytes[0]
+                val b1 = if (bytes.size > 1) bytes[1] else 0
+                out.put("summary", String.format(Locale.US, "BCM 0x%02X%02X (%d bytes)", b0, b1, bytes.size))
+            }
+            "elantra:22BC04" -> {
+                val b0 = bytes[0]
+                out.put("summary", String.format(Locale.US, "Locks/Rev 0x%02X (%d bytes)", b0, bytes.size))
+            }
+            "elantra:220100" -> {
+                out.put("summary", String.format(Locale.US, "ABS/ESC Live (%d bytes)", bytes.size))
+            }
+            "legacy:220005" -> {
+                val c = bytes[0] - 40
+                if (c in -40..215) {
+                    val f = Math.round((c * 9.0 / 5.0 + 32.0) * 10.0) / 10.0
+                    out.put("coolantExtF", f)
+                    out.put("summary", "${f}°F")
+                }
+            }
+            "legacy:220023" -> {
+                if (bytes.size >= 2) {
+                    val kpa = ((bytes[0] shl 8) or bytes[1]) * 10.0
+                    val psi = Math.round(kpa * 0.145038 * 10.0) / 10.0
+                    out.put("fuelRailExtPsi", psi)
+                    out.put("summary", "${psi} psi")
+                }
+            }
+            "legacy:2210A1" -> {
+                val v = Math.round((bytes[0] * 0.02) * 100.0) / 100.0
+                out.put("mafVolts", v)
+                out.put("summary", "${v} V")
+            }
+            "legacy:221022" -> {
+                if (bytes.size >= 4) {
+                    val fl = Math.round(bytes[0] * 0.4 * 10.0) / 10.0
+                    val fr = Math.round(bytes[1] * 0.4 * 10.0) / 10.0
+                    val rl = Math.round(bytes[2] * 0.4 * 10.0) / 10.0
+                    val rr = Math.round(bytes[3] * 0.4 * 10.0) / 10.0
+                    out.put("tpmsFlPsi", fl); out.put("tpmsFrPsi", fr)
+                    out.put("tpmsRlPsi", rl); out.put("tpmsRrPsi", rr)
+                    out.put("summary", "FL $fl / FR $fr / RL $rl / RR $rr psi")
+                }
+            }
+            "legacy:221032" -> {
+                if (bytes.size >= 2) {
+                    val rawVal = (bytes[0] shl 8) or bytes[1]
+                    val signed = if (rawVal >= 32768) rawVal - 65536 else rawVal
+                    val deg = Math.round(signed * 0.1 * 10.0) / 10.0
+                    out.put("steeringDeg", deg)
+                    out.put("summary", "${deg}°")
+                }
+            }
+            "e350:222017" -> {
+                val c = bytes[0] - 40
+                if (c in -40..215) {
+                    val f = Math.round((c * 9.0 / 5.0 + 32.0) * 10.0) / 10.0
+                    out.put("radiatorTempF", f)
+                    out.put("summary", "${f}°F")
+                }
+            }
+            "e350:222071" -> {
+                if (bytes.size >= 2) {
+                    val bar = ((bytes[0] shl 8) or bytes[1]) * 0.1
+                    val psi = Math.round(bar * 14.5038 * 10.0) / 10.0
+                    out.put("fuelRailExtPsi", psi)
+                    out.put("summary", "${psi} psi")
+                }
+            }
+            "e350:222095" -> {
+                val c = bytes[0] - 40
+                if (c in -40..215) {
+                    val f = Math.round((c * 9.0 / 5.0 + 32.0) * 10.0) / 10.0
+                    out.put("oilTempF", f)
+                    out.put("summary", "${f}°F")
+                }
+            }
+            "e350:220230" -> {
+                val c = bytes[0] - 40
+                if (c in -40..215) {
+                    val f = Math.round((c * 9.0 / 5.0 + 32.0) * 10.0) / 10.0
+                    out.put("atfTempF", f)
+                    out.put("summary", "${f}°F")
+                }
+            }
+            "e350:222005" -> {
+                val v = if (bytes.size >= 2) Math.round((((bytes[0] shl 8) or bytes[1]) * 0.001) * 100.0) / 100.0
+                        else Math.round((bytes[0] * 0.1) * 100.0) / 100.0
+                if (v in 5.0..18.0) {
+                    out.put("auxBattV", v)
+                    out.put("summary", "${v} V")
+                }
+            }
+        }
+        if (!out.has("summary")) {
+            out.put("summary", "OK (${bytes.size}B): ${payloadHex.take(16)}")
+        }
+        return out
     }
 }

@@ -92,6 +92,10 @@
           </span>
         </div>
         <div class="flex items-center gap-1.5 shrink-0">
+          <button id="appUpdateBtn" type="button" title="Sync UI &amp; Download Latest APK" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-semibold bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/35 whitespace-nowrap transition">
+            <svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+            <span>Update</span>
+          </button>
           <button id="unitToggleBtn" type="button" class="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 whitespace-nowrap transition">
             MPH/°F
           </button>
@@ -614,19 +618,24 @@
 
     <!-- ==================== VIEW 6: FLEET, SERVICE, UDS MODULES & LOGS ==================== -->
     <section id="view-fleet" class="view-panel hidden space-y-4">
-      <div class="flex items-center gap-1.5 overflow-x-auto pb-1">
-        <button type="button" data-fleet-sub="modules" class="subtab-btn active shrink-0 px-3 py-1.5 rounded-lg text-xs font-semibold border border-slate-800 text-slate-300">UDS Modules &amp; PIDs</button>
-        <button type="button" data-fleet-sub="service" class="subtab-btn shrink-0 px-3 py-1.5 rounded-lg text-xs font-semibold border border-slate-800 text-slate-300">Service &amp; Bi-Directional Guide</button>
-        <button type="button" data-fleet-sub="specs" class="subtab-btn shrink-0 px-3 py-1.5 rounded-lg text-xs font-semibold border border-slate-800 text-slate-300">Vehicle Specs &amp; Drive Sync</button>
-        <button type="button" data-fleet-sub="logs" class="subtab-btn shrink-0 px-3 py-1.5 rounded-lg text-xs font-semibold border border-slate-800 text-slate-300">Session Logs &amp; Terminal</button>
+      <!-- One-Tap App Update & Sync Card -->
+      <div class="rounded-2xl bg-gradient-to-r from-emerald-950/50 to-slate-900 border border-emerald-500/30 p-4 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 class="text-sm font-bold text-white">App Update &amp; Sync (OBD2 Pro Link)</h2>
+          <p class="text-xs text-slate-300">Pulls the latest GitHub APK release &amp; UI directly. On Galaxy S25, pause Auto Blocker for 30m before tapping Update.</p>
+        </div>
+        <button id="fleetApkUpdateBtn" type="button" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white shadow-sm whitespace-nowrap transition">
+          <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          <span>Sync &amp; Update APK</span>
+        </button>
       </div>
 
       <!-- Fleet Subtab A: UDS Extended Modules -->
       <div id="fleet-sub-modules" class="fleet-sub-panel rounded-2xl bg-[#111827] border border-slate-800 p-4 sm:p-5 space-y-4">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h2 class="text-base font-bold text-white">Manufacturer UDS Modules &amp; Extended PIDs</h2>
-            <p class="text-xs text-slate-400">Personal 4-car fleet reference (OBDb + Mode 21/22 over Vgate iCar Pro)</p>
+            <h2 class="text-base font-bold text-white">Auto-Monitored Car Sensors (All 4 Cars)</h2>
+            <p class="text-xs text-slate-400">Automatically polled every 30s for whichever car is connected and logged to Google Drive — no manual polling needed</p>
           </div>
           <div id="moduleVehicleFilter" class="flex flex-wrap gap-1.5"></div>
         </div>
@@ -635,7 +644,7 @@
       </div>
 
       <!-- Fleet Subtab B: Service Resets & Bi-Directional Capability Matrix -->
-      <div id="fleet-sub-service" class="fleet-sub-panel hidden rounded-2xl bg-[#111827] border border-slate-800 p-4 sm:p-5 space-y-4">
+      <div id="fleet-sub-service" class="fleet-sub-panel rounded-2xl bg-[#111827] border border-slate-800 p-4 sm:p-5 space-y-4">
         <div>
           <h2 class="text-base font-bold text-white">Pro Service Resets &amp; Bi-Directional Capability Matrix</h2>
           <p class="text-xs text-slate-400">Honest breakdown of what Vgate iCar Pro BLE can do live vs. OEM seed-key routines that require ICON T10 / TopScan</p>
@@ -661,7 +670,7 @@
       </div>
 
       <!-- Fleet Subtab C: Vehicle Specs & Drive Auto-Sync -->
-      <div id="fleet-sub-specs" class="fleet-sub-panel hidden rounded-2xl bg-[#111827] border border-slate-800 p-4 sm:p-5 space-y-5">
+      <div id="fleet-sub-specs" class="fleet-sub-panel rounded-2xl bg-[#111827] border border-slate-800 p-4 sm:p-5 space-y-5">
         <div>
           <h2 class="text-base font-bold text-white">Vehicle Profile &amp; Dyno Calibration</h2>
           <p class="text-xs text-slate-400">Select a fleet preset or customize specs for accurate HP/Torque, VE %, and redline scaling</p>
@@ -734,7 +743,7 @@
       </div>
 
       <!-- Fleet Subtab D: Logs & ELM327 Terminal -->
-      <div id="fleet-sub-logs" class="fleet-sub-panel hidden space-y-4">
+      <div id="fleet-sub-logs" class="fleet-sub-panel space-y-4">
         <div class="rounded-2xl bg-[#111827] border border-slate-800 p-4 sm:p-5 space-y-3">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <div>
@@ -1535,6 +1544,10 @@
           { name: 'Doors, Trunk, Hood & Handbrake', module: 'Body Control', hdr: '770', rax: '778', cmd: '22BC03' },
           { name: 'Reverse Gear & Door Locks', module: 'Body Control', hdr: '770', rax: '778', cmd: '22BC04' },
           { name: 'HV Battery Pack & Cell Telemetry', module: 'BMS (7E4)', hdr: '7E4', rax: '7EC', cmd: '220101' },
+          { name: 'TPMS 4-Wheel Pressures & Temps', module: 'TPMS (7A0)', hdr: '7A0', rax: '7A8', cmd: '22C00B' },
+          { name: '6-Speed DCT Temps & Pressures', module: 'TCM (7E1)', hdr: '7E1', rax: '7E9', cmd: '2201A5' },
+          { name: 'Engine Oil Temperature', module: 'ECM (7E0)', hdr: '7E0', rax: '7E8', cmd: '22E001' },
+          { name: 'HV Battery State of Health (SOH)', module: 'BMS (7E4)', hdr: '7E4', rax: '7EC', cmd: '220105' },
           { name: 'Wheel Speeds & Steering Angle', module: 'ABS / ESC', hdr: '7E7', rax: '7EF', cmd: '220100' }
         ]
       },
@@ -2332,9 +2345,11 @@
 
     function renderModulesTab(selectedKey) {
       const key = selectedKey || (FLEET_MODULES[state.vehicle.id] ? state.vehicle.id : 'elantra');
+      state.selectedFleetKey = key;
       const filterBox = document.getElementById('moduleVehicleFilter');
       const banner = document.getElementById('moduleProtocolBanner');
       const grid = document.getElementById('extendedPidsGrid');
+      if (!filterBox || !banner || !grid) return;
       const tabs = [
         { id: 'elantra', label: 'Elantra Hybrid' }, { id: 'legacy', label: 'Subaru Legacy' },
         { id: 'e350', label: 'Mercedes E350' }, { id: 'crv', label: 'Honda CR-V' }
@@ -2343,39 +2358,52 @@
       filterBox.querySelectorAll('.mod-car-btn').forEach(b => b.addEventListener('click', () => renderModulesTab(b.dataset.modCar)));
       const info = FLEET_MODULES[key];
       banner.innerHTML = info.summary;
-      grid.innerHTML = info.pids.map((p, idx) => `
-        <div class="rounded-xl bg-slate-900/80 border border-slate-800 p-3.5 flex flex-col justify-between gap-2.5">
+
+      const extra = state.extraSensors || {};
+      const uds = extra.udsModules || {};
+      const hb = state.hvBms || null;
+      const isThisCarActive = state.vehicleIdentified && state.vehicle && state.vehicle.id === key;
+
+      function getAutoValue(p) {
+        const udsKey = `${key}_${p.cmd}`;
+        if (uds[udsKey] && uds[udsKey].summary) return uds[udsKey].summary;
+        if (key === 'elantra' && p.cmd === '220101' && hb && hb.socPct != null) {
+          return `SOC ${hb.socPct}% • ${hb.packV ?? '--'}V • ${hb.currentA ?? '--'}A • Δ${hb.cellDeltaMv ?? '--'}mV`;
+        }
+        if (key === 'elantra' && p.cmd === '22C00B' && extra.tpms) {
+          const t = extra.tpms;
+          return `FL ${t.tpmsFlPsi ?? '--'} • FR ${t.tpmsFrPsi ?? '--'} • RL ${t.tpmsRlPsi ?? '--'} • RR ${t.tpmsRrPsi ?? '--'} psi`;
+        }
+        if (key === 'elantra' && p.cmd === '2201A5' && extra.dct) {
+          return `Clutch1 ${extra.dct.dctTemp1F ?? '--'}°F • Clutch2 ${extra.dct.dctTemp2F ?? '--'}°F • Line ${extra.dct.dctLineBar ?? '--'} bar`;
+        }
+        if (key === 'elantra' && p.cmd === '22E001' && extra.oilTempF != null) {
+          return `${extra.oilTempF}°F`;
+        }
+        if (key === 'elantra' && p.cmd === '220105' && extra.hvSohPct != null) {
+          return `SOH ${extra.hvSohPct}%`;
+        }
+        if (isThisCarActive) return 'Auto-polling every 30s — waiting for next sweep...';
+        return 'Auto-recorded whenever this car connects';
+      }
+
+      grid.innerHTML = info.pids.map((p) => {
+        const val = getAutoValue(p);
+        const liveHit = !val.startsWith('Auto-');
+        return `
+        <div class="rounded-xl bg-slate-900/80 border border-slate-800 p-3.5 flex flex-col justify-between gap-2">
           <div class="flex items-start justify-between gap-2">
             <div>
               <div class="text-sm font-semibold text-white">${p.name}</div>
               <div class="text-[11px] font-mono text-slate-400">${p.module} • ${p.hdr}→${p.rax} • ${p.cmd}</div>
             </div>
-            <button type="button" data-poll-idx="${idx}" class="poll-ext-btn shrink-0 px-3 py-1.5 rounded-lg text-xs font-semibold bg-cyan-600 hover:bg-cyan-500 text-white">Poll</button>
+            <span class="shrink-0 px-2 py-0.5 rounded-full text-[10px] font-semibold ${liveHit ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/35' : 'bg-cyan-500/15 text-cyan-300 border border-cyan-500/30'}">${liveHit ? 'LIVE' : 'AUTO 30s'}</span>
           </div>
-          <div id="extResult-${idx}" class="rounded-lg bg-black/50 border border-slate-800 px-3 py-2 text-xs font-mono text-emerald-300">Ready — tap Poll</div>
-        </div>
-      `).join('');
-      grid.querySelectorAll('.poll-ext-btn').forEach(btn => {
-        btn.addEventListener('click', async () => {
-          const p = info.pids[parseInt(btn.dataset.pollIdx, 10)];
-          const outEl = document.getElementById(`extResult-${btn.dataset.pollIdx}`);
-          if (state.mode === 'disconnected') { outEl.textContent = 'Connect Vgate iCar Pro (BLE) first.'; return; }
-          outEl.textContent = `Polling ${p.hdr}:${p.cmd}...`;
-          state.pollingPaused = true;
-          try {
-            await sendAdapterCmd(`ATSH${p.hdr}`);
-            if (p.rax) await sendAdapterCmd(`ATCRA${p.rax}`);
-            const res = await sendAdapterCmd(p.cmd, 2000);
-            await sendAdapterCmd('ATSH7DF');
-            await sendAdapterCmd('ATCRA');
-            outEl.textContent = res;
-            logTerminal(`${p.hdr}:${p.cmd} -> ${res}`, 'EXT');
-          } finally { state.pollingPaused = false; }
-        });
-      });
+          <div class="rounded-lg bg-black/50 border border-slate-800 px-3 py-2 text-xs font-mono ${liveHit ? 'text-emerald-300' : 'text-slate-400'}">${val}</div>
+        </div>`;
+      }).join('');
     }
 
-    // ==================== BLE PROTOCOL & AUTO-RECORDING ====================
     function startAllRecorders() {
       state.logging = true;
       state.dyno.recording = true;
@@ -2952,6 +2980,16 @@
       document.querySelectorAll('.quick-tile').forEach(b => b.addEventListener('click', () => switchView(b.dataset.jump, b.dataset.sub)));
       document.querySelectorAll('[data-diag-sub]').forEach(b => b.addEventListener('click', () => switchDiagSub(b.dataset.diagSub)));
       document.querySelectorAll('[data-fleet-sub]').forEach(b => b.addEventListener('click', () => switchFleetSub(b.dataset.fleetSub)));
+
+      const triggerApkUpdate = () => {
+        if (window.AndroidObd && typeof window.AndroidObd.openApkUpdate === 'function') {
+          window.AndroidObd.openApkUpdate();
+        } else {
+          window.open('https://github.com/dsolovyo-debug/obd2-pro-link-android/releases/download/latest/app-debug.apk', '_blank');
+        }
+      };
+      document.getElementById('appUpdateBtn')?.addEventListener('click', triggerApkUpdate);
+      document.getElementById('fleetApkUpdateBtn')?.addEventListener('click', triggerApkUpdate);
 
       document.getElementById('unitToggleBtn').addEventListener('click', () => {
         state.units = state.units === 'imperial' ? 'metric' : 'imperial';
