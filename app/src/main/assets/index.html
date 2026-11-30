@@ -81,18 +81,18 @@
       </div>
 
       <!-- Row 2: Status Pills (left) + Compact Utility Controls (right) -->
-      <div class="flex items-center justify-between gap-2">
-        <div class="flex items-center gap-1.5 min-w-0 overflow-x-auto">
-          <span id="connBadge" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium bg-slate-800 text-slate-300 border border-slate-700 whitespace-nowrap">
+      <div class="flex items-center justify-between gap-1.5 overflow-x-auto no-scrollbar">
+        <div class="flex items-center gap-1 shrink-0">
+          <span id="connBadge" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium bg-slate-800 text-slate-300 border border-slate-700 whitespace-nowrap shrink-0">
             <span id="connDot" class="w-1.5 h-1.5 rounded-full bg-slate-500"></span>
             <span id="connText">Disconnected</span>
           </span>
-          <span id="driveSyncBadge" class="hidden inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium bg-indigo-500/15 text-indigo-300 border border-indigo-500/30 whitespace-nowrap">
+          <span id="driveSyncBadge" class="hidden inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium bg-indigo-500/15 text-indigo-300 border border-indigo-500/30 whitespace-nowrap shrink-0">
             <span id="driveSyncText">Drive: Auto</span>
           </span>
         </div>
         <div class="flex items-center gap-1.5 shrink-0">
-          <button id="appUpdateBtn" type="button" title="Sync UI &amp; Download Latest APK" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-semibold bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/35 whitespace-nowrap transition">
+          <button id="appUpdateBtn" type="button" title="Sync UI &amp; Download Latest APK" class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-semibold bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/35 whitespace-nowrap shrink-0 transition">
             <svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
             <span>Update</span>
           </button>
@@ -228,62 +228,34 @@
         </div>
       </div>
 
-      <!-- Pro Scanner Quick-Launch Tile Grid (Mobile-First 2x4 / Desktop 4x2) -->
+      <!-- Streamlined 4-Tile Quick Launch (Zero Diagnostic Clutter) -->
       <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        <button type="button" data-jump="diag" class="quick-tile rounded-2xl bg-[#111827] hover:bg-slate-800/80 border border-slate-800 hover:border-emerald-500/40 p-4 text-left transition space-y-2">
+          <div class="w-10 h-10 rounded-xl bg-emerald-500/15 text-emerald-400 flex items-center justify-center"><svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg></div>
+          <div>
+            <div class="text-sm font-bold text-white">Health Summary</div>
+            <div class="text-[11px] text-slate-400">Auto-scan highlights, faults &amp; trends</div>
+          </div>
+        </button>
         <button type="button" data-jump="topology" class="quick-tile rounded-2xl bg-[#111827] hover:bg-slate-800/80 border border-slate-800 hover:border-cyan-500/40 p-4 text-left transition space-y-2">
-          <div class="w-10 h-10 rounded-xl bg-cyan-500/15 text-cyan-400 flex items-center justify-center"><i data-lucide="network" class="w-5 h-5"></i></div>
+          <div class="w-10 h-10 rounded-xl bg-cyan-500/15 text-cyan-400 flex items-center justify-center"><svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="16" y="16" width="6" height="6" rx="1"/><rect x="2" y="16" width="6" height="6" rx="1"/><rect x="9" y="2" width="6" height="6" rx="1"/><path d="M5 16v-3a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v3"/><path d="M12 12V8"/></svg></div>
           <div>
             <div class="text-sm font-bold text-white">ECU Topology</div>
-            <div class="text-[11px] text-slate-400">Auto-scan 15+ CAN modules</div>
+            <div class="text-[11px] text-slate-400">ICON T10-style CAN module tree</div>
           </div>
         </button>
-        <button type="button" data-jump="live" class="quick-tile rounded-2xl bg-[#111827] hover:bg-slate-800/80 border border-slate-800 hover:border-emerald-500/40 p-4 text-left transition space-y-2">
-          <div class="w-10 h-10 rounded-xl bg-emerald-500/15 text-emerald-400 flex items-center justify-center"><i data-lucide="gauge" class="w-5 h-5"></i></div>
+        <button type="button" data-jump="live" class="quick-tile rounded-2xl bg-[#111827] hover:bg-slate-800/80 border border-slate-800 hover:border-sky-500/40 p-4 text-left transition space-y-2">
+          <div class="w-10 h-10 rounded-xl bg-sky-500/15 text-sky-400 flex items-center justify-center"><svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 14 4-4"/><path d="M3.34 19a10 10 0 1 1 17.32 0"/></svg></div>
           <div>
-            <div class="text-sm font-bold text-white">Live Data &amp; Graph</div>
-            <div class="text-[11px] text-slate-400">Gauges + 4-PID live overlay</div>
-          </div>
-        </button>
-        <button type="button" data-jump="diag" data-sub="dtc" class="quick-tile rounded-2xl bg-[#111827] hover:bg-slate-800/80 border border-slate-800 hover:border-rose-500/40 p-4 text-left transition space-y-2">
-          <div class="w-10 h-10 rounded-xl bg-rose-500/15 text-rose-400 flex items-center justify-center"><i data-lucide="alert-triangle" class="w-5 h-5"></i></div>
-          <div>
-            <div class="text-sm font-bold text-white">Trouble Codes</div>
-            <div class="text-[11px] text-slate-400">Modes 03/07/0A + UDS DTCs</div>
-          </div>
-        </button>
-        <button type="button" data-jump="diag" data-sub="im" class="quick-tile rounded-2xl bg-[#111827] hover:bg-slate-800/80 border border-slate-800 hover:border-amber-500/40 p-4 text-left transition space-y-2">
-          <div class="w-10 h-10 rounded-xl bg-amber-500/15 text-amber-400 flex items-center justify-center"><i data-lucide="check-circle-2" class="w-5 h-5"></i></div>
-          <div>
-            <div class="text-sm font-bold text-white">Smog / I/M Check</div>
-            <div class="text-[11px] text-slate-400">Emissions readiness monitors</div>
-          </div>
-        </button>
-        <button type="button" data-jump="diag" data-sub="freeze" class="quick-tile rounded-2xl bg-[#111827] hover:bg-slate-800/80 border border-slate-800 hover:border-sky-500/40 p-4 text-left transition space-y-2">
-          <div class="w-10 h-10 rounded-xl bg-sky-500/15 text-sky-400 flex items-center justify-center"><i data-lucide="snowflake" class="w-5 h-5"></i></div>
-          <div>
-            <div class="text-sm font-bold text-white">Freeze Frame</div>
-            <div class="text-[11px] text-slate-400">Mode 02 fault snapshot</div>
-          </div>
-        </button>
-        <button type="button" data-jump="diag" data-sub="mode06" class="quick-tile rounded-2xl bg-[#111827] hover:bg-slate-800/80 border border-slate-800 hover:border-purple-500/40 p-4 text-left transition space-y-2">
-          <div class="w-10 h-10 rounded-xl bg-purple-500/15 text-purple-400 flex items-center justify-center"><i data-lucide="microscope" class="w-5 h-5"></i></div>
-          <div>
-            <div class="text-sm font-bold text-white">Mode 06 Tests</div>
-            <div class="text-[11px] text-slate-400">Misfire &amp; O2 test monitors</div>
-          </div>
-        </button>
-        <button type="button" data-jump="perf" class="quick-tile rounded-2xl bg-[#111827] hover:bg-slate-800/80 border border-slate-800 hover:border-orange-500/40 p-4 text-left transition space-y-2">
-          <div class="w-10 h-10 rounded-xl bg-orange-500/15 text-orange-400 flex items-center justify-center"><i data-lucide="zap" class="w-5 h-5"></i></div>
-          <div>
-            <div class="text-sm font-bold text-white">Performance &amp; VE</div>
-            <div class="text-[11px] text-slate-400">0–60, 1/4 mi, Dyno &amp; VE %</div>
+            <div class="text-sm font-bold text-white">Live Data &amp; Dyno</div>
+            <div class="text-[11px] text-slate-400">Gauges, graphs, 0–60 &amp; VE %</div>
           </div>
         </button>
         <button type="button" data-jump="fleet" class="quick-tile rounded-2xl bg-[#111827] hover:bg-slate-800/80 border border-slate-800 hover:border-indigo-500/40 p-4 text-left transition space-y-2">
-          <div class="w-10 h-10 rounded-xl bg-indigo-500/15 text-indigo-400 flex items-center justify-center"><i data-lucide="wrench" class="w-5 h-5"></i></div>
+          <div class="w-10 h-10 rounded-xl bg-indigo-500/15 text-indigo-400 flex items-center justify-center"><svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg></div>
           <div>
-            <div class="text-sm font-bold text-white">Service &amp; Fleet</div>
-            <div class="text-[11px] text-slate-400">UDS modules, Resets &amp; Logs</div>
+            <div class="text-sm font-bold text-white">Fleet &amp; Settings</div>
+            <div class="text-[11px] text-slate-400">Profiles, S25 Sync &amp; Service Guide</div>
           </div>
         </button>
       </div>
@@ -455,83 +427,85 @@
 
     <!-- ==================== VIEW 4: DIAGNOSTICS SUITE (MODES 01-0A) ==================== -->
     <section id="view-diag" class="view-panel hidden space-y-4">
-      <div class="rounded-xl bg-cyan-500/10 border border-cyan-500/30 px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs">
-        <span class="text-cyan-200"><strong>Auto-Diagnostic Monitors Active:</strong> Fault codes, Freeze Frame (on fault), Smog Readiness, and Mode 06 misfires scan automatically on connect &amp; every 2 minutes.</span>
-      </div>
-
-      <!-- Subtab A: DTCs -->
-      <div id="diag-sub-dtc" class="diag-sub-panel rounded-2xl bg-[#111827] border border-slate-800 p-4 sm:p-5 space-y-4">
-        <div class="flex flex-wrap items-center justify-between gap-2">
+      <!-- Overall Health Verdict & Actions -->
+      <div class="rounded-2xl bg-[#111827] border border-slate-800 p-4 sm:p-5 space-y-4">
+        <div class="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <h2 class="text-base font-bold text-white">Diagnostic Trouble Codes</h2>
-            <p class="text-xs text-slate-400">Queries Stored (03), Pending (07), and Permanent (0A) fault codes</p>
+            <div class="text-[11px] uppercase tracking-wider font-semibold text-cyan-400">Automated Health Review</div>
+            <div id="diagVerdictTitle" class="text-lg font-bold text-white mt-0.5">Waiting for Vehicle Connection</div>
+            <p id="diagVerdictSub" class="text-xs text-slate-400 mt-0.5">All fault codes, smog monitors, misfires, and vitals scan automatically in the background.</p>
           </div>
-          <div class="flex items-center gap-2">
-            <button id="scanDtcBtn" type="button" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-cyan-600 hover:bg-cyan-500 text-white">
-              <i data-lucide="search" class="w-3.5 h-3.5"></i><span>Scan Codes</span>
-            </button>
-            <button id="clearDtcBtn" type="button" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-rose-600/20 hover:bg-rose-600/30 text-rose-300 border border-rose-500/40">
-              <i data-lucide="trash-2" class="w-3.5 h-3.5"></i><span>Clear (04)</span>
-            </button>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <button id="diagPdfBtn" type="button" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700">Export PDF</button>
+            <button id="clearDtcBtn" type="button" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-rose-600/20 hover:bg-rose-600/30 text-rose-300 border border-rose-500/40">Clear Codes (04)</button>
           </div>
         </div>
-        <div class="grid grid-cols-3 gap-2.5">
-          <div class="rounded-xl bg-slate-900/80 border border-slate-800 p-3">
-            <div class="text-[11px] text-slate-400">MIL Light</div>
-            <div id="milStatusVal" class="text-sm sm:text-base font-bold font-mono text-slate-400 mt-0.5">Not Scanned</div>
-          </div>
-          <div class="rounded-xl bg-slate-900/80 border border-slate-800 p-3">
-            <div class="text-[11px] text-slate-400">Codes Found</div>
-            <div id="dtcStoredCount" class="text-sm sm:text-base font-bold font-mono text-white mt-0.5">0</div>
-          </div>
-          <div class="rounded-xl bg-slate-900/80 border border-slate-800 p-3">
-            <div class="text-[11px] text-slate-400">Last Scan</div>
-            <div id="dtcLastScan" class="text-sm sm:text-base font-bold font-mono text-slate-400 mt-0.5">--</div>
-          </div>
-        </div>
-        <div id="dtcListContainer" class="space-y-2.5"></div>
-      </div>
 
-      <!-- Subtab B: I/M Readiness (Mode 01 PID 01) -->
-      <div id="diag-sub-im" class="diag-sub-panel rounded-2xl bg-[#111827] border border-slate-800 p-4 sm:p-5 space-y-4">
-        <div class="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h2 class="text-base font-bold text-white">I/M Emissions Readiness (Smog Check)</h2>
-            <p class="text-xs text-slate-400">Decodes SAE J1979 Mode 01 PID 01 monitor completion bits</p>
+        <!-- Compact 4-Metric Strip -->
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-center">
+          <div class="rounded-xl bg-slate-900/80 border border-slate-800 p-2.5">
+            <div class="text-[10px] text-slate-400">CHECK ENGINE</div>
+            <div id="milStatusVal" class="text-sm font-bold font-mono text-slate-300 mt-0.5">--</div>
           </div>
-          <button id="scanImBtn" type="button" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-cyan-600 hover:bg-cyan-500 text-white">Check Readiness (0101)</button>
-        </div>
-        <div id="imSummaryBanner" class="rounded-xl bg-slate-900/80 border border-slate-800 p-3 text-xs text-slate-300">Populates automatically when connected (refreshes every 2 minutes).</div>
-        <div id="imMonitorsGrid" class="grid grid-cols-2 sm:grid-cols-4 gap-2.5"></div>
-      </div>
-
-      <!-- Subtab C: Freeze Frame (Mode 02) -->
-      <div id="diag-sub-freeze" class="diag-sub-panel rounded-2xl bg-[#111827] border border-slate-800 p-4 sm:p-5 space-y-4">
-        <div class="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h2 class="text-base font-bold text-white">Freeze Frame Snapshot (Mode 02)</h2>
-            <p class="text-xs text-slate-400">Reads exact engine conditions captured when a Check Engine fault triggered</p>
+          <div class="rounded-xl bg-slate-900/80 border border-slate-800 p-2.5">
+            <div class="text-[10px] text-slate-400">FAULT CODES</div>
+            <div id="dtcStoredCount" class="text-sm font-bold font-mono text-white mt-0.5">0</div>
           </div>
-          <button id="scanFreezeBtn" type="button" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-cyan-600 hover:bg-cyan-500 text-white">Read Freeze Frame</button>
-        </div>
-        <div id="freezeFrameContainer" class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs text-slate-400">
-          <div class="col-span-full rounded-xl bg-slate-900/70 border border-slate-800 p-4">Tap <strong>Read Freeze Frame</strong> while connected to query Mode 02 PIDs (0202, 0204, 0205, 0206, 0207, 020B, 020C, 020D).</div>
+          <div class="rounded-xl bg-slate-900/80 border border-slate-800 p-2.5">
+            <div class="text-[10px] text-slate-400">SMOG / I/M</div>
+            <div id="diagImCompact" class="text-sm font-bold font-mono text-slate-300 mt-0.5">--</div>
+          </div>
+          <div class="rounded-xl bg-slate-900/80 border border-slate-800 p-2.5">
+            <div class="text-[10px] text-slate-400">LAST AUTO-CHECK</div>
+            <div id="dtcLastScan" class="text-sm font-bold font-mono text-slate-400 mt-0.5">--</div>
+          </div>
         </div>
       </div>
 
-      <!-- Subtab D: Mode 06 On-Board Monitoring -->
-      <div id="diag-sub-mode06" class="diag-sub-panel rounded-2xl bg-[#111827] border border-slate-800 p-4 sm:p-5 space-y-4">
-        <div class="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h2 class="text-base font-bold text-white">Mode 06 On-Board Test Results</h2>
-            <p class="text-xs text-slate-400">Queries non-continuous monitors (O2 sensors, Catalyst, EVAP, Misfire MIDs)</p>
-          </div>
-          <button id="scanMode06Btn" type="button" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-cyan-600 hover:bg-cyan-500 text-white">Query Mode 06</button>
+      <!-- Important Highlights: What It Found & What It Means -->
+      <div class="rounded-2xl bg-[#111827] border border-slate-800 p-4 sm:p-5 space-y-3">
+        <div>
+          <h2 class="text-base font-bold text-white">Key Findings &amp; Advisories</h2>
+          <p class="text-xs text-slate-400">Plain-English summary of active faults, flags to watch, and core system health</p>
         </div>
-        <div id="mode06Output" class="rounded-xl bg-black/60 border border-slate-800 p-3 font-mono text-[11px] text-emerald-300 max-h-64 overflow-y-auto space-y-1">
-          <div class="text-slate-400">Tap <strong>Query Mode 06</strong> while connected to read supported MIDs (0600, 0620, 0640, 06A1–06A4 misfire counters).</div>
+        <div id="diagHighlightsList" class="space-y-2 text-xs">
+          <div class="rounded-xl bg-slate-900/70 border border-slate-800 p-3.5 text-slate-400">Connect to a vehicle (or tap <strong>Demo</strong>) to see automated diagnostic highlights. Full multi-drive analysis runs automatically on your Google Drive logs.</div>
+        </div>
+        <!-- Active Fault Codes & Auto Freeze Frame (only appears when faults exist) -->
+        <div id="dtcListContainer" class="space-y-2"></div>
+        <div id="freezeFrameWrapper" class="hidden rounded-xl bg-amber-500/10 border border-amber-500/30 p-3.5 space-y-2">
+          <div class="text-xs font-bold text-amber-300">Auto-Captured Freeze Frame Snapshot (At Time of Fault)</div>
+          <div id="freezeFrameContainer" class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs text-slate-300"></div>
         </div>
       </div>
+
+      <!-- Trend Comparison vs Previous Drive -->
+      <div class="rounded-2xl bg-[#111827] border border-slate-800 p-4 sm:p-5 space-y-3">
+        <div>
+          <h2 class="text-base font-bold text-white">Trend vs. Previous Drive</h2>
+          <p class="text-xs text-slate-400">Compares current vitals against your last saved baseline for this VIN</p>
+        </div>
+        <div id="diagTrendBox" class="space-y-2 text-xs text-slate-400">
+          <div class="rounded-xl bg-slate-900/70 border border-slate-800 p-3.5">Baseline will save automatically on your next drive so future drives can flag shifts in battery voltage, fuel trims, coolant, HV cell balance, or misfires.</div>
+        </div>
+      </div>
+
+      <!-- Optional Collapsible Technical Detail (Zero Clutter Unless Opened) -->
+      <details class="rounded-2xl bg-[#111827] border border-slate-800 p-4 sm:p-5">
+        <summary class="text-sm font-semibold text-slate-200 cursor-pointer select-none">Raw Monitor Details (I/M Readiness &amp; Mode 06 Misfires)</summary>
+        <div class="mt-4 space-y-4">
+          <div class="space-y-2">
+            <div id="imSummaryBanner" class="rounded-xl bg-slate-900/80 border border-slate-800 p-3 text-xs text-slate-300">Auto-updates every 2 minutes while connected.</div>
+            <div id="imMonitorsGrid" class="grid grid-cols-2 sm:grid-cols-4 gap-2"></div>
+          </div>
+          <div class="space-y-1.5">
+            <div class="text-xs font-semibold text-slate-300">Mode 06 Per-Cylinder Misfire Counters</div>
+            <div id="mode06Output" class="rounded-xl bg-black/60 border border-slate-800 p-3 font-mono text-[11px] text-emerald-300 max-h-48 overflow-y-auto space-y-1">
+              <div class="text-slate-400">Auto-updates every 2 minutes while connected.</div>
+            </div>
+          </div>
+        </div>
+      </details>
     </section>
 
     <!-- ==================== VIEW 5: PERFORMANCE, DYNO & VE ==================== -->
@@ -1659,15 +1633,11 @@
       document.querySelectorAll('.nav-btn, .bottom-nav-btn').forEach(b => {
         b.classList.toggle('active', b.dataset.view === viewId);
       });
-      if (viewId === 'diag' && subTab) switchDiagSub(subTab);
+      if (viewId === 'diag') renderDiagHealthSummary(state.lastDiagSnap || null);
       if (viewId === 'fleet' && subTab) switchFleetSub(subTab);
     }
 
-    function switchDiagSub(sub) {
-      document.querySelectorAll('.diag-sub-panel').forEach(p => p.classList.add('hidden'));
-      document.getElementById(`diag-sub-${sub}`)?.classList.remove('hidden');
-      document.querySelectorAll('[data-diag-sub]').forEach(b => b.classList.toggle('active', b.dataset.diagSub === sub));
-    }
+    function switchDiagSub() { /* Unified single-screen Health Summary — no subtabs */ }
 
     function switchFleetSub(sub) {
       document.querySelectorAll('.fleet-sub-panel').forEach(p => p.classList.add('hidden'));
@@ -2335,6 +2305,178 @@
       renderModulesTab();
     }
 
+    
+    const VIN_BASELINE_KEY = 'obd2_vin_baseline_v1';
+
+    function loadVinBaseline(vin) {
+      if (!vin) return null;
+      try {
+        const all = JSON.parse(localStorage.getItem(VIN_BASELINE_KEY) || '{}');
+        return all[vin] || null;
+      } catch (e) { return null; }
+    }
+
+    function saveVinBaseline(vin, snapObj) {
+      if (!vin) return;
+      try {
+        const all = JSON.parse(localStorage.getItem(VIN_BASELINE_KEY) || '{}');
+        all[vin] = { ...snapObj, savedAt: new Date().toISOString() };
+        localStorage.setItem(VIN_BASELINE_KEY, JSON.stringify(all));
+      } catch (e) {}
+    }
+
+    function renderDiagHealthSummary(dg) {
+      const verdictTitle = document.getElementById('diagVerdictTitle');
+      const verdictSub = document.getElementById('diagVerdictSub');
+      const listEl = document.getElementById('diagHighlightsList');
+      const trendEl = document.getElementById('diagTrendBox');
+      const imCompact = document.getElementById('diagImCompact');
+      const ffWrap = document.getElementById('freezeFrameWrapper');
+      if (!verdictTitle || !listEl) return;
+
+      const dtcArr = (dg && Array.isArray(dg.dtcs)) ? dg.dtcs : (state.dtcs || []).map(d => d.code || d);
+      const im = dg && dg.im ? dg.im : null;
+      const m6 = dg && dg.mode06 ? dg.mode06 : null;
+      const t = state.telemetry || {};
+      const ex = state.extraSensors || {};
+      const hb = state.hvBms || null;
+      const vin = state.detectedVin || '';
+
+      if (im && imCompact) {
+        imCompact.textContent = `${im.readyCount}/${im.supportedCount}`;
+        imCompact.className = `text-sm font-bold font-mono mt-0.5 ${im.readyCount === im.supportedCount ? 'text-emerald-400' : 'text-amber-300'}`;
+      }
+      if (ffWrap) {
+        if (dg && dg.freezeFrame && Object.keys(dg.freezeFrame).length > 0) ffWrap.classList.remove('hidden');
+        else ffWrap.classList.add('hidden');
+      }
+
+      if (!state.vehicleIdentified && !state.demoActive && !dg) {
+        verdictTitle.textContent = 'Waiting for Vehicle Connection';
+        verdictTitle.className = 'text-lg font-bold text-white mt-0.5';
+        verdictSub.textContent = 'All fault codes, smog monitors, misfires, and vitals scan automatically in the background.';
+        return;
+      }
+
+      const alerts = [];
+      const watches = [];
+      const goods = [];
+
+      if (dtcArr.length > 0) {
+        alerts.push(`<strong>${dtcArr.length} Fault Code${dtcArr.length > 1 ? 's' : ''} Active:</strong> ${dtcArr.map(c => `${c} (${DTC_DICT[c] || 'Review in Drive log'})`).join(' • ')}`);
+      } else {
+        goods.push('<strong>Fault Codes:</strong> 0 active, pending, or permanent codes — engine and monitored modules are clear.');
+      }
+
+      let totalMisfires = 0;
+      if (m6) {
+        Object.keys(m6).forEach(k => { totalMisfires += (m6[k]?.current || 0); });
+        if (totalMisfires > 0) {
+          watches.push(`<strong>Misfire Watch:</strong> ${totalMisfires} current misfire count(s) detected on Mode 06 — keep an eye on ignition coils/plugs.`);
+        } else {
+          goods.push('<strong>Ignition / Misfires:</strong> 0 current misfires across all monitored cylinders.');
+        }
+      }
+
+      if (im) {
+        if (im.readyCount === im.supportedCount) {
+          goods.push(`<strong>Emissions Readiness:</strong> All ${im.readyCount}/${im.supportedCount} smog monitors are Ready.`);
+        } else {
+          watches.push(`<strong>Emissions Readiness:</strong> ${im.readyCount}/${im.supportedCount} monitors Ready (normal after recent battery disconnect or code clear).`);
+        }
+      }
+
+      if (t.voltage != null) {
+        if (t.voltage < 12.1 || t.voltage > 15.1) watches.push(`<strong>12V Battery / Charging:</strong> ${t.voltage.toFixed(2)}V is outside normal 12.2–14.8V range.`);
+        else goods.push(`<strong>12V System:</strong> ${t.voltage.toFixed(2)}V — charging normally.`);
+      }
+      if (t.coolantC != null) {
+        const cF = (t.coolantC * 9 / 5) + 32;
+        if (cF > 220) alerts.push(`<strong>Coolant Temperature High:</strong> ${cF.toFixed(0)}°F — pull over and inspect cooling system.`);
+        else goods.push(`<strong>Cooling System:</strong> ${cF.toFixed(0)}°F (normal operating range).`);
+      }
+      if (t.ltft != null && Math.abs(t.ltft) > 8) {
+        watches.push(`<strong>Fuel Trim Watch:</strong> Long-term fuel trim is ${t.ltft > 0 ? '+' : ''}${t.ltft.toFixed(1)}% (spec ±8%) — monitor for vacuum leak or fuel delivery drift.`);
+      } else if (t.ltft != null) {
+        goods.push(`<strong>Fuel Mixture:</strong> LTFT ${t.ltft > 0 ? '+' : ''}${t.ltft.toFixed(1)}% — well within healthy ±8% spec.`);
+      }
+      if (hb && hb.cellDeltaMv != null) {
+        if (hb.cellDeltaMv > 40) watches.push(`<strong>Hybrid HV Battery Balance:</strong> Cell delta is ${hb.cellDeltaMv} mV (watch above 40 mV).`);
+        else goods.push(`<strong>Hybrid HV Pack:</strong> ${hb.socPct ?? '--'}% SOC, ${hb.packV ?? '--'}V, ${hb.cellDeltaMv} mV cell delta (healthy balance).`);
+      }
+      if (ex.tpms) {
+        const vals = ['tpmsFlPsi','tpmsFrPsi','tpmsRlPsi','tpmsRrPsi'].map(k => ex.tpms[k]).filter(v => typeof v === 'number' && v > 5);
+        if (vals.length) {
+          const minPsi = Math.min(...vals);
+          if (minPsi < 29) watches.push(`<strong>Tire Pressure Low:</strong> Lowest tire is ${minPsi.toFixed(1)} psi — check tires.`);
+          else goods.push(`<strong>TPMS Tires:</strong> All tires normal (lowest ${minPsi.toFixed(1)} psi).`);
+        }
+      }
+
+      if (alerts.length > 0) {
+        verdictTitle.textContent = 'Attention Needed — Active Fault';
+        verdictTitle.className = 'text-lg font-bold text-rose-400 mt-0.5';
+        verdictSub.textContent = 'Review the highlighted alert(s) below. Full frame-by-frame data is streaming to your Drive logs.';
+      } else if (watches.length > 0) {
+        verdictTitle.textContent = 'Watch — Advisory Item Flagged';
+        verdictTitle.className = 'text-lg font-bold text-amber-300 mt-0.5';
+        verdictSub.textContent = 'No critical faults, but one or more readings are worth keeping an eye on.';
+      } else {
+        verdictTitle.textContent = 'Healthy — All Systems Normal';
+        verdictTitle.className = 'text-lg font-bold text-emerald-400 mt-0.5';
+        verdictSub.textContent = 'Automated checks look clean across faults, readiness, and live vitals.';
+      }
+
+      const itemsHtml = [
+        ...alerts.map(a => `<div class="rounded-xl bg-rose-500/15 border border-rose-500/40 p-3 text-rose-200">⚠ ${a}</div>`),
+        ...watches.map(w => `<div class="rounded-xl bg-amber-500/10 border border-amber-500/35 p-3 text-amber-200">⚡ ${w}</div>`),
+        ...goods.map(g => `<div class="rounded-xl bg-emerald-500/10 border border-emerald-500/25 p-3 text-emerald-200">✓ ${g}</div>`)
+      ];
+      listEl.innerHTML = itemsHtml.join('') || '<div class="rounded-xl bg-slate-900/70 border border-slate-800 p-3 text-slate-400">Waiting for sensor readings...</div>';
+
+      if (trendEl && vin && !state.demoActive) {
+        const prev = loadVinBaseline(vin);
+        const curSnap = {
+          volts: t.voltage,
+          coolantF: t.coolantC != null ? Math.round(((t.coolantC * 9 / 5) + 32) * 10) / 10 : null,
+          ltft: t.ltft,
+          hvDeltaMv: hb ? hb.cellDeltaMv : null,
+          dtcCount: dtcArr.length,
+          misfires: totalMisfires
+        };
+        if (prev) {
+          const notes = [];
+          if (curSnap.volts != null && prev.volts != null) {
+            const dv = curSnap.volts - prev.volts;
+            notes.push(Math.abs(dv) >= 0.4
+              ? `⚡ <strong>12V Voltage:</strong> ${curSnap.volts.toFixed(2)}V vs ${prev.volts.toFixed(2)}V last drive (${dv > 0 ? '+' : ''}${dv.toFixed(2)}V shift).`
+              : `✓ <strong>12V Voltage:</strong> Steady (${curSnap.volts.toFixed(2)}V vs ${prev.volts.toFixed(2)}V last drive).`);
+          }
+          if (curSnap.ltft != null && prev.ltft != null) {
+            const dl = curSnap.ltft - prev.ltft;
+            notes.push(Math.abs(dl) >= 4
+              ? `⚡ <strong>Fuel Trim (LTFT):</strong> Shifted ${dl > 0 ? '+' : ''}${dl.toFixed(1)}% since last drive — keep an eye on it.`
+              : `✓ <strong>Fuel Trim (LTFT):</strong> Steady (${curSnap.ltft.toFixed(1)}% vs ${prev.ltft.toFixed(1)}% last drive).`);
+          }
+          if (curSnap.hvDeltaMv != null && prev.hvDeltaMv != null) {
+            const dh = curSnap.hvDeltaMv - prev.hvDeltaMv;
+            notes.push(dh >= 20
+              ? `⚡ <strong>HV Battery Cell Delta:</strong> Increased to ${curSnap.hvDeltaMv} mV (was ${prev.hvDeltaMv} mV).`
+              : `✓ <strong>HV Battery Balance:</strong> Steady (${curSnap.hvDeltaMv} mV vs ${prev.hvDeltaMv} mV last drive).`);
+          }
+          notes.push(curSnap.dtcCount > (prev.dtcCount || 0)
+            ? `⚠ <strong>Fault Codes:</strong> New fault code(s) appeared since last drive.`
+            : `✓ <strong>Fault Codes:</strong> Unchanged (${curSnap.dtcCount} active).`);
+          trendEl.innerHTML = notes.map(n => `<div class="rounded-xl bg-slate-900/80 border border-slate-800 p-3 text-slate-200">${n}</div>`).join('')
+            + `<div class="text-[11px] text-slate-500 pt-1">Last baseline saved ${new Date(prev.savedAt).toLocaleDateString()} • Full multi-drive trend analysis runs automatically on your Google Drive logs.</div>`;
+        }
+        if (!state._baselineSavedThisSession && (curSnap.volts != null || curSnap.coolantF != null)) {
+          state._baselineSavedThisSession = true;
+          saveVinBaseline(vin, curSnap);
+        }
+      }
+    }
+
     function renderModulesTab(selectedKey) {
       const key = selectedKey || (FLEET_MODULES[state.vehicle.id] ? state.vehicle.id : 'elantra');
       state.selectedFleetKey = key;
@@ -2991,14 +3133,15 @@
 
       document.getElementById('connectBleBtn').addEventListener('click', connectBLE);
       document.getElementById('hwReinitBtn').addEventListener('click', initElmProtocol);
-      document.getElementById('homePrintReportBtn').addEventListener('click', () => generateVehicleHealthPdf('save'));
+      document.getElementById('homePrintReportBtn')?.addEventListener('click', () => generateVehicleHealthPdf('save'));
+      document.getElementById('diagPdfBtn')?.addEventListener('click', () => generateVehicleHealthPdf('save'));
       document.getElementById('homeEmailReportBtn')?.addEventListener('click', () => generateVehicleHealthPdf('email'));
       document.getElementById('runTopologyScanBtn').addEventListener('click', runFullTopologyScan);
-      document.getElementById('scanImBtn').addEventListener('click', runImReadinessScan);
-      document.getElementById('scanFreezeBtn').addEventListener('click', runFreezeFrameScan);
-      document.getElementById('scanMode06Btn').addEventListener('click', runMode06Scan);
+      document.getElementById('scanImBtn')?.addEventListener('click', runImReadinessScan);
+      document.getElementById('scanFreezeBtn')?.addEventListener('click', runFreezeFrameScan);
+      document.getElementById('scanMode06Btn')?.addEventListener('click', runMode06Scan);
 
-      document.getElementById('scanDtcBtn').addEventListener('click', async () => {
+      document.getElementById('scanDtcBtn')?.addEventListener('click', async () => {
         if (state.mode === 'disconnected') { showToast('Connect to Vgate iCar Pro first.'); return; }
         state.pollingPaused = true;
         try {
@@ -3216,7 +3359,7 @@
             state.extraSensors = snap.extraSensors;
           }
           if (snap.diag && snap.diag.ts) {
-            const dg = snap.diag;
+            const dg = snap.diag; state.lastDiagSnap = dg;
             const dtcArr = Array.isArray(dg.dtcs) ? dg.dtcs : [];
             const milEl = document.getElementById('milStatusVal');
             const cntEl = document.getElementById('dtcStoredCount');
@@ -3244,7 +3387,7 @@
                 `).join('');
               }
             }
-            const ffBox = document.getElementById('freezeFrameGrid') || document.getElementById('freezeFrameOutput');
+            const ffBox = document.getElementById('freezeFrameContainer') || document.getElementById('freezeFrameGrid') || document.getElementById('freezeFrameOutput');
             if (ffBox) {
               if (dg.freezeFrame) {
                 ffBox.innerHTML = Object.entries(dg.freezeFrame).map(([k, v]) =>
@@ -3260,6 +3403,7 @@
                 `<div class="flex justify-between border-b border-slate-800/70 py-1 text-xs font-mono"><span class="text-slate-300 uppercase">${cyl} Misfires</span><span class="text-emerald-300">Current: ${vals.current} | 10-Drive Avg: ${vals.ewma10}</span></div>`
               ).join('');
             }
+            renderDiagHealthSummary(dg);
           }
 
           if (snap.vin && snap.vin !== state.detectedVin) {
