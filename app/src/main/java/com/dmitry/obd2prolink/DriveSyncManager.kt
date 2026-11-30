@@ -2,6 +2,7 @@ package com.dmitry.obd2prolink
 
 import android.content.Context
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.io.OutputStreamWriter
@@ -39,7 +40,13 @@ object DriveSyncManager {
         }
     }
 
-    suspend fun flushQueue(ctx: Context, db: ObdLocalDb): Pair<Int, String> = withContext(Dispatchers.IO) {
+    // One flush at a time: the 10 s sync job, the end-of-capture flush and MainActivity can overlap,
+    // and two flushes reading the same pending batch would post it to Drive twice (Claude, 2026-11-30).
+    private val flushMutex = kotlinx.coroutines.sync.Mutex()
+
+    suspend fun flushQueue(ctx: Context, db: ObdLocalDb): Pair<Int, String> = flushMutex.withLock { flushQueueLocked(ctx, db) }
+
+    private suspend fun flushQueueLocked(ctx: Context, db: ObdLocalDb): Pair<Int, String> = withContext(Dispatchers.IO) {
         val endpoint = AppConfig.getDriveUrl(ctx)
         if (endpoint.isEmpty()) return@withContext Pair(0, "No URL")
 

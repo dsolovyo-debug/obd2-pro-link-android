@@ -34,16 +34,21 @@ class ObdCaptureService : Service() {
         @Volatile var currentTotalRows = 0
         @Volatile var liveSnapshotJson = "{}"
         @Volatile var hvBmsJson = ""
+        @Volatile var extraSensorsJson = "{}"
+        @Volatile var interactivePauseUntilMs = 0L
 
         suspend fun sendLiveCommand(cmd: String): String {
             val inst = activeInstance ?: return "NOT CONNECTED"
             if (!inst.ble.isConnected) return "NOT CONNECTED"
+            // Cleanly pause background polling while an interactive Topology/UDS scan runs
+            interactivePauseUntilMs = System.currentTimeMillis() + 6000L
             return inst.ble.sendCommand(cmd, 2500L)
         }
     }
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var captureJob: Job? = null
+    private var syncJob: Job? = null
     private var wakeLock: PowerManager.WakeLock? = null
     private lateinit var db: ObdLocalDb
     internal lateinit var ble: VgateBleClient
@@ -76,6 +81,16 @@ class ObdCaptureService : Service() {
             acquire((durationMin + 2) * 60_000L)
         }
 
+        syncJob?.cancel()
+        syncJob = scope.launch {
+            while (currentCoroutineContext().isActive && isRunning) {
+                delay(10_000L)
+                val (flushed, _) = DriveSyncManager.flushQueue(this@ObdCaptureService, db)
+                if (flushed > 0 && db.countPendingBatches().first == 0) {
+                    db.wipeSyncedLocalLogs()
+                }
+            }
+        }
         captureJob = scope.launch {
             runCaptureLoop(durationMin, triggerName)
         }
@@ -181,9 +196,20 @@ class ObdCaptureService : Service() {
             var lastBaroKpa: Double? = null
             var lastActualTqPct: Double? = null
             var lastFuelRateGs: Double? = null
+            var lastOdoMiles: Double? = null
+            var lastOilTempF: Double? = null
+            var lastTpms: JSONObject? = null
+            var lastDct: JSONObject? = null
+            var lastAtf: JSONObject? = null
+            var lastHvSoh: JSONObject? = null
+            var last30sPollMs = 0L
 
             while (currentCoroutineContext().isActive && ble.isConnected && System.currentTimeMillis() < endAtMs) {
                 val now = System.currentTimeMillis()
+                if (now < interactivePauseUntilMs) {
+                    delay(250L)
+                    continue
+                }
                 val remSec = ((endAtMs - now) / 1000L).coerceAtLeast(0L)
                 remainingSeconds = remSec
                 val remMin = remSec / 60
@@ -196,13 +222,46 @@ class ObdCaptureService : Service() {
                 val pedalD = ObdDecoders.decodePct(ble.sendCommand("0149", 1200), "49")
                 val maf = if ((rpm ?: 0.0) > 400.0) ObdDecoders.decodeMafGs(ble.sendCommand("0110", 1500)) else null
 
-                if (cycle > 0 && cycle % 25 == 0 && detectedVin.startsWith("KMH")) {
-                    ble.sendCommand("ATSH7E4", 800)
-                    ble.sendCommand("ATCRA7EC", 800)
-                    val bmsRaw = ble.sendCommand("220101", 2000)
-                    ble.sendCommand("ATSH7DF", 800)
-                    ble.sendCommand("ATCRA", 800)
-                    ObdDecoders.decodeHyundaiHvBms(bmsRaw)?.let { hvBmsJson = it.toString() }
+                // 30-second extended module sweep (Odometer, TPMS 4-wheel, DCT/ATF temps & pressures, HV BMS + SOH, Oil Temp)
+                if (now - last30sPollMs >= 30_000L) {
+                    last30sPollMs = now
+                    lastOdoMiles = ObdDecoders.decodeOdometerMiles(ble.sendCommand("01A6", 1200)) ?: lastOdoMiles
+                    if (detectedVin.startsWith("KMH")) {
+                        // HV Battery BMS + State of Health (7E4)
+                        ble.sendCommand("ATSH7E4", 700)
+                        ble.sendCommand("ATCRA7EC", 700)
+                        ObdDecoders.decodeHyundaiHvBms(ble.sendCommand("220101", 2000))?.let { hvBmsJson = it.toString() }
+                        ObdDecoders.decodeHyundaiHvSoh(ble.sendCommand("220105", 1800))?.let { lastHvSoh = it }
+
+                        // TPMS 4-wheel pressures & temps (7A0)
+                        ble.sendCommand("ATSH7A0", 700)
+                        ble.sendCommand("ATCRA7A8", 700)
+                        ObdDecoders.decodeHyundaiTpms(ble.sendCommand("22C00B", 2000))?.let { lastTpms = it }
+
+                        // Dual-Clutch Transmission temps & pressures (7E1)
+                        ble.sendCommand("ATSH7E1", 700)
+                        ble.sendCommand("ATCRA7E9", 700)
+                        ObdDecoders.decodeHyundaiDct(ble.sendCommand("2201A5", 2000))?.let { lastDct = it }
+                        ObdDecoders.decodeHyundaiAtf(ble.sendCommand("2201A0", 1800))?.let { lastAtf = it }
+
+                        // Engine Oil Temp (7E0)
+                        ble.sendCommand("ATSH7E0", 700)
+                        ble.sendCommand("ATCRA7E8", 700)
+                        ObdDecoders.decodeHyundaiOilTempF(ble.sendCommand("22E001", 1800))?.let { lastOilTempF = it }
+
+                        // Restore standard broadcast header
+                        ble.sendCommand("ATSH7DF", 700)
+                        ble.sendCommand("ATCRA", 700)
+                    }
+                    val snapExtra = JSONObject().apply {
+                        lastOdoMiles?.let { put("odometerMi", Math.round(it * 10.0) / 10.0) }
+                        lastOilTempF?.let { put("oilTempF", it) }
+                        lastTpms?.let { put("tpms", it) }
+                        lastDct?.let { put("dct", it) }
+                        lastAtf?.let { put("atf", it) }
+                        lastHvSoh?.let { put("hvSohPct", it.optDouble("hvSohPct")) }
+                    }
+                    extraSensorsJson = snapExtra.toString()
                 }
                 if (cycle % 5 == 0) {
                     lastCoolant = ObdDecoders.decodeCoolantF(ble.sendCommand("0105", 1500)) ?: lastCoolant
@@ -272,6 +331,18 @@ class ObdCaptureService : Service() {
                             put("hvCellDeltaMv", hb.optLong("cellDeltaMv"))
                         }
                     }
+                    lastOdoMiles?.let { put("odometerMi", Math.round(it * 10.0) / 10.0) }
+                    lastOilTempF?.let { put("oilTempF", it) }
+                    lastHvSoh?.let { put("hvSohPct", it.optDouble("hvSohPct")) }
+                    lastTpms?.let { tp ->
+                        tp.keys().forEach { k -> put(k, tp.get(k)) }
+                    }
+                    lastDct?.let { dc ->
+                        dc.keys().forEach { k -> put(k, dc.get(k)) }
+                    }
+                    lastAtf?.let { af ->
+                        af.keys().forEach { k -> put(k, af.get(k)) }
+                    }
                 }
                 liveSnapshotJson = row.toString()
                 pendingRows.add(row)
@@ -303,6 +374,11 @@ class ObdCaptureService : Service() {
             }
 
             runCatching { ble.sendCommand("ATPC", 800) }
+            // Final cloud sync and wipe local phone logs once confirmed uploaded
+            DriveSyncManager.flushQueue(this, db)
+            if (db.countPendingBatches().first == 0) {
+                db.wipeSyncedLocalLogs()
+            }
             updateStatus("Completed $vehicleName ($totalRows rows) — auto-disconnected")
         } finally {
             ble.disconnect()
@@ -347,11 +423,12 @@ class ObdCaptureService : Service() {
         }
         db.upsertSession(sessionId, vehicleName, vin, totalRows, totalDtcs)
         db.enqueueBatch(sessionId, payload.toString(), rows.size)
-        DriveSyncManager.flushQueue(this, db)
+        // Upload happens asynchronously on syncJob so BLE polling never stalls on cell latency!
     }
 
     private fun stopCaptureAndSelf(reason: String) {
         updateStatus(reason)
+        syncJob?.cancel()
         captureJob?.cancel()
         ble.disconnect()
         isBleConnected = false
@@ -420,6 +497,7 @@ class ObdCaptureService : Service() {
 
     override fun onDestroy() {
         if (activeInstance == this) activeInstance = null
+        syncJob?.cancel()
         captureJob?.cancel()
         scope.cancel()
         ble.disconnect()

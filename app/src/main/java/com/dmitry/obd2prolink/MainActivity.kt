@@ -149,7 +149,10 @@ class MainActivity : AppCompatActivity() {
             lastDriveHealthOk = health.ok
             lastDriveHealthDetail = health.detail
             if (health.ok) {
-                DriveSyncManager.flushQueue(this@MainActivity, db)
+                val (flushed, _) = DriveSyncManager.flushQueue(this@MainActivity, db)
+                if (flushed > 0 && db.countPendingBatches().first == 0) {
+                    db.wipeSyncedLocalLogs()
+                }
             }
         }
     }
@@ -379,6 +382,9 @@ class MainActivity : AppCompatActivity() {
                 put("live", liveObj)
                 if (ObdCaptureService.hvBmsJson.isNotEmpty()) {
                     runCatching { put("hvBms", JSONObject(ObdCaptureService.hvBmsJson)) }
+                }
+                if (ObdCaptureService.extraSensorsJson.isNotEmpty()) {
+                    runCatching { put("extraSensors", JSONObject(ObdCaptureService.extraSensorsJson)) }
                 }
                 put("bufferedBatches", qBatches)
                 put("bufferedRows", qRows)

@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#080c15" />
   <link rel="manifest" href="manifest.json" />
   <link rel="icon" type="image/svg+xml" href="icon.svg" />
-  <title>OBD2 Pro Link v3.4 — ICON T10 Deep Diagnostics</title>
+  <title>OBD2 Pro Link v3.5 — ICON T10 Deep Diagnostics</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
@@ -1612,6 +1612,7 @@
       vehicleIdentified: false,
       iceSteadyCount: 0,
       hvBms: null,
+      extraSensors: null,
       demoActive: false,
       demoTimer: null,
       detectedVin: '',
@@ -2480,6 +2481,20 @@
       return up.replace(/[^0-9A-F]/g, '');
     }
 
+    function decodeF187Ascii(raw) {
+      if (!raw || /NO DATA|7F22|TIMEOUT|ERROR/i.test(raw)) return '';
+      const hex = reassembleIsoTpHex(raw);
+      const idx = hex.indexOf('62F187');
+      if (idx === -1) return '';
+      const payload = hex.slice(idx + 6);
+      let out = '';
+      for (let i = 0; i + 1 < payload.length; i += 2) {
+        const c = parseInt(payload.slice(i, i + 2), 16);
+        if (c >= 32 && c <= 126) out += String.fromCharCode(c);
+      }
+      return out.trim();
+    }
+
     function decodeVinFromHex(raw) {
       const hex = reassembleIsoTpHex(raw);
       const idx = hex.indexOf('490201');
@@ -2829,7 +2844,8 @@
           await sendAdapterCmd(`ATSH${ecu.hdr}`, 1000);
           const sess = await sendAdapterCmd('1001', 1200);
           if (!/NO DATA|TIMEOUT|ERROR/i.test(sess)) {
-            const part = await sendAdapterCmd('22F187', 1200);
+            const partRaw = await sendAdapterCmd('22F187', 1200);
+            const part = decodeF187Ascii(partRaw) || partRaw;
             const sw = await sendAdapterCmd('22F195', 1200);
             const udsDtc = await sendAdapterCmd('1902FF', 1500);
             const hasFault = /59\s*02\s*[0-9A-F]{2}\s*[0-9A-F]{6}/i.test(udsDtc);
@@ -3168,6 +3184,9 @@
           if (snap.hvBms) {
             state.hvBms = snap.hvBms;
             renderHvBmsCard();
+          }
+          if (snap.extraSensors) {
+            state.extraSensors = snap.extraSensors;
           }
 
           if (snap.vin && snap.vin !== state.detectedVin) {

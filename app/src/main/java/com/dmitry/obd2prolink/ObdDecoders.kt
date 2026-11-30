@@ -178,4 +178,98 @@ object ObdDecoders {
             put("tempMinC", tMinC)
         }
     }
+
+    fun decodeOdometerMiles(raw: String): Double? =
+        findPidBytes(raw, "41", "A6", 4)?.let {
+            val km = ((it[0].toLong() shl 24) or (it[1].toLong() shl 16) or (it[2].toLong() shl 8) or it[3].toLong()) / 10.0
+            km * 0.621371
+        }
+
+    private fun extractPayloadBytes(raw: String, respPrefix: String): IntArray? {
+        val hex = reassembleIsoTpHex(raw)
+        val idx = hex.indexOf(respPrefix.uppercase())
+        if (idx < 0) return null
+        val p = hex.substring(idx + respPrefix.length)
+        if (p.length < 4) return null
+        return IntArray(p.length / 2) { i -> p.substring(i * 2, i * 2 + 2).toInt(16) }
+    }
+
+    // 7A0 -> 22C00B: 4-wheel TPMS pressures (psi) & temps (F)
+    fun decodeHyundaiTpms(raw: String): JSONObject? {
+        val b = extractPayloadBytes(raw, "62C00B") ?: return null
+        if (b.size < 21) return null
+        val out = JSONObject()
+        val wheels = listOf(
+            Triple("Fl", 4, 5),
+            Triple("Fr", 9, 10),
+            Triple("Rl", 14, 15),
+            Triple("Rr", 19, 20)
+        )
+        var any = false
+        for ((tag, pIdx, tIdx) in wheels) {
+            val psi = b[pIdx] / 5.0
+            val tempC = b[tIdx] - 50
+            if (psi > 0.0 && psi <= 51.0) {
+                out.put("tpms${tag}Psi", Math.round(psi * 10.0) / 10.0)
+                any = true
+            }
+            if (tempC > -50 && tempC <= 100) {
+                out.put("tpms${tag}F", Math.round((tempC * 9.0 / 5.0 + 32.0) * 10.0) / 10.0)
+                any = true
+            }
+        }
+        return if (any) out else null
+    }
+
+    // 7E1 -> 2201A5 (6-speed DCT temps & clutch/line pressures)
+    fun decodeHyundaiDct(raw: String): JSONObject? {
+        val b = extractPayloadBytes(raw, "6201A5") ?: return null
+        if (b.size < 8) return null
+        val out = JSONObject()
+        val t1C = b[6] - 40
+        val t2C = b[7] - 40
+        if (t1C in -40..215) out.put("dctTemp1F", Math.round((t1C * 9.0 / 5.0 + 32.0) * 10.0) / 10.0)
+        if (t2C in -40..215) out.put("dctTemp2F", Math.round((t2C * 9.0 / 5.0 + 32.0) * 10.0) / 10.0)
+        out.put("dctOddGear", b[4])
+        out.put("dctEvenGear", b[5])
+        if (b.size >= 30) {
+            val c1 = ((b[24] shl 8) or b[25]) * 19.53 / 10000.0
+            val c2 = ((b[26] shl 8) or b[27]) * 19.53 / 10000.0
+            val ln = ((b[28] shl 8) or b[29]) * 19.53 / 10000.0
+            if (c1 <= 127.0) out.put("dctClutch1Bar", Math.round(c1 * 100.0) / 100.0)
+            if (c2 <= 127.0) out.put("dctClutch2Bar", Math.round(c2 * 100.0) / 100.0)
+            if (ln <= 127.0) out.put("dctLineBar", Math.round(ln * 100.0) / 100.0)
+        }
+        return out
+    }
+
+    // 7E1 -> 2201A0 (ATF temp & current gear fallback)
+    fun decodeHyundaiAtf(raw: String): JSONObject? {
+        val b = extractPayloadBytes(raw, "6201A0") ?: return null
+        if (b.size < 22) return null
+        val out = JSONObject()
+        val atfC = b[13] - 40
+        if (atfC in -40..215) out.put("atfTempF", Math.round((atfC * 9.0 / 5.0 + 32.0) * 10.0) / 10.0)
+        out.put("currentGear", b[21])
+        return out
+    }
+
+    // 7E4 -> 220105 (HV Battery State of Health %)
+    fun decodeHyundaiHvSoh(raw: String): JSONObject? {
+        val b = extractPayloadBytes(raw, "620105") ?: return null
+        if (b.size < 27) return null
+        val soh = ((b[25] shl 8) or b[26]) / 10.0
+        if (soh <= 0.0 || soh > 105.0) return null
+        return JSONObject().apply {
+            put("hvSohPct", Math.round(soh * 10.0) / 10.0)
+        }
+    }
+
+    // 7E0 -> 22E001 (Engine Oil Temperature F)
+    fun decodeHyundaiOilTempF(raw: String): Double? {
+        val b = extractPayloadBytes(raw, "62E001") ?: return null
+        if (b.size < 35) return null
+        val oilC = (b[34] * 3.0 / 4.0) - 48.0
+        return if (oilC in -40.0..150.0) Math.round((oilC * 9.0 / 5.0 + 32.0) * 10.0) / 10.0 else null
+    }
 }

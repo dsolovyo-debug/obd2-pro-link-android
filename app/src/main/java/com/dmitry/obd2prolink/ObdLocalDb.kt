@@ -146,4 +146,21 @@ class ObdLocalDb(context: Context) : SQLiteOpenHelper(context, "obd2_pro_link.db
         }
         return list
     }
+
+    @Synchronized
+    fun wipeSyncedLocalLogs(): Int {
+        // Only wipe sessions that have zero remaining pending batches in the offline queue
+        // Claude, 2026-11-30: skip sessions written in the last 10 minutes (the drive being recorded), so its
+        // row is not deleted and re-created with synced_rows = 0 on every sync.
+        val cutoff = System.currentTimeMillis() - 10 * 60_000L
+        val deleted = writableDatabase.delete(
+            "sessions",
+            "session_id NOT IN (SELECT DISTINCT session_id FROM pending_batches) AND ended_at > 0 AND ended_at < ?",
+            arrayOf(cutoff.toString())
+        )
+        if (deleted > 0) {
+            runCatching { writableDatabase.execSQL("VACUUM") }
+        }
+        return deleted
+    }
 }
