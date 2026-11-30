@@ -282,94 +282,13 @@ class ObdCaptureService : Service() {
                 if (now - last30sPollMs >= 30_000L) {
                     last30sPollMs = now
                     lastOdoMiles = ObdDecoders.decodeOdometerMiles(ble.sendCommand("01A6", 1200)) ?: lastOdoMiles
-                    if (detectedVin.startsWith("KMH")) {
-                        // HV Battery BMS + State of Health (7E4)
-                        ble.sendCommand("ATSH7E4", 700)
-                        ble.sendCommand("ATCRA7EC", 700)
-                        ObdDecoders.decodeHyundaiHvBms(ble.sendCommand("220101", 2000))?.let { hvBmsJson = it.toString() }
-                        ObdDecoders.decodeHyundaiHvSoh(ble.sendCommand("220105", 1800))?.let { lastHvSoh = it }
-
-                        // TPMS 4-wheel pressures & temps (7A0)
-                        ble.sendCommand("ATSH7A0", 700)
-                        ble.sendCommand("ATCRA7A8", 700)
-                        ObdDecoders.decodeHyundaiTpms(ble.sendCommand("22C00B", 2000))?.let { lastTpms = it }
-
-                        // Dual-Clutch Transmission temps & pressures (7E1)
-                        ble.sendCommand("ATSH7E1", 700)
-                        ble.sendCommand("ATCRA7E9", 700)
-                        ObdDecoders.decodeHyundaiDct(ble.sendCommand("2201A5", 2000))?.let { lastDct = it }
-                        ObdDecoders.decodeHyundaiAtf(ble.sendCommand("2201A0", 1800))?.let { lastAtf = it }
-
-                        // Engine Oil Temp (7E0)
-                        ble.sendCommand("ATSH7E0", 700)
-                        ble.sendCommand("ATCRA7E8", 700)
-                        ObdDecoders.decodeHyundaiOilTempF(ble.sendCommand("22E001", 1800))?.let { lastOilTempF = it }
-
-                        // Body Control Module: Doors/Trunk/Hood & Reverse/Locks (770)
-                        ble.sendCommand("ATSH770", 700)
-                        ble.sendCommand("ATCRA778", 700)
-                        ObdDecoders.decodeFleetUdsModule("elantra", "22BC03", ble.sendCommand("22BC03", 1600))?.let { lastUdsModules.put("elantra_22BC03", it) }
-                        ObdDecoders.decodeFleetUdsModule("elantra", "22BC04", ble.sendCommand("22BC04", 1600))?.let { lastUdsModules.put("elantra_22BC04", it) }
-
-                        // ABS / ESC: Wheel Speeds & Steering Angle (7E7)
-                        ble.sendCommand("ATSH7E7", 700)
-                        ble.sendCommand("ATCRA7EF", 700)
-                        ObdDecoders.decodeFleetUdsModule("elantra", "220100", ble.sendCommand("220100", 1600))?.let { lastUdsModules.put("elantra_220100", it) }
-
-                        // Restore standard broadcast header
-                        ble.sendCommand("ATSH7DF", 700)
-                        ble.sendCommand("ATCRA", 700)
-                    } else if (detectedVin.startsWith("4S3") || detectedVin.startsWith("JF")) {
-                        // 2015 Subaru Legacy: Extended ECM (7A2), TPMS (753), EPS/VDC (746), CVT (7E1)
-                        ble.sendCommand("ATSH7A2", 700); ble.sendCommand("ATCRA7AA", 700)
-                        ObdDecoders.decodeFleetUdsModule("legacy", "220005", ble.sendCommand("220005", 1600))?.let { lastUdsModules.put("legacy_220005", it) }
-                        ObdDecoders.decodeFleetUdsModule("legacy", "220023", ble.sendCommand("220023", 1600))?.let { lastUdsModules.put("legacy_220023", it) }
-                        ObdDecoders.decodeFleetUdsModule("legacy", "2210A1", ble.sendCommand("2210A1", 1600))?.let { lastUdsModules.put("legacy_2210A1", it) }
-
-                        ble.sendCommand("ATSH753", 700); ble.sendCommand("ATCRA75B", 700)
-                        ObdDecoders.decodeFleetUdsModule("legacy", "221022", ble.sendCommand("221022", 1800))?.let {
-                            lastUdsModules.put("legacy_221022", it)
-                            if (it.has("tpmsFlPsi")) lastTpms = it
-                        }
-
-                        ble.sendCommand("ATSH746", 700); ble.sendCommand("ATCRA74E", 700)
-                        ObdDecoders.decodeFleetUdsModule("legacy", "221032", ble.sendCommand("221032", 1600))?.let { lastUdsModules.put("legacy_221032", it) }
-
-                        ble.sendCommand("ATSH7E1", 700); ble.sendCommand("ATCRA7E9", 700)
-                        ObdDecoders.decodeFleetUdsModule("legacy", "221107", ble.sendCommand("221107", 1600))?.let { lastUdsModules.put("legacy_221107", it) }
-
-                        ble.sendCommand("ATSH7DF", 700); ble.sendCommand("ATCRA", 700)
-                    } else if (detectedVin.startsWith("WDD") || detectedVin.startsWith("WDB")) {
-                        // 2016 Mercedes-Benz E350 W212: ECM (7E0), 7G-Tronic TCM (7E1), SAM/Aux (7E5)
-                        ble.sendCommand("ATSH7E0", 700); ble.sendCommand("ATCRA7E8", 700)
-                        ObdDecoders.decodeFleetUdsModule("e350", "222017", ble.sendCommand("222017", 1600))?.let { lastUdsModules.put("e350_222017", it) }
-                        ObdDecoders.decodeFleetUdsModule("e350", "222071", ble.sendCommand("222071", 1600))?.let { lastUdsModules.put("e350_222071", it) }
-                        ObdDecoders.decodeFleetUdsModule("e350", "222095", ble.sendCommand("222095", 1600))?.let {
-                            lastUdsModules.put("e350_222095", it)
-                            if (it.has("oilTempF")) lastOilTempF = it.optDouble("oilTempF")
-                        }
-
-                        ble.sendCommand("ATSH7E1", 700); ble.sendCommand("ATCRA7E9", 700)
-                        ObdDecoders.decodeFleetUdsModule("e350", "220230", ble.sendCommand("220230", 1600))?.let {
-                            lastUdsModules.put("e350_220230", it)
-                            if (it.has("atfTempF")) lastAtf = it
-                        }
-                        ObdDecoders.decodeFleetUdsModule("e350", "2130", ble.sendCommand("2130", 1600))?.let { lastUdsModules.put("e350_2130", it) }
-
-                        ble.sendCommand("ATSH7E5", 700); ble.sendCommand("ATCRA7ED", 700)
-                        ObdDecoders.decodeFleetUdsModule("e350", "222005", ble.sendCommand("222005", 1600))?.let { lastUdsModules.put("e350_222005", it) }
-
-                        ble.sendCommand("ATSH7DF", 700); ble.sendCommand("ATCRA", 700)
-                    } else if (detectedVin.startsWith("2HK") || detectedVin.startsWith("5J6") || detectedVin.startsWith("1HG") || detectedVin.startsWith("JHM")) {
-                        // 2015 Honda CR-V: CVT TCM (7E1), ABS/VSA (7E7)
-                        ble.sendCommand("ATSH7E1", 700); ble.sendCommand("ATCRA7E9", 700)
-                        ObdDecoders.decodeFleetUdsModule("crv", "220100", ble.sendCommand("220100", 1600))?.let { lastUdsModules.put("crv_220100", it) }
-
-                        ble.sendCommand("ATSH7E7", 700); ble.sendCommand("ATCRA7EF", 700)
-                        ObdDecoders.decodeFleetUdsModule("crv", "220100", ble.sendCommand("220100", 1600))?.let { lastUdsModules.put("crv_abs_220100", it) }
-
-                        ble.sendCommand("ATSH7DF", 700); ble.sendCommand("ATCRA", 700)
-                    }
+                    val fleetRes = pollFleetExtendedUds(ble, detectedVin, lastUdsModules)
+                    fleetRes.optString("hvBmsJson").takeIf { it.isNotEmpty() }?.let { hvBmsJson = it }
+                    fleetRes.optJSONObject("hvSoh")?.let { lastHvSoh = it }
+                    fleetRes.optJSONObject("tpms")?.let { lastTpms = it }
+                    fleetRes.optJSONObject("dct")?.let { lastDct = it }
+                    fleetRes.optJSONObject("atf")?.let { lastAtf = it }
+                    if (fleetRes.has("oilTempF")) lastOilTempF = fleetRes.optDouble("oilTempF")
                     val snapExtra = JSONObject().apply {
                         lastOdoMiles?.let { put("odometerMi", Math.round(it * 10.0) / 10.0) }
                         lastOilTempF?.let { put("oilTempF", it) }
@@ -528,6 +447,100 @@ class ObdCaptureService : Service() {
             stopForeground(STOP_FOREGROUND_DETACH)
             stopSelf()
         }
+    }
+
+
+    private suspend fun pollFleetExtendedUds(
+        ble: VgateBleClient,
+        vin: String,
+        udsOut: JSONObject
+    ): JSONObject {
+        val res = JSONObject()
+        when {
+            vin.startsWith("KMH") -> pollHyundaiUds(ble, udsOut, res)
+            vin.startsWith("4S3") || vin.startsWith("JF") -> pollSubaruUds(ble, udsOut, res)
+            vin.startsWith("WDD") || vin.startsWith("WDB") -> pollMercedesUds(ble, udsOut, res)
+            vin.startsWith("2HK") || vin.startsWith("5J6") || vin.startsWith("1HG") || vin.startsWith("JHM") -> pollHondaUds(ble, udsOut)
+        }
+        return res
+    }
+
+    private suspend fun pollHyundaiUds(ble: VgateBleClient, udsOut: JSONObject, res: JSONObject) {
+        ble.sendCommand("ATSH7E4", 700); ble.sendCommand("ATCRA7EC", 700)
+        ObdDecoders.decodeHyundaiHvBms(ble.sendCommand("220101", 2000))?.let { res.put("hvBmsJson", it.toString()) }
+        ObdDecoders.decodeHyundaiHvSoh(ble.sendCommand("220105", 1800))?.let { res.put("hvSoh", it) }
+
+        ble.sendCommand("ATSH7A0", 700); ble.sendCommand("ATCRA7A8", 700)
+        ObdDecoders.decodeHyundaiTpms(ble.sendCommand("22C00B", 2000))?.let { res.put("tpms", it) }
+
+        ble.sendCommand("ATSH7E1", 700); ble.sendCommand("ATCRA7E9", 700)
+        ObdDecoders.decodeHyundaiDct(ble.sendCommand("2201A5", 2000))?.let { res.put("dct", it) }
+        ObdDecoders.decodeHyundaiAtf(ble.sendCommand("2201A0", 1800))?.let { res.put("atf", it) }
+
+        ble.sendCommand("ATSH7E0", 700); ble.sendCommand("ATCRA7E8", 700)
+        ObdDecoders.decodeHyundaiOilTempF(ble.sendCommand("22E001", 1800))?.let { res.put("oilTempF", it) }
+
+        ble.sendCommand("ATSH770", 700); ble.sendCommand("ATCRA778", 700)
+        ObdDecoders.decodeFleetUdsModule("elantra", "22BC03", ble.sendCommand("22BC03", 1600))?.let { udsOut.put("elantra_22BC03", it) }
+        ObdDecoders.decodeFleetUdsModule("elantra", "22BC04", ble.sendCommand("22BC04", 1600))?.let { udsOut.put("elantra_22BC04", it) }
+
+        ble.sendCommand("ATSH7E7", 700); ble.sendCommand("ATCRA7EF", 700)
+        ObdDecoders.decodeFleetUdsModule("elantra", "220100", ble.sendCommand("220100", 1600))?.let { udsOut.put("elantra_220100", it) }
+
+        ble.sendCommand("ATSH7DF", 700); ble.sendCommand("ATCRA", 700)
+    }
+
+    private suspend fun pollSubaruUds(ble: VgateBleClient, udsOut: JSONObject, res: JSONObject) {
+        ble.sendCommand("ATSH7A2", 700); ble.sendCommand("ATCRA7AA", 700)
+        ObdDecoders.decodeFleetUdsModule("legacy", "220005", ble.sendCommand("220005", 1600))?.let { udsOut.put("legacy_220005", it) }
+        ObdDecoders.decodeFleetUdsModule("legacy", "220023", ble.sendCommand("220023", 1600))?.let { udsOut.put("legacy_220023", it) }
+        ObdDecoders.decodeFleetUdsModule("legacy", "2210A1", ble.sendCommand("2210A1", 1600))?.let { udsOut.put("legacy_2210A1", it) }
+
+        ble.sendCommand("ATSH753", 700); ble.sendCommand("ATCRA75B", 700)
+        ObdDecoders.decodeFleetUdsModule("legacy", "221022", ble.sendCommand("221022", 1800))?.let {
+            udsOut.put("legacy_221022", it)
+            if (it.has("tpmsFlPsi")) res.put("tpms", it)
+        }
+
+        ble.sendCommand("ATSH746", 700); ble.sendCommand("ATCRA74E", 700)
+        ObdDecoders.decodeFleetUdsModule("legacy", "221032", ble.sendCommand("221032", 1600))?.let { udsOut.put("legacy_221032", it) }
+
+        ble.sendCommand("ATSH7E1", 700); ble.sendCommand("ATCRA7E9", 700)
+        ObdDecoders.decodeFleetUdsModule("legacy", "221107", ble.sendCommand("221107", 1600))?.let { udsOut.put("legacy_221107", it) }
+
+        ble.sendCommand("ATSH7DF", 700); ble.sendCommand("ATCRA", 700)
+    }
+
+    private suspend fun pollMercedesUds(ble: VgateBleClient, udsOut: JSONObject, res: JSONObject) {
+        ble.sendCommand("ATSH7E0", 700); ble.sendCommand("ATCRA7E8", 700)
+        ObdDecoders.decodeFleetUdsModule("e350", "222017", ble.sendCommand("222017", 1600))?.let { udsOut.put("e350_222017", it) }
+        ObdDecoders.decodeFleetUdsModule("e350", "222071", ble.sendCommand("222071", 1600))?.let { udsOut.put("e350_222071", it) }
+        ObdDecoders.decodeFleetUdsModule("e350", "222095", ble.sendCommand("222095", 1600))?.let {
+            udsOut.put("e350_222095", it)
+            if (it.has("oilTempF")) res.put("oilTempF", it.optDouble("oilTempF"))
+        }
+
+        ble.sendCommand("ATSH7E1", 700); ble.sendCommand("ATCRA7E9", 700)
+        ObdDecoders.decodeFleetUdsModule("e350", "220230", ble.sendCommand("220230", 1600))?.let {
+            udsOut.put("e350_220230", it)
+            if (it.has("atfTempF")) res.put("atf", it)
+        }
+        ObdDecoders.decodeFleetUdsModule("e350", "2130", ble.sendCommand("2130", 1600))?.let { udsOut.put("e350_2130", it) }
+
+        ble.sendCommand("ATSH7E5", 700); ble.sendCommand("ATCRA7ED", 700)
+        ObdDecoders.decodeFleetUdsModule("e350", "222005", ble.sendCommand("222005", 1600))?.let { udsOut.put("e350_222005", it) }
+
+        ble.sendCommand("ATSH7DF", 700); ble.sendCommand("ATCRA", 700)
+    }
+
+    private suspend fun pollHondaUds(ble: VgateBleClient, udsOut: JSONObject) {
+        ble.sendCommand("ATSH7E1", 700); ble.sendCommand("ATCRA7E9", 700)
+        ObdDecoders.decodeFleetUdsModule("crv", "220100", ble.sendCommand("220100", 1600))?.let { udsOut.put("crv_220100", it) }
+
+        ble.sendCommand("ATSH7E7", 700); ble.sendCommand("ATCRA7EF", 700)
+        ObdDecoders.decodeFleetUdsModule("crv", "220100", ble.sendCommand("220100", 1600))?.let { udsOut.put("crv_abs_220100", it) }
+
+        ble.sendCommand("ATSH7DF", 700); ble.sendCommand("ATCRA", 700)
     }
 
     private suspend fun persistAndSyncBatch(
