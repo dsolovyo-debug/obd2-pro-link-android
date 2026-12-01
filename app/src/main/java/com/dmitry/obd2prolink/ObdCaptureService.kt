@@ -216,6 +216,10 @@ class ObdCaptureService : Service() {
             var lastDct: JSONObject? = null
             var lastAtf: JSONObject? = null
             var lastHvSoh: JSONObject? = null
+            var last12vIbs: JSONObject? = null
+            var lastHvCooling: JSONObject? = null
+            var lastChassis: JSONObject? = null
+            var lastHvac: JSONObject? = null
             var lastUdsModules = JSONObject()
             var last30sPollMs = 0L
             var lastDiagPollMs = 0L
@@ -311,6 +315,10 @@ class ObdCaptureService : Service() {
                     fleetRes.optJSONObject("dct")?.let { lastDct = it }
                     fleetRes.optJSONObject("atf")?.let { lastAtf = it }
                     if (fleetRes.has("oilTempF")) lastOilTempF = fleetRes.optDouble("oilTempF")
+                    fleetRes.optJSONObject("ibs12v")?.let { last12vIbs = it }
+                    fleetRes.optJSONObject("hvCooling")?.let { lastHvCooling = it }
+                    fleetRes.optJSONObject("chassis")?.let { lastChassis = it }
+                    fleetRes.optJSONObject("hvac")?.let { lastHvac = it }
                     val snapExtra = JSONObject().apply {
                         lastOdoMiles?.let { put("odometerMi", Math.round(it * 10.0) / 10.0) }
                         lastOilTempF?.let { put("oilTempF", it) }
@@ -318,6 +326,10 @@ class ObdCaptureService : Service() {
                         lastDct?.let { put("dct", it) }
                         lastAtf?.let { put("atf", it) }
                         lastHvSoh?.let { put("hvSohPct", it.optDouble("hvSohPct")) }
+                        last12vIbs?.let { put("ibs12v", it) }
+                        lastHvCooling?.let { put("hvCooling", it) }
+                        lastChassis?.let { put("chassis", it) }
+                        lastHvac?.let { put("hvac", it) }
                         if (lastUdsModules.length() > 0) put("udsModules", lastUdsModules)
                     }
                     extraSensorsJson = snapExtra.toString()
@@ -388,6 +400,12 @@ class ObdCaptureService : Service() {
                             put("hvPackV", hb.optDouble("packV"))
                             put("hvPackA", hb.optDouble("currentA"))
                             put("hvCellDeltaMv", hb.optLong("cellDeltaMv"))
+                            if (hb.has("driveMotorRpm")) put("driveMotorRpm", hb.optInt("driveMotorRpm"))
+                            if (hb.has("isolationKohm")) put("isolationKohm", hb.optInt("isolationKohm"))
+                            if (hb.has("inverterCapV")) put("inverterCapV", hb.optInt("inverterCapV"))
+                            if (hb.has("hvFanHz")) put("hvFanHz", hb.optInt("hvFanHz"))
+                            if (hb.has("lifetimeChargeKwh")) put("lifetimeChargeKwh", hb.optDouble("lifetimeChargeKwh"))
+                            if (hb.has("lifetimeDischargeKwh")) put("lifetimeDischargeKwh", hb.optDouble("lifetimeDischargeKwh"))
                         }
                     }
                     lastOdoMiles?.let { put("odometerMi", Math.round(it * 10.0) / 10.0) }
@@ -404,6 +422,10 @@ class ObdCaptureService : Service() {
                             if (k != "cmd" && k != "rawHex" && k != "summary") put(k, af.get(k))
                         }
                     }
+                    last12vIbs?.let { ibs -> ibs.keys().forEach { k -> put(k, ibs.get(k)) } }
+                    lastHvCooling?.let { hc -> hc.keys().forEach { k -> put(k, hc.get(k)) } }
+                    lastChassis?.let { ch -> ch.keys().forEach { k -> put(k, ch.get(k)) } }
+                    lastHvac?.let { hv -> hv.keys().forEach { k -> put(k, hv.get(k)) } }
                     if (lastUdsModules.length() > 0) {
                         val udsSummary = JSONObject()
                         lastUdsModules.keys().forEach { k ->
@@ -532,6 +554,7 @@ class ObdCaptureService : Service() {
         ble.sendCommand("ATSH7E4", 700); ble.sendCommand("ATCRA7EC", 700)
         ObdDecoders.decodeHyundaiHvBms(ble.sendCommand("220101", 2000))?.let { res.put("hvBmsJson", it.toString()) }
         ObdDecoders.decodeHyundaiHvSoh(ble.sendCommand("220105", 1800))?.let { res.put("hvSoh", it) }
+        ObdDecoders.decodeHyundaiHvCooling(ble.sendCommand("220106", 1600))?.let { res.put("hvCooling", it) }
 
         ble.sendCommand("ATSH7A0", 700); ble.sendCommand("ATCRA7A8", 700)
         ObdDecoders.decodeHyundaiTpms(ble.sendCommand("22C00B", 2000))?.let { res.put("tpms", it) }
@@ -542,13 +565,17 @@ class ObdCaptureService : Service() {
 
         ble.sendCommand("ATSH7E0", 700); ble.sendCommand("ATCRA7E8", 700)
         ObdDecoders.decodeHyundaiOilTempF(ble.sendCommand("22E001", 1800))?.let { res.put("oilTempF", it) }
+        ObdDecoders.decodeHyundai12vIbs(ble.sendCommand("22ED27", 1800))?.let { res.put("ibs12v", it) }
 
         ble.sendCommand("ATSH770", 700); ble.sendCommand("ATCRA778", 700)
         ObdDecoders.decodeFleetUdsModule("elantra", "22BC03", ble.sendCommand("22BC03", 1600))?.let { udsOut.put("elantra_22BC03", it) }
         ObdDecoders.decodeFleetUdsModule("elantra", "22BC04", ble.sendCommand("22BC04", 1600))?.let { udsOut.put("elantra_22BC04", it) }
 
-        ble.sendCommand("ATSH7E7", 700); ble.sendCommand("ATCRA7EF", 700)
-        ObdDecoders.decodeFleetUdsModule("elantra", "220100", ble.sendCommand("220100", 1600))?.let { udsOut.put("elantra_220100", it) }
+        ble.sendCommand("ATSH7D1", 700); ble.sendCommand("ATCRA7D9", 700)
+        ObdDecoders.decodeHyundaiChassis(ble.sendCommand("220104", 1600))?.let { res.put("chassis", it) }
+
+        ble.sendCommand("ATSH7B3", 700); ble.sendCommand("ATCRA7BB", 700)
+        ObdDecoders.decodeHyundaiHvac(ble.sendCommand("220101", 1500))?.let { res.put("hvac", it) }
 
         ble.sendCommand("ATSH7DF", 700); ble.sendCommand("ATCRA", 700)
     }

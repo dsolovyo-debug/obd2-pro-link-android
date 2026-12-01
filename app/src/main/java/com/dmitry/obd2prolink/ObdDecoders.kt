@@ -176,6 +176,32 @@ object ObdDecoders {
             put("cellDeltaMv", Math.round((cellMaxV - cellMinV) * 1000.0))
             put("tempMaxC", tMaxC)
             put("tempMinC", tMinC)
+            if (b.size > 26) {
+                put("cellMaxId", b[24])
+                put("cellMinId", b[26])
+            }
+            if (b.size > 29) {
+                put("hvFanStatus", b[27])
+                put("hvFanHz", b[28])
+                if (b[29] > 0) put("hvAuxV", Math.round((b[29] / 10.0) * 10.0) / 10.0)
+            }
+            if (b.size >= 46) {
+                val chgKwh = ((b[38].toLong() shl 24) or (b[39].toLong() shl 16) or (b[40].toLong() shl 8) or b[41].toLong()) / 10.0
+                val disKwh = ((b[42].toLong() shl 24) or (b[43].toLong() shl 16) or (b[44].toLong() shl 8) or b[45].toLong()) / 10.0
+                put("lifetimeChargeKwh", Math.round(chgKwh * 10.0) / 10.0)
+                put("lifetimeDischargeKwh", Math.round(disKwh * 10.0) / 10.0)
+            }
+            if (b.size >= 55) {
+                val invV = (b[51] shl 8) or b[52]
+                if (invV in 1..6500) put("inverterCapV", invV)
+                var mRpm = (b[53] shl 8) or b[54]
+                if (mRpm >= 32768) mRpm -= 65536
+                put("driveMotorRpm", mRpm)
+            }
+            if (b.size >= 59) {
+                val iso = (b[57] shl 8) or b[58]
+                if (iso in 1..65534) put("isolationKohm", iso)
+            }
         }
     }
 
@@ -250,7 +276,10 @@ object ObdDecoders {
         val out = JSONObject()
         val atfC = b[13] - 40
         if (atfC in -40..215) out.put("atfTempF", Math.round((atfC * 9.0 / 5.0 + 32.0) * 10.0) / 10.0)
+        out.put("gearSelector", b[20])
         out.put("currentGear", b[21])
+        if (b.size >= 23) out.put("commandedGear", b[22])
+        if (b.size >= 25) out.put("brakePedal", b[24] > 0)
         return out
     }
 
@@ -350,13 +379,34 @@ object ObdDecoders {
         // Car-specific decoded fields where formulas are verified
         when ("$carKey:$cleanCmd") {
             "elantra:22BC03" -> {
-                val b0 = bytes[0]
-                val b1 = if (bytes.size > 1) bytes[1] else 0
-                out.put("summary", String.format(Locale.US, "BCM 0x%02X%02X (%d bytes)", b0, b1, bytes.size))
+                if (bytes.size >= 8) {
+                    val b4 = bytes[4]; val b5 = bytes[5]; val b7 = bytes[7]
+                    val trunk = (b4 and 0x80) != 0
+                    val fl = (b4 and 0x20) != 0; val fr = (b4 and 0x10) != 0
+                    val handbrake = (b4 and 0x08) != 0
+                    val rr = (b4 and 0x04) != 0; val rl = (b4 and 0x01) != 0
+                    val passBelt = (b5 and 0x04) != 0; val drvBelt = (b5 and 0x02) != 0
+                    val defog = (b7 and 0x02) != 0
+                    val flags = mutableListOf<String>()
+                    if (drvBelt) flags.add("DrvBelt"); if (passBelt) flags.add("PassBelt")
+                    if (handbrake) flags.add("Handbrake"); if (defog) flags.add("Defog")
+                    if (fl || fr || rl || rr || trunk) flags.add("Door/TrunkOpen")
+                    out.put("driverSeatbelt", drvBelt); out.put("passSeatbelt", passBelt)
+                    out.put("handbrake", handbrake); out.put("defogger", defog)
+                    out.put("summary", if (flags.isEmpty()) "All Closed/Normal" else flags.joinToString(", "))
+                }
             }
             "elantra:22BC04" -> {
-                val b0 = bytes[0]
-                out.put("summary", String.format(Locale.US, "Locks/Rev 0x%02X (%d bytes)", b0, bytes.size))
+                if (bytes.size >= 7) {
+                    val b4 = bytes[4]; val b6 = bytes[6]
+                    val rev = (b4 and 0x10) != 0
+                    val locked = ((b4 and 0x08) != 0) || ((b4 and 0x04) != 0)
+                    val rearBelts = ((b6 and 0x08) != 0) || ((b6 and 0x04) != 0) || ((b6 and 0x02) != 0)
+                    out.put("reverseGear", rev); out.put("doorsLocked", locked); out.put("rearSeatbelts", rearBelts)
+                    val tags = mutableListOf<String>()
+                    if (rev) tags.add("Reverse"); if (locked) tags.add("Locked"); if (rearBelts) tags.add("RearBelts")
+                    out.put("summary", if (tags.isEmpty()) "Unlocked/Fwd" else tags.joinToString(", "))
+                }
             }
             "elantra:220100" -> {
                 out.put("summary", String.format(Locale.US, "ABS/ESC Live (%d bytes)", bytes.size))
@@ -450,5 +500,85 @@ object ObdDecoders {
             out.put("summary", "OK (${bytes.size}B): ${payloadHex.take(16)}")
         }
         return out
+    }
+
+    // 7E0 -> 22ED27 (12V Intelligent Battery Sensor: SOH%, SOC%, Temp, Current, Aging/Drain flags)
+    fun decodeHyundai12vIbs(raw: String): JSONObject? {
+        val b = extractPayloadBytes(raw, "62ED27") ?: return null
+        if (b.size < 11) return null
+        val out = JSONObject()
+        val soc = b[9]
+        val soh = b[10]
+        if (soc in 1..100) out.put("batt12vSocPct", soc)
+        if (soh in 1..100) out.put("batt12vSohPct", soh)
+        val volt = Math.round(((b[7] * 12.75 / 255.0) + 6.0) * 100.0) / 100.0
+        if (volt in 6.5..18.0) out.put("batt12vIbsV", volt)
+        val tempC = (b[8] / 2.0) - 40.0
+        if (tempC in -40.0..85.0) out.put("batt12vTempF", Math.round((tempC * 9.0 / 5.0 + 32.0) * 10.0) / 10.0)
+        if (b.size >= 34) {
+            var rawI = (b[32] shl 8) or b[33]
+            if (rawI >= 32768) rawI -= 65536
+            out.put("batt12vCurrentA", Math.round((rawI / 10.0) * 10.0) / 10.0)
+        } else {
+            out.put("batt12vCurrentA", Math.round((b[6] / 10.0) * 10.0) / 10.0)
+        }
+        if (b.size >= 23) {
+            out.put("batt12vCapacityAh", b[20])
+            out.put("batt12vDrainFlag", (b[22] and 0x08) != 0)
+            out.put("batt12vAgingFlag", (b[22] and 0x02) != 0)
+        }
+        return if (out.length() > 0) out else null
+    }
+
+    // 7E4 -> 220106 (HV Cooling Input Temp, Fan Duty %, AC Compressor RPM, Power Relay Temp)
+    fun decodeHyundaiHvCooling(raw: String): JSONObject? {
+        val b = extractPayloadBytes(raw, "620106") ?: return null
+        if (b.size < 13) return null
+        val out = JSONObject()
+        val inC = if (b[4] < 128) b[4] else b[4] - 256
+        if (inC in -40..120) out.put("hvCoolInletF", Math.round((inC * 9.0 / 5.0 + 32.0) * 10.0) / 10.0)
+        if (b[8] in 0..100) out.put("hvFanDutyPct", b[8])
+        out.put("acCompRpm", b[12] * 20)
+        if (b.size >= 21) {
+            val praC = (if (b[20] < 128) b[20] else b[20] - 256) * 2
+            if (praC in -40..150) out.put("hvRelayTempF", Math.round((praC * 9.0 / 5.0 + 32.0) * 10.0) / 10.0)
+        }
+        return out
+    }
+
+    // 7D1 -> 220104 (4-Wheel Speeds MPH, Steering Wheel Angle deg, Brake Pressure %)
+    fun decodeHyundaiChassis(raw: String): JSONObject? {
+        val b = extractPayloadBytes(raw, "620104") ?: return null
+        if (b.size < 15) return null
+        val out = JSONObject()
+        out.put("wheelFlMph", Math.round(b[11] * 0.621371 * 10.0) / 10.0)
+        out.put("wheelFrMph", Math.round(b[12] * 0.621371 * 10.0) / 10.0)
+        out.put("wheelRrMph", Math.round(b[13] * 0.621371 * 10.0) / 10.0)
+        out.put("wheelRlMph", Math.round(b[14] * 0.621371 * 10.0) / 10.0)
+        if (b.size >= 27) {
+            var rawSt = (b[25] shl 8) or b[26]
+            if (rawSt >= 32768) rawSt -= 65536
+            val deg = Math.round((rawSt / 10.0) * 10.0) / 10.0
+            if (deg in -900.0..900.0) out.put("steeringDeg", deg)
+        }
+        if (b.size >= 34) {
+            var rawBrk = (b[32] shl 8) or b[33]
+            if (rawBrk >= 32768) rawBrk -= 65536
+            val pct = Math.round((rawBrk / 86.7) * 10.0) / 10.0
+            if (pct in 0.0..120.0) out.put("brakePressPct", pct)
+        }
+        return out
+    }
+
+    // 7B3 -> 220101 (Cabin HVAC Vent Temperatures F)
+    fun decodeHyundaiHvac(raw: String): JSONObject? {
+        val b = extractPayloadBytes(raw, "620101") ?: return null
+        if (b.size < 10) return null
+        val out = JSONObject()
+        val v1C = (b[8] / 2.0) - 40.0
+        val v2C = (b[9] / 2.0) - 40.0
+        if (v1C in -30.0..85.0) out.put("hvacVentF", Math.round((v1C * 9.0 / 5.0 + 32.0) * 10.0) / 10.0)
+        if (v2C in -30.0..85.0) out.put("hvacLegsF", Math.round((v2C * 9.0 / 5.0 + 32.0) * 10.0) / 10.0)
+        return if (out.length() > 0) out else null
     }
 }

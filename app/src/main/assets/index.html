@@ -614,7 +614,7 @@
           <div>
             <div class="flex flex-wrap items-center justify-between gap-2">
             <h2 class="text-base font-bold text-white">Tool &amp; Scanner Controls</h2>
-            <span id="appVersionBadge" class="px-2.5 py-0.5 rounded-full text-[11px] font-mono font-semibold bg-cyan-500/15 text-cyan-300 border border-cyan-500/35">UI v4.2.3 • 2026-12-01 13:36</span>
+            <span id="appVersionBadge" class="px-2.5 py-0.5 rounded-full text-[11px] font-mono font-semibold bg-cyan-500/15 text-cyan-300 border border-cyan-500/35">UI v4.3.0 • 2026-12-01 15:08</span>
           </div>
             <p class="text-xs text-slate-400">Connect a new OBD2 fob, sync cloud logs, or pull the latest app build (old install files auto-delete after update)</p>
           </div>
@@ -2296,7 +2296,8 @@
           const r = t.rpm / t.speedKmh;
           gear = r > 65 ? '~1st' : r > 42 ? '~2nd' : r > 30 ? '~3rd' : r > 22 ? '~4th' : '~5th+';
         } else if (t.speedKmh > 3 && t.rpm === 0) gear = 'EV / Coast';
-        document.getElementById('gearEstimate').textContent = `Gear: ${gear}`;
+        const realGear = state.extraSensors?.atf?.currentGear;
+        document.getElementById('gearEstimate').textContent = (realGear && realGear >= 1 && realGear <= 10) ? `Gear: ${realGear} (Live)` : `Gear: ${gear}`;
       }
 
       document.getElementById('liveHpValue').textContent = t.hp === null ? '--' : Math.round(t.hp);
@@ -2753,8 +2754,24 @@
         goods.push(`<strong>Fuel Mixture:</strong> LTFT ${t.ltft > 0 ? '+' : ''}${t.ltft.toFixed(1)}% — well within healthy ±8% spec.`);
       }
       if (hb && hb.cellDeltaMv != null) {
+        const extraHv = [
+          hb.isolationKohm ? `Isolation ${hb.isolationKohm} kΩ` : '',
+          hb.driveMotorRpm != null ? `Motor ${hb.driveMotorRpm} RPM` : '',
+          hb.lifetimeDischargeKwh ? `Lifetime ${hb.lifetimeDischargeKwh} kWh` : ''
+        ].filter(Boolean).join(' • ');
         if (hb.cellDeltaMv > 40) watches.push(`<strong>Hybrid HV Battery Balance:</strong> Cell delta is ${hb.cellDeltaMv} mV (watch above 40 mV).`);
-        else goods.push(`<strong>Hybrid HV Pack:</strong> ${hb.socPct ?? '--'}% SOC, ${hb.packV ?? '--'}V, ${hb.cellDeltaMv} mV cell delta (healthy balance).`);
+        else goods.push(`<strong>Hybrid HV Pack:</strong> ${hb.socPct ?? '--'}% SOC, ${hb.packV ?? '--'}V, ${hb.cellDeltaMv} mV cell delta${extraHv ? ' (' + extraHv + ')' : ''}.`);
+        if (hb.isolationKohm != null && hb.isolationKohm > 0 && hb.isolationKohm < 500) {
+          watches.push(`<strong>HV Isolation Resistance Low:</strong> ${hb.isolationKohm} kΩ (healthy >500 kΩ) — inspect high-voltage harness.`);
+        }
+      }
+      if (ex.ibs12v) {
+        const ibs = ex.ibs12v;
+        if ((ibs.batt12vSohPct != null && ibs.batt12vSohPct < 70) || ibs.batt12vAgingFlag || ibs.batt12vDrainFlag) {
+          watches.push(`<strong>12V Battery Health Watch:</strong> SOH ${ibs.batt12vSohPct ?? '--'}% • SOC ${ibs.batt12vSocPct ?? '--'}%${ibs.batt12vDrainFlag ? ' • Quiescent drain flagged' : ''}${ibs.batt12vAgingFlag ? ' • Aging flagged' : ''}.`);
+        } else if (ibs.batt12vSohPct != null || ibs.batt12vSocPct != null) {
+          goods.push(`<strong>12V Battery Sensor:</strong> SOH ${ibs.batt12vSohPct ?? '--'}% • SOC ${ibs.batt12vSocPct ?? '--'}%${ibs.batt12vTempF != null ? ' • ' + ibs.batt12vTempF + '°F' : ''}.`);
+        }
       }
       if (ex.tpms) {
         const vals = ['tpmsFlPsi','tpmsFrPsi','tpmsRlPsi','tpmsRrPsi'].map(k => ex.tpms[k]).filter(v => typeof v === 'number' && v > 5);
