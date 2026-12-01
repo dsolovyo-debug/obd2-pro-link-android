@@ -3145,13 +3145,14 @@
             const partRaw = await sendAdapterCmd('22F187', 1200);
             const part = decodeF187Ascii(partRaw) || partRaw;
             const sw = await sendAdapterCmd('22F195', 1200);
-            const udsDtc = await sendAdapterCmd('1902FF', 1500);
-            const hasFault = /59\s*02\s*[0-9A-F]{2}\s*[0-9A-F]{6}/i.test(udsDtc);
-            ecu.status = hasFault ? 'fault' : 'ok';
+            const udsDtc = await sendAdapterCmd('19020D', 1400);
+            const parsedUds = decodeUds1902Dtcs(udsDtc);
+            ecu.dtcCount = parsedUds.dtcs.length;
+            ecu.dtcs = parsedUds.dtcs;
+            ecu.status = ecu.dtcCount > 0 ? 'fault' : 'ok';
             ecu.part = part.slice(0, 26);
             ecu.sw = sw.slice(0, 26);
-            ecu.dtcCount = hasFault ? 1 : 0;
-            add(`[ONLINE ${ecu.hdr}] ${ecu.name} | 1001=${sess} | F187=${part} | 1902FF=${udsDtc}`, 'text-emerald-300');
+            add(`[ONLINE ${ecu.hdr}] ${ecu.name} | 1001=${sess} | F187=${part} | 19020D=${udsDtc} (${ecu.dtcCount} active)`, 'text-emerald-300');
           } else {
             ecu.status = 'offline';
             add(`[OFFLINE ${ecu.hdr}] ${ecu.name}`, 'text-slate-500');
