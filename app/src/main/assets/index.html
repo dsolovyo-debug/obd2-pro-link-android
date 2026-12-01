@@ -614,7 +614,7 @@
           <div>
             <div class="flex flex-wrap items-center justify-between gap-2">
             <h2 class="text-base font-bold text-white">Tool &amp; Scanner Controls</h2>
-            <span id="appVersionBadge" class="px-2.5 py-0.5 rounded-full text-[11px] font-mono font-semibold bg-cyan-500/15 text-cyan-300 border border-cyan-500/35">UI v4.3.0 • 2026-12-01 15:08</span>
+            <span id="appVersionBadge" class="px-2.5 py-0.5 rounded-full text-[11px] font-mono font-semibold bg-cyan-500/15 text-cyan-300 border border-cyan-500/35">UI v4.3.1 • 2026-12-01 18:28</span>
           </div>
             <p class="text-xs text-slate-400">Connect a new OBD2 fob, sync cloud logs, or pull the latest app build (old install files auto-delete after update)</p>
           </div>
@@ -1240,38 +1240,70 @@
       showToast(`No saved recording for ${state.vehicle.name} yet — running simulated demo (offline).`);
     }
 
-    // 100% Offline, Zero-CDN Pure-JS PDF 1.4 Vector Builder (Executive Dark Header + Crisp Tables)
+    // 100% Offline, Zero-CDN Multi-Page Pure-JS PDF 1.4 Vector Builder
     function buildOfflinePdfBase64(drawFn) {
       const W = 612, H = 792;
-      const ops = [];
-      const esc = (s) => String(s || '').replace(/[^\x20-\x7E]/g, ' ').replace(/\\/g, '\\\\').replace(/\(/g, '\\(').replace(/\)/g, '\\)');
+      const pages = [[]];
+      let curOps = pages[0];
+      const esc = (s) => String(s ?? '').replace(/[^\x20-\x7E]/g, ' ').replace(/\\/g, '\\\\').replace(/\(/g, '\\(').replace(/\)/g, '\\)');
       const rgb = (r, g, b) => `${(r/255).toFixed(3)} ${(g/255).toFixed(3)} ${(b/255).toFixed(3)}`;
       const api = {
         W, H,
+        pageCount() { return pages.length; },
+        newPage() {
+          curOps = [];
+          pages.push(curOps);
+          return pages.length;
+        },
         fillRect(x, yTop, w, h, r, g, b) {
-          ops.push(`q ${rgb(r,g,b)} rg ${x.toFixed(1)} ${(H - yTop - h).toFixed(1)} ${w.toFixed(1)} ${h.toFixed(1)} re f Q`);
+          curOps.push(`q ${rgb(r,g,b)} rg ${x.toFixed(1)} ${(H - yTop - h).toFixed(1)} ${w.toFixed(1)} ${h.toFixed(1)} re f Q`);
         },
         strokeRect(x, yTop, w, h, r, g, b, lw = 0.8) {
-          ops.push(`q ${lw} w ${rgb(r,g,b)} RG ${x.toFixed(1)} ${(H - yTop - h).toFixed(1)} ${w.toFixed(1)} ${h.toFixed(1)} re S Q`);
+          curOps.push(`q ${lw} w ${rgb(r,g,b)} RG ${x.toFixed(1)} ${(H - yTop - h).toFixed(1)} ${w.toFixed(1)} ${h.toFixed(1)} re S Q`);
         },
         line(x1, y1, x2, y2, r, g, b, lw = 0.7) {
-          ops.push(`q ${lw} w ${rgb(r,g,b)} RG ${x1.toFixed(1)} ${(H - y1).toFixed(1)} m ${x2.toFixed(1)} ${(H - y2).toFixed(1)} l S Q`);
+          curOps.push(`q ${lw} w ${rgb(r,g,b)} RG ${x1.toFixed(1)} ${(H - y1).toFixed(1)} m ${x2.toFixed(1)} ${(H - y2).toFixed(1)} l S Q`);
         },
         text(str, x, yTop, size = 10, bold = false, r = 15, g = 23, b = 42) {
           const font = bold ? '/F2' : '/F1';
-          ops.push(`BT ${font} ${size} Tf ${rgb(r,g,b)} rg 1 0 0 1 ${x.toFixed(1)} ${(H - yTop).toFixed(1)} Tm (${esc(str)}) Tj ET`);
+          curOps.push(`BT ${font} ${size} Tf ${rgb(r,g,b)} rg 1 0 0 1 ${x.toFixed(1)} ${(H - yTop).toFixed(1)} Tm (${esc(str)}) Tj ET`);
         }
       };
       drawFn(api);
-      const stream = ops.join('\n');
+
+      // Stamp clean page footers on every page
+      const totalPages = pages.length;
+      for (let i = 0; i < totalPages; i++) {
+        curOps = pages[i];
+        api.line(36, H - 34, W - 36, H - 34, 226, 232, 240, 0.6);
+        api.text('OBD2 Pro Link  |  Automated Vehicle Health & Full Sensor Report', 36, H - 20, 7.5, false, 100, 116, 139);
+        api.text(`Page ${i + 1} of ${totalPages}`, W - 86, H - 20, 7.5, true, 71, 85, 105);
+      }
+
+      // Object IDs: 1=Catalog, 2=Pages, 3=Font F1, 4=Font F2, then pairs of (PageObj, ContentObj)
+      const pageObjIds = [];
+      const pageAndContentObjs = [];
+      let nextId = 5;
+      for (let i = 0; i < totalPages; i++) {
+        const pId = nextId++;
+        const cId = nextId++;
+        pageObjIds.push(pId);
+        const stream = pages[i].join('\n');
+        pageAndContentObjs.push(
+          `${pId} 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${W} ${H}] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents ${cId} 0 R >>\nendobj\n`
+        );
+        pageAndContentObjs.push(
+          `${cId} 0 obj\n<< /Length ${stream.length} >>\nstream\n${stream}\nendstream\nendobj\n`
+        );
+      }
       const objs = [
         '1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n',
-        '2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n',
-        `3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${W} ${H}] /Resources << /Font << /F1 4 0 R /F2 5 0 R >> >> /Contents 6 0 R >>\nendobj\n`,
-        '4 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>\nendobj\n',
-        '5 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>\nendobj\n',
-        `6 0 obj\n<< /Length ${stream.length} >>\nstream\n${stream}\nendstream\nendobj\n`
+        `2 0 obj\n<< /Type /Pages /Kids [${pageObjIds.map(id => id + ' 0 R').join(' ')}] /Count ${totalPages} >>\nendobj\n`,
+        '3 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>\nendobj\n',
+        '4 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>\nendobj\n',
+        ...pageAndContentObjs
       ];
+
       let pdf = '%PDF-1.4\n';
       const offsets = [0];
       for (const o of objs) {
@@ -1291,179 +1323,422 @@
       return { base64: btoa(bin), blob: new Blob([bytes], { type: 'application/pdf' }) };
     }
 
-    function generateVehicleHealthPdf(mode = 'save') {
-      const M = 38;
-      const isDemo = Boolean(state.demoActive);
-      const vehicleTitle = state.vehicleIdentified ? state.vehicle.name : 'No Vehicle Connected';
-      const vinStr = state.detectedVin || 'Not Read';
-      const nowStr = new Date().toLocaleString();
-      const dtcCount = state.dtcs ? state.dtcs.length : 0;
-      const onlineEcus = (state.topology || []).filter(e => e.status === 'ok' || e.status === 'fault');
-      const imp = state.units === 'imperial';
+    function buildPdfSensorReportModel() {
+      const carKey = (state.vehicle && state.vehicle.id) ? state.vehicle.id : 'elantra';
+      let replay = null;
+      if (window.AndroidObd && typeof window.AndroidObd.getLastReplayJson === 'function') {
+        try {
+          const parsed = JSON.parse(window.AndroidObd.getLastReplayJson(carKey) || '{}');
+          if (parsed && Array.isArray(parsed.frames) && parsed.frames.length >= 2) replay = parsed;
+        } catch (e) {}
+      }
+
+      // Aggregate full-drive min/avg/max across every recorded sensor key from the last real drive
+      const stats = {};
+      const addVal = (k, v) => {
+        if (typeof v !== 'number' || !isFinite(v)) return;
+        if (!stats[k]) stats[k] = { min: v, max: v, sum: v, n: 1, last: v };
+        else {
+          if (v < stats[k].min) stats[k].min = v;
+          if (v > stats[k].max) stats[k].max = v;
+          stats[k].sum += v; stats[k].n++; stats[k].last = v;
+        }
+      };
+      const boolFlags = {};
+      const strLast = {};
+      const frames = replay ? replay.frames : [];
+      for (const f of frames) {
+        for (const [k, v] of Object.entries(f)) {
+          if (k === 'ts' || k === 'type') continue;
+          if (typeof v === 'number') addVal(k, v);
+          else if (typeof v === 'boolean') boolFlags[k] = boolFlags[k] || v;
+          else if (k === 'uds' && v && typeof v === 'object') {
+            for (const [uk, uv] of Object.entries(v)) strLast[uk] = String(uv);
+          }
+        }
+      }
+
+      // Merge live current telemetry & extraSensors so live sessions also populate every sensor
       const t = state.telemetry || {};
-      const mm = state.minMax || {};
-      const fmtNum = (v, unit = '', dec = 1) => (v === null || v === undefined || isNaN(v)) ? '--' : `${Number(v).toFixed(dec)}${unit}`;
-      const coolVal = t.coolantC !== null && t.coolantC !== undefined
-        ? (imp ? `${(t.coolantC * 9 / 5 + 32).toFixed(0)} F` : `${t.coolantC.toFixed(0)} C`) : '--';
-      const spdVal = t.speedKmh !== null && t.speedKmh !== undefined
-        ? (imp ? `${(t.speedKmh * 0.621371).toFixed(0)} MPH` : `${t.speedKmh.toFixed(0)} km/h`) : '--';
-      const vMin = mm.voltage?.min !== undefined ? `${mm.voltage.min.toFixed(2)}V` : '--';
-      const vMax = mm.voltage?.max !== undefined ? `${mm.voltage.max.toFixed(2)}V` : '--';
+      const ex = state.extraSensors || {};
+      const hb = state.hvBms || null;
+      const dg = state.lastDiagSnap || null;
+      if (t.rpm != null) addVal('rpm', Number(t.rpm));
+      if (t.speedKmh != null) addVal('mph', Number(t.speedKmh) * 0.621371);
+      if (t.load != null) addVal('load', Number(t.load));
+      if (t.throttle != null) addVal('throttle', Number(t.throttle));
+      if (t.coolantC != null) addVal('coolantF', Number(t.coolantC) * 9 / 5 + 32);
+      if (t.iatC != null) addVal('intakeF', Number(t.iatC) * 9 / 5 + 32);
+      if (t.mapKpa != null) addVal('mapKpa', Number(t.mapKpa));
+      if (t.voltage != null && t.voltage > 5) addVal('volts', Number(t.voltage));
+      if (t.mafGs != null) addVal('maf', Number(t.mafGs));
+      if (t.timingDeg != null) addVal('timingDeg', Number(t.timingDeg));
+      if (t.stft != null) addVal('stft', Number(t.stft));
+      if (t.ltft != null) addVal('ltft', Number(t.ltft));
+      if (t.hp != null) addVal('estHp', Number(t.hp));
+      if (t.tq != null) addVal('estTq', Number(t.tq));
+      if (t.ve != null) addVal('vePct', Number(t.ve));
+      if (hb) {
+        if (hb.socPct != null) addVal('hvSoc', Number(hb.socPct));
+        if (hb.packV != null) addVal('hvPackV', Number(hb.packV));
+        if (hb.currentA != null) addVal('hvPackA', Number(hb.currentA));
+        if (hb.cellDeltaMv != null) addVal('hvCellDeltaMv', Number(hb.cellDeltaMv));
+        if (hb.driveMotorRpm != null) addVal('driveMotorRpm', Number(hb.driveMotorRpm));
+        if (hb.isolationKohm != null) addVal('isolationKohm', Number(hb.isolationKohm));
+        if (hb.inverterCapV != null) addVal('inverterCapV', Number(hb.inverterCapV));
+        if (hb.hvFanHz != null) addVal('hvFanHz', Number(hb.hvFanHz));
+        if (hb.lifetimeChargeKwh != null) addVal('lifetimeChargeKwh', Number(hb.lifetimeChargeKwh));
+        if (hb.lifetimeDischargeKwh != null) addVal('lifetimeDischargeKwh', Number(hb.lifetimeDischargeKwh));
+      }
+      if (ex.odometerMi != null) addVal('odometerMi', Number(ex.odometerMi));
+      if (ex.oilTempF != null) addVal('oilTempF', Number(ex.oilTempF));
+      if (ex.hvSohPct != null) addVal('hvSohPct', Number(ex.hvSohPct));
+      for (const sub of [ex.tpms, ex.dct, ex.atf, ex.ibs12v, ex.hvCooling, ex.chassis, ex.hvac]) {
+        if (sub && typeof sub === 'object') {
+          for (const [k, v] of Object.entries(sub)) {
+            if (typeof v === 'number') addVal(k, v);
+            else if (typeof v === 'boolean') boolFlags[k] = boolFlags[k] || v;
+          }
+        }
+      }
+
+      // Sensor Specification Catalog: [key, label, unit, decimals, healthySpecText, evalFn(stat) -> 'OK'|'WATCH'|'ALERT'|'INFO']
+      const fmtStat = (st, unit, dec = 1) => {
+        if (!st) return null;
+        if (st.n <= 1 || Math.abs(st.max - st.min) < 0.05) return `${st.last.toFixed(dec)}${unit}`;
+        const avg = st.sum / st.n;
+        return `${st.min.toFixed(dec)} - ${st.max.toFixed(dec)}${unit} (avg ${avg.toFixed(dec)})`;
+      };
+      const rangeEval = (st, lo, hi, alertHi = null, alertLo = null, useAvg = false) => {
+        const val = useAvg ? (st.sum / st.n) : st.max;
+        const valMin = useAvg ? (st.sum / st.n) : st.min;
+        if ((alertHi != null && st.max >= alertHi) || (alertLo != null && st.min <= alertLo)) return 'ALERT';
+        if ((hi != null && val > hi) || (lo != null && valMin < lo)) return 'WATCH';
+        return 'OK';
+      };
+
+      const groups = [
+        {
+          title: 'Engine & Thermal Management',
+          specs: [
+            ['coolantF', 'Engine Coolant Temp', ' F', 1, '160 - 218 F warm', (s) => rangeEval(s, null, 218, 228)],
+            ['oilTempF', 'Engine Oil Temp', ' F', 1, '140 - 245 F warm', (s) => rangeEval(s, null, 245, 265)],
+            ['rpm', 'Engine Speed (RPM)', ' RPM', 0, '0 (EV) - 6,500 RPM', (s) => s.max > 6500 ? 'WATCH' : 'OK'],
+            ['load', 'Calculated Engine Load', '%', 0, '0 - 100% (Dynamic)', () => 'INFO'],
+            ['throttle', 'Throttle Position', '%', 0, '0 - 100% (Dynamic)', () => 'INFO'],
+            ['pedalD', 'Accelerator Pedal D', '%', 0, '0 - 100% (Dynamic)', () => 'INFO'],
+            ['actualTqPct', 'Actual Engine Torque', '%', 0, '-20 to +100%', () => 'INFO'],
+            ['timingDeg', 'Ignition Timing Advance', ' deg', 1, '-10 to +45 deg', (s) => rangeEval(s, -15, 50)],
+            ['intakeF', 'Intake Air Temp (IAT)', ' F', 1, 'Ambient to +60 F', () => 'INFO'],
+            ['ambientF', 'Ambient Outside Temp', ' F', 1, 'Informational', () => 'INFO'],
+            ['baroKpa', 'Barometric Pressure', ' kPa', 0, '95 - 105 kPa (sea lvl)', (s) => rangeEval(s, 80, 108)],
+            ['estHp', 'Est. Wheel Power', ' HP', 0, 'Computed from MAF/Load', () => 'INFO'],
+            ['estTq', 'Est. Wheel Torque', ' lb-ft', 0, 'Computed from HP/RPM', () => 'INFO'],
+            ['vePct', 'Volumetric Efficiency', '%', 0, '65 - 100% under load', () => 'INFO'],
+            ['odometerMi', 'Odometer Reading', ' mi', 1, 'Informational', () => 'INFO']
+          ]
+        },
+        {
+          title: 'Fuel, Air & Emissions Monitors',
+          specs: [
+            ['ltft', 'Long-Term Fuel Trim (B1)', '%', 1, '-8.0% to +8.0%', (s) => rangeEval(s, -8, 8, 15, -15, true)],
+            ['stft', 'Short-Term Fuel Trim (B1)', '%', 1, '-10.0% to +10.0%', (s) => rangeEval(s, -12, 12, 20, -20, true)],
+            ['fuelRailPsi', 'Fuel Rail Pressure', ' psi', 0, '50 - 2,600 psi (GDI)', (s) => rangeEval(s, 40, 2900)],
+            ['maf', 'Mass Air Flow (MAF)', ' g/s', 1, '2 - 140 g/s (load)', () => 'INFO'],
+            ['mapKpa', 'Manifold Pressure (MAP)', ' kPa', 0, '20 - 105 kPa (NA)', (s) => rangeEval(s, 15, 115)],
+            ['o2Lambda', 'Wideband O2 Lambda', '', 3, '0.95 - 1.05 stoich', (s) => rangeEval(s, 0.85, 1.15, null, null, true)],
+            ['o2CurrentMa', 'Wideband O2 Current', ' mA', 2, '-0.5 to +0.5 mA avg', () => 'INFO'],
+            ['fuelRateGs', 'Engine Fuel Rate', ' g/s', 2, 'Informational', () => 'INFO'],
+            ['fuelLevelPct', 'Fuel Tank Level', '%', 1, '> 15% recommended', (s) => s.last < 12 ? 'WATCH' : 'OK'],
+            ['catTemp1F', 'Catalyst Temp (B1S1)', ' F', 0, '400 - 1,600 F', (s) => rangeEval(s, null, 1600, 1750)],
+            ['catTemp2F', 'Catalyst Temp (B1S2)', ' F', 0, '400 - 1,600 F', (s) => rangeEval(s, null, 1600, 1750)],
+            ['egrPct', 'Commanded EGR', '%', 1, '0 - 100%', () => 'INFO'],
+            ['evapPurgePct', 'EVAP Purge Valve', '%', 1, '0 - 100%', () => 'INFO'],
+            ['evapVaporKpa', 'EVAP Vapor Pressure', ' kPa', 2, '-2.0 to +2.0 kPa', () => 'INFO'],
+            ['misfireCurTotal', 'Mode 06 Misfire Counts', ' cnt', 0, '< 25 (hybrid cold noise)', (s) => s.max >= 50 ? 'ALERT' : (s.max >= 25 ? 'WATCH' : 'OK')],
+            ['imReady', 'Smog / I/M Monitors Ready', '', 0, 'All supported READY', (s) => {
+              const tot = stats.imTotal ? stats.imTotal.last : s.last;
+              return s.last >= tot ? 'OK' : 'WATCH';
+            }]
+          ]
+        },
+        {
+          title: 'Electrical & 12V Battery System',
+          specs: [
+            ['volts', '12V Bus / Charging Voltage', ' V', 2, '12.4 - 14.8 V running', (s) => rangeEval(s, 12.1, 15.1, 15.6, 11.5)],
+            ['batt12vSohPct', '12V Battery State of Health', '%', 0, '>= 75% Healthy', (s) => s.last < 55 ? 'ALERT' : (s.last < 75 ? 'WATCH' : 'OK')],
+            ['batt12vSocPct', '12V Battery State of Charge', '%', 0, '>= 70% Healthy', (s) => s.last < 50 ? 'ALERT' : (s.last < 70 ? 'WATCH' : 'OK')],
+            ['batt12vIbsV', '12V IBS Sensor Voltage', ' V', 2, '12.4 - 14.8 V', (s) => rangeEval(s, 12.1, 15.1)],
+            ['batt12vCurrentA', '12V Battery Current', ' A', 1, '-25 to +50 A normal', () => 'INFO'],
+            ['batt12vTempF', '12V Battery Temperature', ' F', 1, '20 - 125 F', (s) => rangeEval(s, 0, 130)],
+            ['batt12vCapacityAh', '12V Battery Capacity', ' Ah', 0, 'Informational', () => 'INFO']
+          ]
+        },
+        {
+          title: 'Hybrid High-Voltage Battery & Motor',
+          specs: [
+            ['hvSoc', 'HV Battery State of Charge', '%', 1, '35 - 80% normal band', (s) => rangeEval(s, 25, 90)],
+            ['hvSohPct', 'HV Battery State of Health', '%', 1, '>= 85% Healthy', (s) => s.last < 75 ? 'ALERT' : (s.last < 85 ? 'WATCH' : 'OK')],
+            ['hvPackV', 'HV Pack DC Voltage', ' V', 1, '210 - 270 V nominal', (s) => rangeEval(s, 195, 285)],
+            ['hvPackA', 'HV Pack Current', ' A', 1, '-120 to +120 A', () => 'INFO'],
+            ['hvCellDeltaMv', 'HV Cell Voltage Imbalance', ' mV', 0, '<= 40 mV healthy', (s) => s.max > 80 ? 'ALERT' : (s.max > 40 ? 'WATCH' : 'OK')],
+            ['isolationKohm', 'HV Isolation Resistance', ' kOhm', 0, '>= 500 kOhm safe', (s) => s.min < 250 ? 'ALERT' : (s.min < 500 ? 'WATCH' : 'OK')],
+            ['driveMotorRpm', 'Electric Drive Motor RPM', ' RPM', 0, '-1,000 to +8,000 RPM', () => 'INFO'],
+            ['inverterCapV', 'Inverter Capacitor Voltage', ' V', 0, '200 - 280 V', () => 'INFO'],
+            ['hvCoolInletF', 'HV Cooling Inlet Temp', ' F', 1, '40 - 110 F', (s) => rangeEval(s, null, 115, 130)],
+            ['hvRelayTempF', 'HV Power Relay Temp', ' F', 1, '< 150 F', (s) => rangeEval(s, null, 150, 175)],
+            ['hvFanHz', 'HV Cooling Fan Speed', ' Hz', 0, '0 - 100 Hz', () => 'INFO'],
+            ['hvFanDutyPct', 'HV Cooling Fan Duty', '%', 0, '0 - 100%', () => 'INFO'],
+            ['acCompRpm', 'HV A/C Compressor Speed', ' RPM', 0, '0 - 5,000 RPM', () => 'INFO'],
+            ['lifetimeChargeKwh', 'Lifetime HV Charge Energy', ' kWh', 1, 'Informational', () => 'INFO'],
+            ['lifetimeDischargeKwh', 'Lifetime HV Discharge Energy', ' kWh', 1, 'Informational', () => 'INFO']
+          ]
+        },
+        {
+          title: 'Transmission & Drivetrain',
+          specs: [
+            ['currentGear', 'Live Engaged Gear', '', 0, 'Gears 1 - 8', () => 'INFO'],
+            ['commandedGear', 'Commanded Gear', '', 0, 'Gears 1 - 8', () => 'INFO'],
+            ['atfTempF', 'Transmission Fluid Temp', ' F', 1, '95 - 205 F operating', (s) => rangeEval(s, null, 215, 235)],
+            ['dctClutch1Bar', 'DCT Clutch 1 Pressure', ' bar', 2, '0 - 60 bar', () => 'INFO'],
+            ['dctClutch2Bar', 'DCT Clutch 2 Pressure', ' bar', 2, '0 - 60 bar', () => 'INFO'],
+            ['dctLineBar', 'DCT Line Pressure', ' bar', 2, '0 - 60 bar', () => 'INFO']
+          ]
+        },
+        {
+          title: 'Chassis, Tires (TPMS) & Braking',
+          specs: [
+            ['mph', 'Vehicle Speed', ' MPH', 1, 'Informational', () => 'INFO'],
+            ['tpmsFlPsi', 'Tire Pressure - Front Left', ' psi', 1, '30 - 38 psi', (s) => rangeEval(s, 29, 42, 46, 25)],
+            ['tpmsFrPsi', 'Tire Pressure - Front Right', ' psi', 1, '30 - 38 psi', (s) => rangeEval(s, 29, 42, 46, 25)],
+            ['tpmsRlPsi', 'Tire Pressure - Rear Left', ' psi', 1, '30 - 38 psi', (s) => rangeEval(s, 29, 42, 46, 25)],
+            ['tpmsRrPsi', 'Tire Pressure - Rear Right', ' psi', 1, '30 - 38 psi', (s) => rangeEval(s, 29, 42, 46, 25)],
+            ['tpmsFlF', 'Tire Temp - Front Left', ' F', 0, 'Ambient to 130 F', () => 'INFO'],
+            ['tpmsFrF', 'Tire Temp - Front Right', ' F', 0, 'Ambient to 130 F', () => 'INFO'],
+            ['tpmsRlF', 'Tire Temp - Rear Left', ' F', 0, 'Ambient to 130 F', () => 'INFO'],
+            ['tpmsRrF', 'Tire Temp - Rear Right', ' F', 0, 'Ambient to 130 F', () => 'INFO'],
+            ['wheelFlMph', 'Wheel Speed - Front Left', ' MPH', 1, 'Matches vehicle speed', () => 'INFO'],
+            ['wheelFrMph', 'Wheel Speed - Front Right', ' MPH', 1, 'Matches vehicle speed', () => 'INFO'],
+            ['wheelRlMph', 'Wheel Speed - Rear Left', ' MPH', 1, 'Matches vehicle speed', () => 'INFO'],
+            ['wheelRrMph', 'Wheel Speed - Rear Right', ' MPH', 1, 'Matches vehicle speed', () => 'INFO'],
+            ['steeringDeg', 'Steering Wheel Angle', ' deg', 1, '-540 to +540 deg', () => 'INFO'],
+            ['brakePressPct', 'Hydraulic Brake Pressure', '%', 1, '0 - 100%', () => 'INFO']
+          ]
+        },
+        {
+          title: 'Cabin HVAC & Body Controls',
+          specs: [
+            ['hvacVentF', 'Cabin Passenger Vent Temp', ' F', 1, '40 - 140 F', () => 'INFO'],
+            ['hvacLegsF', 'Cabin Footwell Vent Temp', ' F', 1, '40 - 140 F', () => 'INFO']
+          ]
+        }
+      ];
+
+      // Build populated section rows & collect summary alerts/watches
+      const populatedGroups = [];
+      const alerts = [];
+      const watches = [];
+      let totalSensorsRecorded = 0;
+
+      for (const g of groups) {
+        const rows = [];
+        for (const [key, label, unit, dec, specText, evalFn] of g.specs) {
+          const st = stats[key];
+          if (!st) continue;
+          // Skip bogus -40F / >300F temp noise from unverified secondary channels
+          if (key === 'atfTempF' && st.max < -20) continue;
+          const status = evalFn(st);
+          const valStr = fmtStat(st, unit, dec);
+          rows.push({ label, valStr, specText, status });
+          totalSensorsRecorded++;
+          if (status === 'ALERT') alerts.push(`${label}: ${valStr} (spec: ${specText})`);
+          else if (status === 'WATCH') watches.push(`${label}: ${valStr} (spec: ${specText})`);
+        }
+        // Append boolean/UDS flags to Body Controls
+        if (g.title === 'Cabin HVAC & Body Controls') {
+          for (const [uk, uv] of Object.entries(strLast)) {
+            rows.push({ label: `Module Status (${uk})`, valStr: uv.slice(0, 28), specText: 'Informational', status: 'INFO' });
+            totalSensorsRecorded++;
+          }
+          if (boolFlags.batt12vAgingFlag) watches.push('12V Battery Aging Flag triggered by IBS');
+          if (boolFlags.batt12vDrainFlag) watches.push('12V Quiescent Drain Flag triggered by IBS');
+        }
+        if (rows.length > 0) populatedGroups.push({ title: g.title, rows });
+      }
+
+      const dtcArr = (dg && Array.isArray(dg.dtcs) && dg.dtcs.length) ? dg.dtcs.map(c => ({ code: c, type: 'Active', desc: DTC_DICT[c] || '' })) : (state.dtcs || []);
+      if (dtcArr.length > 0) alerts.unshift(`${dtcArr.length} Active Fault Code(s): ${dtcArr.map(d => d.code).join(', ')}`);
+
+      return { replay, stats, populatedGroups, alerts, watches, dtcArr, totalSensorsRecorded };
+    }
+
+    function generateVehicleHealthPdf(mode = 'save') {
+      const M = 36;
+      const isDemo = Boolean(state.demoActive);
+      const model = buildPdfSensorReportModel();
+      const meta = model.replay?.meta || {};
+      const vehicleTitle = meta.vehicleName || (state.vehicleIdentified ? state.vehicle.name : (state.vehicle?.name || 'Fleet Vehicle'));
+      const vinStr = meta.vin || state.detectedVin || 'Not Read';
+      const nowStr = new Date().toLocaleString();
+      const dtcCount = model.dtcArr.length;
+      const onlineEcus = (state.topology || []).filter(e => e.status === 'ok' || e.status === 'fault');
+      const totalRowsStr = model.replay ? `${model.replay.totalRecordedRows || model.replay.frames.length} recorded rows (${meta.recordedAt || 'Last Drive'})` : (isDemo ? 'Live Demo Snapshot' : 'Live Session Snapshot');
+
+      const verdict = model.alerts.length > 0 ? 'ATTENTION' : (model.watches.length > 0 ? 'WATCH' : 'HEALTHY');
 
       const { base64, blob } = buildOfflinePdfBase64((p) => {
-        // Dark Executive Header Banner
+        // ===== PAGE 1: EXECUTIVE SUMMARY =====
         p.fillRect(0, 0, p.W, 92, 11, 18, 32);
         p.fillRect(0, 92, p.W, 3, 6, 182, 212);
-        p.text(isDemo ? 'OBD2 PRO LINK  |  DEMO PREVIEW REPORT' : 'OBD2 PRO LINK  |  VEHICLE DIAGNOSTIC HEALTH REPORT', M, 28, 8.5, true, 6, 182, 212);
-        p.text(vehicleTitle, M, 52, 16, true, 255, 255, 255);
-        p.text(`VIN: ${vinStr}   |   Generated: ${nowStr}`, M, 72, 9, false, 148, 163, 184);
+        p.text('OBD2 PRO LINK  |  COMPREHENSIVE VEHICLE HEALTH REPORT', M, 26, 8.5, true, 6, 182, 212);
+        p.text(vehicleTitle, M, 50, 15.5, true, 255, 255, 255);
+        p.text(`VIN: ${vinStr}   |   Data: ${totalRowsStr}`, M, 68, 8.5, false, 148, 163, 184);
+        p.text(`Generated: ${nowStr}   |   Sensors Evaluated: ${model.totalSensorsRecorded}`, M, 81, 8, false, 148, 163, 184);
 
         // Verdict Badge
-        if (dtcCount === 0) {
-          p.fillRect(p.W - M - 128, 28, 128, 26, 16, 185, 129);
-          p.text('HEALTHY - 0 DTCs', p.W - M - 114, 45, 9.5, true, 255, 255, 255);
-        } else {
-          p.fillRect(p.W - M - 128, 28, 128, 26, 220, 38, 38);
-          p.text(`ATTENTION - ${dtcCount} DTC`, p.W - M - 114, 45, 9.5, true, 255, 255, 255);
-        }
+        const vCol = verdict === 'HEALTHY' ? [16, 185, 129] : (verdict === 'WATCH' ? [217, 119, 6] : [220, 38, 38]);
+        const vLbl = verdict === 'HEALTHY' ? 'HEALTHY - ALL OK' : (verdict === 'WATCH' ? `WATCH (${model.watches.length} ITEM${model.watches.length > 1 ? 'S' : ''})` : `ATTENTION (${model.alerts.length})`);
+        p.fillRect(p.W - M - 134, 28, 134, 26, vCol[0], vCol[1], vCol[2]);
+        p.text(vLbl, p.W - M - 124, 45, 9, true, 255, 255, 255);
 
-        let y = 118;
+        let y = 114;
+        const ensureSpace = (needH) => {
+          if (y + needH > p.H - 48) {
+            p.newPage();
+            p.fillRect(0, 0, p.W, 32, 11, 18, 32);
+            p.text(`${vehicleTitle}  |  VIN: ${vinStr}  |  Full Sensor Detail`, M, 20, 8.5, true, 148, 163, 184);
+            y = 52;
+            return true;
+          }
+          return false;
+        };
         const sec = (title) => {
-          p.text(title, M, y, 11, true, 15, 23, 42);
-          p.line(M, y + 5, p.W - M, y + 5, 203, 213, 225);
-          y += 18;
+          ensureSpace(44);
+          p.text(title, M, y, 10.5, true, 15, 23, 42);
+          p.line(M, y + 5, p.W - M, y + 5, 203, 213, 225, 0.8);
+          y += 16;
         };
 
-        // 1. Powertrain & Battery KPI Cards
-        sec('1. Powertrain, Battery & Session Telemetry');
+        // 1. Executive Summary & Advisories
+        sec('1. Executive Summary & Key Advisories');
+        const st = model.stats;
         const kpis = [
-          ['12V BUS VOLTAGE', fmtNum(t.voltage, ' V', 2), `Min ${vMin} / Max ${vMax}`],
-          ['ENGINE RPM / LOAD', `${t.rpm !== null && t.rpm !== undefined ? Math.round(t.rpm) : '--'} RPM`, `Load ${fmtNum(t.load, '%', 0)} | VE ${fmtNum(t.ve, '%', 0)}`],
-          ['COOLANT / SPEED', coolVal, `Speed: ${spdVal}`],
-          ['FUEL TRIMS (B1)', `STFT ${fmtNum(t.stft, '%', 1)}`, `LTFT ${fmtNum(t.ltft, '%', 1)}`]
+          ['CHECK ENGINE / DTCs', dtcCount === 0 ? '0 FAULTS' : `${dtcCount} ACTIVE`, st.imReady ? `Smog I/M: ${Math.round(st.imReady.last)}/${Math.round((st.imTotal || st.imReady).last)} Ready` : 'MIL OFF'],
+          ['12V BATTERY & CHARGE', st.volts ? `${st.volts.min.toFixed(1)}-${st.volts.max.toFixed(1)} V` : '--', st.batt12vSohPct ? `IBS SOH ${Math.round(st.batt12vSohPct.last)}% | SOC ${Math.round((st.batt12vSocPct||{last:0}).last)}%` : 'Spec: 12.4-14.8V'],
+          ['ENGINE & FUEL TRIMS', st.coolantF ? `Coolant ${st.coolantF.max.toFixed(0)} F` : '--', st.ltft ? `Avg LTFT ${(st.ltft.sum/st.ltft.n >= 0 ? '+' : '')}${(st.ltft.sum/st.ltft.n).toFixed(1)}%` : 'Spec: -8% to +8%'],
+          st.hvSoc
+            ? ['HYBRID HV PACK', `${st.hvSoc.min.toFixed(0)}-${st.hvSoc.max.toFixed(0)}% SOC`, st.hvCellDeltaMv ? `Max Cell Delta ${Math.round(st.hvCellDeltaMv.max)} mV` : 'Pack Healthy']
+            : ['IGNITION / MISFIRES', st.misfireCurTotal ? `${Math.round(st.misfireCurTotal.max)} counts` : '0 counts', 'Watch threshold: 25+']
         ];
         const cw = (p.W - M * 2 - 18) / 4;
         kpis.forEach((k, i) => {
           const cx = M + i * (cw + 6);
-          p.fillRect(cx, y, cw, 52, 248, 250, 252);
-          p.strokeRect(cx, y, cw, 52, 226, 232, 240);
-          p.text(k[0], cx + 8, y + 14, 7, true, 100, 116, 139);
-          p.text(k[1], cx + 8, y + 31, 11, true, 15, 23, 42);
-          p.text(k[2], cx + 8, y + 44, 7.5, false, 71, 85, 105);
+          p.fillRect(cx, y, cw, 48, 248, 250, 252);
+          p.strokeRect(cx, y, cw, 48, 226, 232, 240);
+          p.text(k[0], cx + 7, y + 13, 6.8, true, 100, 116, 139);
+          p.text(k[1], cx + 7, y + 29, 10.5, true, 15, 23, 42);
+          p.text(k[2], cx + 7, y + 41, 7.2, false, 71, 85, 105);
         });
-        y += 68;
+        y += 58;
 
-        // 2. Hybrid HV Battery BMS (if present)
-        if (state.hvBms) {
-          const hb = state.hvBms;
-          sec('2. High-Voltage Hybrid Battery Pack (BECM 7E4)');
-          const hvTemp = imp ? `${Math.round(hb.tempMaxC * 9 / 5 + 32)} F` : `${hb.tempMaxC} C`;
-          const hvCards = [
-            ['STATE OF CHARGE', `${hb.socPct.toFixed(1)}%`, 'Operating SOC'],
-            ['PACK VOLTAGE', `${hb.packV.toFixed(1)} V`, `Curr: ${hb.currentA >= 0 ? '+' : ''}${hb.currentA.toFixed(1)} A`],
-            ['CELL BALANCE', `${hb.cellDeltaMv} mV delta`, `${hb.cellMinV.toFixed(2)}V - ${hb.cellMaxV.toFixed(2)}V`],
-            ['MODULE TEMP', hvTemp, hb.cellDeltaMv <= 40 ? 'Status: Healthy' : 'Check Balance']
-          ];
-          hvCards.forEach((k, i) => {
-            const cx = M + i * (cw + 6);
-            p.fillRect(cx, y, cw, 50, 236, 253, 245);
-            p.strokeRect(cx, y, cw, 50, 167, 243, 208);
-            p.text(k[0], cx + 8, y + 14, 7, true, 6, 95, 70);
-            p.text(k[1], cx + 8, y + 30, 11, true, 15, 23, 42);
-            p.text(k[2], cx + 8, y + 43, 7.5, false, 51, 65, 85);
-          });
-          y += 66;
-        }
-
-        // 3. Diagnostic Trouble Codes
-        const dtcSec = state.hvBms ? 3 : 2;
-        sec(`${dtcSec}. Diagnostic Trouble Codes (Modes 03 / 07 / 0A)`);
-        if (!dtcCount) {
+        // Advisories / Verdict Box
+        if (model.alerts.length === 0 && model.watches.length === 0) {
           p.fillRect(M, y, p.W - M * 2, 24, 240, 253, 244);
           p.strokeRect(M, y, p.W - M * 2, 24, 187, 247, 208);
-          p.text('PASS - No Stored, Pending, or Permanent Diagnostic Trouble Codes detected.', M + 10, y + 15, 9, true, 21, 128, 61);
-          y += 38;
+          p.text('ALL SYSTEMS NORMAL - Every evaluated sensor is within its healthy operating range with 0 active fault codes.', M + 10, y + 15, 8.5, true, 21, 128, 61);
+          y += 34;
         } else {
-          state.dtcs.slice(0, 8).forEach(d => {
-            p.text(`${d.code} [${d.type}]`, M + 4, y + 10, 9, true, 185, 28, 28);
-            p.text(String(d.desc || '').slice(0, 68), M + 125, y + 10, 8.5, false, 51, 65, 85);
+          for (const a of model.alerts.slice(0, 5)) {
+            ensureSpace(22);
+            p.fillRect(M, y, p.W - M * 2, 18, 254, 242, 242);
+            p.strokeRect(M, y, p.W - M * 2, 18, 252, 165, 165);
+            p.text(`ALERT: ${a.slice(0, 88)}`, M + 8, y + 12, 8, true, 185, 28, 28);
+            y += 22;
+          }
+          for (const w of model.watches.slice(0, 6)) {
+            ensureSpace(22);
+            p.fillRect(M, y, p.W - M * 2, 18, 255, 251, 235);
+            p.strokeRect(M, y, p.W - M * 2, 18, 252, 211, 77);
+            p.text(`WATCH: ${w.slice(0, 88)}`, M + 8, y + 12, 8, true, 180, 83, 9);
+            y += 22;
+          }
+          y += 6;
+        }
+
+        // ===== FULL DETAIL: SENSOR-BY-SENSOR TABLES =====
+        let secNum = 2;
+        const drawTableHeader = () => {
+          p.fillRect(M, y, p.W - M * 2, 17, 241, 245, 249);
+          p.text('SENSOR', M + 6, y + 11.5, 7.5, true, 51, 65, 85);
+          p.text('MEASURED / RECORDED', M + 190, y + 11.5, 7.5, true, 51, 65, 85);
+          p.text('HEALTHY RANGE', M + 358, y + 11.5, 7.5, true, 51, 65, 85);
+          p.text('STATUS', M + 492, y + 11.5, 7.5, true, 51, 65, 85);
+          y += 19;
+        };
+
+        for (const grp of model.populatedGroups) {
+          sec(`${secNum++}. ${grp.title} (${grp.rows.length} Sensors)`);
+          drawTableHeader();
+          grp.rows.forEach((r, idx) => {
+            if (ensureSpace(17)) drawTableHeader();
+            if (idx % 2 === 1) p.fillRect(M, y - 2, p.W - M * 2, 15, 248, 250, 252);
+            p.text(r.label.slice(0, 34), M + 6, y + 9, 8, false, 15, 23, 42);
+            p.text(r.valStr.slice(0, 30), M + 190, y + 9, 8, true, 15, 23, 42);
+            p.text(r.specText.slice(0, 25), M + 358, y + 9, 7.8, false, 71, 85, 105);
+            const col = r.status === 'OK' ? [21, 128, 61] : (r.status === 'WATCH' ? [180, 83, 9] : (r.status === 'ALERT' ? [185, 28, 28] : [100, 116, 139]));
+            p.text(r.status, M + 492, y + 9, 7.8, true, col[0], col[1], col[2]);
             y += 15;
           });
           y += 10;
         }
 
-        // 4. ECU Topology Table
-        sec(`${dtcSec + 1}. CAN Network ECU Topology (${onlineEcus.length} Online Modules)`);
-        if (!onlineEcus.length) {
-          p.text('Connect to a vehicle and run Auto-Scan to populate ECU part numbers and status.', M + 4, y + 10, 8.5, false, 100, 116, 139);
-          y += 22;
-        } else {
-          p.fillRect(M, y, p.W - M * 2, 18, 241, 245, 249);
-          p.text('ECU', M + 6, y + 12, 8, true, 51, 65, 85);
-          p.text('MODULE NAME', M + 58, y + 12, 8, true, 51, 65, 85);
-          p.text('BUS', M + 250, y + 12, 8, true, 51, 65, 85);
-          p.text('STATUS', M + 325, y + 12, 8, true, 51, 65, 85);
-          p.text('OEM PART / SW', M + 410, y + 12, 8, true, 51, 65, 85);
-          y += 24;
-          onlineEcus.slice(0, 12).forEach(e => {
-            p.text(String(e.hdr), M + 6, y + 8, 8.5, true, 15, 23, 42);
-            p.text(String(e.name).slice(0, 32), M + 58, y + 8, 8.5, false, 15, 23, 42);
-            p.text(String(e.group || ''), M + 250, y + 8, 8.5, false, 71, 85, 105);
-            if (e.status === 'ok') p.text('ONLINE OK', M + 325, y + 8, 8.5, true, 21, 128, 61);
-            else p.text(`${e.dtcCount} FAULT`, M + 325, y + 8, 8.5, true, 180, 83, 9);
-            p.text(String(e.part || '--').slice(0, 20), M + 410, y + 8, 8, false, 71, 85, 105);
+        // ECU Topology Table at the end
+        if (onlineEcus.length > 0) {
+          sec(`${secNum++}. CAN Network ECU Topology (${onlineEcus.length} Online Modules)`);
+          p.fillRect(M, y, p.W - M * 2, 17, 241, 245, 249);
+          p.text('ECU', M + 6, y + 11.5, 7.5, true, 51, 65, 85);
+          p.text('MODULE NAME', M + 58, y + 11.5, 7.5, true, 51, 65, 85);
+          p.text('BUS', M + 250, y + 11.5, 7.5, true, 51, 65, 85);
+          p.text('STATUS', M + 335, y + 11.5, 7.5, true, 51, 65, 85);
+          p.text('OEM PART / SW', M + 420, y + 11.5, 7.5, true, 51, 65, 85);
+          y += 19;
+          onlineEcus.forEach((e, idx) => {
+            ensureSpace(16);
+            if (idx % 2 === 1) p.fillRect(M, y - 2, p.W - M * 2, 15, 248, 250, 252);
+            p.text(String(e.hdr), M + 6, y + 9, 8, true, 15, 23, 42);
+            p.text(String(e.name).slice(0, 32), M + 58, y + 9, 8, false, 15, 23, 42);
+            p.text(String(e.group || ''), M + 250, y + 9, 8, false, 71, 85, 105);
+            if (e.status === 'ok') p.text('ONLINE OK', M + 335, y + 9, 8, true, 21, 128, 61);
+            else p.text(`${e.dtcCount} FAULT`, M + 335, y + 9, 8, true, 180, 83, 9);
+            p.text(String(e.part || '--').slice(0, 20), M + 420, y + 9, 7.8, false, 71, 85, 105);
             y += 15;
           });
-          y += 10;
         }
-
-        // 5. Deep OBDb Sensor Readings (if polled)
-        const deepKeys = Object.keys(topoNav.lastValues || {}).filter(k => topoNav.lastValues[k]?.val !== null);
-        if (deepKeys.length && y < p.H - 70) {
-          sec(`${dtcSec + 2}. Deep Module Sensor Readings (${deepKeys.length} Captured)`);
-          deepKeys.slice(0, 10).forEach(k => {
-            if (y > p.H - 45) return;
-            const lv = topoNav.lastValues[k];
-            p.text(String(k).slice(0, 48), M + 6, y + 8, 8.5, false, 15, 23, 42);
-            p.text(String(lv.formatted || '--'), p.W - M - 80, y + 8, 8.5, true, 6, 95, 70);
-            y += 14;
-          });
-        }
-
-        // Footer
-        p.line(M, p.H - 34, p.W - M, p.H - 34, 226, 232, 240);
-        p.text('Generated by OBD2 Pro Link  |  Vgate iCar Pro BLE Fleet Diagnostics', M, p.H - 20, 8, false, 148, 163, 184);
       });
 
-      const safeVin = (state.detectedVin || 'Vehicle').replace(/[^A-Z0-9]/gi, '');
-      const dateSlug = new Date().toISOString().slice(0, 10);
-      const fileName = `OBD2_Health_Report_${safeVin}_${dateSlug}.pdf`;
-      const emailSubject = `Vehicle Health Report - ${vehicleTitle}${state.detectedVin ? ' (' + state.detectedVin + ')' : ''}`;
-      const emailBody = `Attached is the OBD2 Pro Link diagnostic health report for ${vehicleTitle} (VIN: ${vinStr}), generated ${nowStr}.\nSummary: ${dtcCount === 0 ? 'HEALTHY (0 DTCs)' : dtcCount + ' DTC(s) found'} | 12V Bus: ${fmtNum(t.voltage, ' V', 2)}${state.hvBms ? ' | HV Battery SOC: ' + state.hvBms.socPct.toFixed(1) + '%' : ''}.`;
+      const safeName = vehicleTitle.replace(/[^a-z0-9]+/gi, '_').replace(/^_|_$/g, '');
+      const dateTag = new Date().toISOString().slice(0, 10);
+      const fileName = `OBD2_Health_Report_${safeName}_${dateTag}.pdf`;
+      const subject = `OBD2 Health Report — ${vehicleTitle}${vinStr !== 'Not Read' ? ' (' + vinStr + ')' : ''} [${verdict}]`;
+      const emailBody = `Attached is the OBD2 Pro Link comprehensive vehicle health report for ${vehicleTitle} (VIN: ${vinStr}), generated ${nowStr}.\nVerdict: ${verdict} | Sensors Evaluated: ${model.totalSensorsRecorded} | Faults: ${dtcCount}.`;
 
       if (mode === 'email') {
-        if (isAndroidNative() && typeof window.AndroidObd.emailPdfBase64 === 'function') {
-          window.AndroidObd.emailPdfBase64(fileName, base64, emailSubject, emailBody);
-          showToast('Opening email app with PDF attached...');
-        } else {
-          const pdfFile = new File([blob], fileName, { type: 'application/pdf' });
-          if (navigator.canShare && navigator.canShare({ files: [pdfFile] })) {
-            navigator.share({ files: [pdfFile], title: emailSubject, text: emailBody }).catch(() => {});
-          } else {
-            const a = document.createElement('a');
-            a.href = URL.createObjectURL(blob);
-            a.download = fileName;
-            a.click();
-            window.location.href = `mailto:?subject=${encodeURIComponent(emailSubject)}&body=${encodeURIComponent(emailBody + '\n\n(Attach downloaded file: ' + fileName + ')')}`;
-            showToast(`Downloaded ${fileName} & opened email client`);
-          }
+        if (window.AndroidObd && typeof window.AndroidObd.emailPdfBase64 === 'function') {
+          window.AndroidObd.emailPdfBase64(fileName, base64, subject, emailBody);
+          showToast('Opening Gmail with attached Health Report PDF...');
+          return;
         }
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = fileName;
+        a.click();
+        window.location.href = `mailto:?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(emailBody)}`;
+        showToast('PDF downloaded — attach it to the opened email.');
         return;
       }
 
-      if (isAndroidNative() && typeof window.AndroidObd.savePdfBase64 === 'function') {
+      if (window.AndroidObd && typeof window.AndroidObd.savePdfBase64 === 'function') {
         window.AndroidObd.savePdfBase64(fileName, base64);
-        showToast(`Saved ${fileName} to Downloads!`);
       } else {
         const a = document.createElement('a');
         a.href = URL.createObjectURL(blob);
@@ -1472,6 +1747,7 @@
         showToast(`Downloaded ${fileName}`);
       }
     }
+
 
     function goTopoBack() {
       stopTopoLiveStream();
