@@ -57,8 +57,7 @@ object ObdDecoders {
     fun decodeFuelTrimPct(raw: String, pidHex: String): Double? =
         findPidBytes(raw, "41", pidHex, 1)?.let { ((it[0] - 128) * 100.0) / 128.0 }
 
-    fun decodeControlVoltage(raw: String): Double? =
-        findPidBytes(raw, "41", "42", 2)?.let { ((it[0] * 256) + it[1]) / 1000.0 }
+    fun decodeControlVoltage(raw: String): Double? = findPidBytes(raw, "41", "42", 2)?.let { val v = ((it[0] shl 8) or it[1]) / 1000.0; if (v in 6.0..18.0) v else null }
 
 
     fun decodeMapKpa(raw: String): Double? =

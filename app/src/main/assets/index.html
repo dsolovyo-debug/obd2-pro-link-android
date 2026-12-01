@@ -614,7 +614,7 @@
           <div>
             <div class="flex flex-wrap items-center justify-between gap-2">
             <h2 class="text-base font-bold text-white">Tool &amp; Scanner Controls</h2>
-            <span id="appVersionBadge" class="px-2.5 py-0.5 rounded-full text-[11px] font-mono font-semibold bg-cyan-500/15 text-cyan-300 border border-cyan-500/35">UI v4.2.2 • 2026-12-01 08:58</span>
+            <span id="appVersionBadge" class="px-2.5 py-0.5 rounded-full text-[11px] font-mono font-semibold bg-cyan-500/15 text-cyan-300 border border-cyan-500/35">UI v4.2.3 • 2026-12-01 13:36</span>
           </div>
             <p class="text-xs text-slate-400">Connect a new OBD2 fob, sync cloud logs, or pull the latest app build (old install files auto-delete after update)</p>
           </div>
@@ -1084,7 +1084,7 @@
       }
 
       if (btn) {
-        btn.textContent = replay ? 'Stop Replay' : 'Stop Demo';
+        btn.textContent = 'Stop';
         btn.className = 'px-2 py-0.5 rounded-md text-[10px] font-semibold bg-amber-500 text-slate-950 border border-amber-400 whitespace-nowrap transition';
       }
 
@@ -2714,12 +2714,19 @@
       }
 
       let totalMisfires = 0;
+      let maxSingleCyl = 0;
       if (m6) {
-        Object.keys(m6).forEach(k => { totalMisfires += (m6[k]?.current || 0); });
-        if (totalMisfires > 0) {
-          watches.push(`<strong>Misfire Watch:</strong> ${totalMisfires} current misfire count(s) detected on Mode 06 — keep an eye on ignition coils/plugs.`);
+        Object.keys(m6).forEach(k => {
+          const c = m6[k]?.current || 0;
+          totalMisfires += c;
+          if (k !== 'all' && c > maxSingleCyl) maxSingleCyl = c;
+        });
+        if (totalMisfires >= 25 || maxSingleCyl >= 15) {
+          watches.push(`<strong>Misfire Watch:</strong> ${totalMisfires} Mode 06 misfire counts detected — worth inspecting spark plugs/coils.`);
+        } else if (totalMisfires > 0) {
+          goods.push(`<strong>Ignition / Misfires:</strong> ${totalMisfires} minor Mode 06 crank event${totalMisfires === 1 ? '' : 's'} (normal hybrid / cold-start noise; watch threshold is 25+).`);
         } else {
-          goods.push('<strong>Ignition / Misfires:</strong> 0 current misfires across all monitored cylinders.');
+          goods.push('<strong>Ignition / Misfires:</strong> 0 misfires across all monitored cylinders.');
         }
       }
 

@@ -737,7 +737,7 @@ class ObdCaptureService : Service() {
         runCatching {
             val verdict = when {
                 dtcCount > 0 || (maxCoolantF != null && maxCoolantF > 222.0) -> "Attention"
-                maxMisfires > 0 || (avgLtft != null && kotlin.math.abs(avgLtft) > 8.0) || (minVolt != null && minVolt < 12.1) || maxHvDeltaMv > 40L -> "Watch"
+                maxMisfires >= 25 || (avgLtft != null && kotlin.math.abs(avgLtft) > 8.0) || (minVolt != null && minVolt < 12.1) || maxHvDeltaMv > 40L -> "Watch"
                 else -> "Healthy"
             }
             val parts = mutableListOf<String>()
