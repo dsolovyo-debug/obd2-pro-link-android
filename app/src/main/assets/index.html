@@ -836,6 +836,7 @@
       e350: [
         { hdr: '7E0', name: 'Engine (M276 ECM)', group: 'Powertrain' },
         { hdr: '7E1', name: '7G-Tronic (TCM)', group: 'Powertrain' },
+        { hdr: '7E3', name: 'Fuel Pump Control (FPCM / N118)', group: 'Powertrain' },
         { hdr: '7E5', name: 'Aux / SAM / Gateway', group: 'Body' },
         { hdr: '7E7', name: 'ESP / ABS Brake', group: 'Chassis' }
       ],
@@ -1458,14 +1459,40 @@
         `;
         drill.querySelectorAll('.topo-cat-btn').forEach(b => b.addEventListener('click', () => openCategoryDrill(b.dataset.catName)));
         document.getElementById('ecuReadDtcBtn')?.addEventListener('click', async () => {
-          if (state.mode === 'disconnected') { showToast('Connect to IOS-Vlink first.'); return; }
+          if (state.mode === 'disconnected') { showToast('Connect to OBD2 scanner first.'); return; }
+          let outBox = document.getElementById('ecuUdsDtcResultBox');
+          if (!outBox) {
+            outBox = document.createElement('div');
+            outBox.id = 'ecuUdsDtcResultBox';
+            outBox.className = 'mt-3 rounded-xl bg-slate-950/90 border border-slate-800 p-3 space-y-1.5 text-xs';
+            drill.appendChild(outBox);
+          }
+          outBox.innerHTML = '<div class="text-cyan-300">Reading active &amp; pending fault codes from ' + ecu.name + '...</div>';
           state.pollingPaused = true;
           try {
             await sendAdapterCmd(`ATSH${ecu.hdr}`, 800);
-            const r = await sendAdapterCmd('1902FF', 2500);
+            const r = await sendAdapterCmd('19020D', 2500);
             await sendAdapterCmd('ATSH7DF', 800);
-            showToast(`${ecu.hdr} UDS 1902FF: ${r.slice(0, 60)}`);
-            logTerminal(`[${ecu.hdr} 1902FF] ${r}`, 'UDS');
+            logTerminal(`[${ecu.hdr} 19020D] ${r}`, 'UDS');
+            const parsed = decodeUds1902Dtcs(r);
+            if (parsed.error) {
+              outBox.innerHTML = `<div class="text-slate-400">${ecu.name}: ${parsed.error}</div>`;
+            } else if (parsed.dtcs.length === 0) {
+              outBox.innerHTML = `<div class="text-emerald-300 font-semibold">✓ ${ecu.name}: 0 active, pending, or confirmed fault codes.</div>`;
+              showToast(`${ecu.name}: 0 active faults`);
+            } else {
+              outBox.innerHTML = `<div class="text-rose-300 font-bold mb-1">${ecu.name}: ${parsed.dtcs.length} Fault Code${parsed.dtcs.length > 1 ? 's' : ''} Found</div>` +
+                parsed.dtcs.map(d => `
+                  <div class="rounded-lg bg-rose-500/10 border border-rose-500/30 px-2.5 py-2 flex flex-col gap-0.5">
+                    <div class="flex items-center justify-between gap-2">
+                      <span class="font-mono font-bold text-rose-200">${d.code}<span class="text-slate-400 font-normal">-${d.ftb}</span></span>
+                      <span class="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-rose-500/20 text-rose-200">${d.status}</span>
+                    </div>
+                    <div class="text-[11px] text-slate-300">${DTC_DICT[d.code] || 'Manufacturer-specific fault — logged to Google Drive for full lookup.'}</div>
+                  </div>
+                `).join('');
+              showToast(`${ecu.name}: ${parsed.dtcs.length} fault code(s) decoded`);
+            }
           } finally { state.pollingPaused = false; }
         });
         return;
@@ -2360,6 +2387,62 @@
         });
       };
       window.AndroidObd.scanBleDevices(cbId);
+    }
+
+    
+    function decodeUds1902Dtcs(raw) {
+      const up = (raw || '').toUpperCase();
+      if (!up || up.includes('NO DATA') || up.includes('ERROR') || up.includes('UNABLE')) {
+        return { dtcs: [], error: 'No UDS DTC response from this module (not supported or sleeping).' };
+      }
+      if (up.includes('7F19')) {
+        return { dtcs: [], error: 'Module declined UDS 19 02 request (use standard Health Summary scan).' };
+      }
+      const lines = up.replace(/\n/g, '\r').split('\r').map(s => s.replace(/[^0-9A-F]/g, '')).filter(Boolean);
+      let hex = '';
+      if (lines.some(l => l.startsWith('10') || l.startsWith('21') || /^7[0-9A-F]{2}[012]/.test(l))) {
+        for (const l of lines) {
+          if (/^7[0-9A-F]{2}[012]/.test(l)) {
+            const pci = l[3];
+            if (pci === '0' && l.length >= 6) hex += l.slice(5);
+            else if (pci === '1' && l.length >= 8) hex += l.slice(7);
+            else if (pci === '2' && l.length >= 6) hex += l.slice(5);
+          } else if (l.startsWith('10') && l.length > 4) hex += l.slice(4);
+          else if (/^2[0-9A-F]/.test(l) && l.length > 2) hex += l.slice(2);
+          else hex += l;
+        }
+      } else {
+        hex = lines.join('');
+      }
+      const idx = hex.indexOf('5902');
+      if (idx < 0) return { dtcs: [], error: 'No active UDS fault records returned.' };
+      const payload = hex.slice(idx + 6);
+      const prefixes = ['P', 'C', 'B', 'U'];
+      const dtcs = [];
+      const seen = new Set();
+      for (let i = 0; i + 8 <= payload.length; i += 8) {
+        const chunk = payload.slice(i, i + 8);
+        if (chunk.startsWith('AA') || chunk === '00000000') continue;
+        const b1 = parseInt(chunk.slice(0, 2), 16);
+        const b2 = parseInt(chunk.slice(2, 4), 16);
+        const b3 = parseInt(chunk.slice(4, 6), 16);
+        const st = parseInt(chunk.slice(6, 8), 16);
+        if (isNaN(b1) || isNaN(b2) || isNaN(st)) continue;
+        if ((st & 0x8D) === 0) continue;
+        const code = prefixes[(b1 >> 6) & 3] + String((b1 >> 4) & 3) + (b1 & 0x0F).toString(16).toUpperCase() + b2.toString(16).toUpperCase().padStart(2, '0');
+        const ftb = b3.toString(16).toUpperCase().padStart(2, '0');
+        const flags = [];
+        if (st & 0x80) flags.push('MIL ON');
+        if (st & 0x01) flags.push('ACTIVE');
+        if (st & 0x08) flags.push('CONFIRMED');
+        if (st & 0x04) flags.push('PENDING');
+        const key = `${code}-${ftb}`;
+        if (!seen.has(key)) {
+          seen.add(key);
+          dtcs.push({ code, ftb, status: flags.join(' • ') || 'STORED' });
+        }
+      }
+      return { dtcs, error: null };
     }
 
     const VIN_BASELINE_KEY = 'obd2_vin_baseline_v1';

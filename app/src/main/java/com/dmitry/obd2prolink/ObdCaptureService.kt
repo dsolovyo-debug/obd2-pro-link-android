@@ -245,7 +245,9 @@ class ObdCaptureService : Service() {
                     curDtcs.addAll(ObdDecoders.decodeDtcs(sd07, "47"))
                     curDtcs.addAll(ObdDecoders.decodeDtcs(sd0a, "4A"))
 
+                    ble.sendCommand("ATSH7E0", 600); ble.sendCommand("ATCRA7E8", 600)
                     val imObj = ObdDecoders.decodeImReadiness(ble.sendCommand("0101", 1800))
+                    ble.sendCommand("ATSH7DF", 600); ble.sendCommand("ATCRA", 600)
 
                     // Auto-capture Freeze Frame (Mode 02) ONLY when a fault code is present
                     var ffObj: JSONObject? = null
@@ -385,7 +387,9 @@ class ObdCaptureService : Service() {
                         dc.keys().forEach { k -> put(k, dc.get(k)) }
                     }
                     lastAtf?.let { af ->
-                        af.keys().forEach { k -> put(k, af.get(k)) }
+                        af.keys().forEach { k ->
+                            if (k != "cmd" && k != "rawHex" && k != "summary") put(k, af.get(k))
+                        }
                     }
                     if (lastUdsModules.length() > 0) {
                         val udsSummary = JSONObject()

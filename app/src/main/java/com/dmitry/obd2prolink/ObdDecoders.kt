@@ -404,40 +404,43 @@ object ObdDecoders {
                 }
             }
             "e350:222017" -> {
-                val c = bytes[0] - 40
-                if (c in -40..215) {
-                    val f = Math.round((c * 9.0 / 5.0 + 32.0) * 10.0) / 10.0
-                    out.put("radiatorTempF", f)
-                    out.put("summary", "${f}°F")
+                if (bytes.size >= 2) {
+                    val raw16 = (bytes[0] shl 8) or bytes[1]
+                    val f = Math.round(((raw16 * 27.0 / 32.0) + 32.0) * 10.0) / 10.0
+                    if (f in -40.0..350.0) {
+                        out.put("radiatorTempF", f)
+                        out.put("summary", "${f}°F")
+                    }
                 }
             }
             "e350:222071" -> {
                 if (bytes.size >= 2) {
-                    val bar = ((bytes[0] shl 8) or bytes[1]) * 0.1
-                    val psi = Math.round(bar * 14.5038 * 10.0) / 10.0
-                    out.put("fuelRailExtPsi", psi)
-                    out.put("summary", "${psi} psi")
+                    val kpa = ((bytes[0] shl 8) or bytes[1]) * 0.4998701
+                    val psi = Math.round(kpa * 0.145038 * 10.0) / 10.0
+                    if (psi in 0.0..5000.0) {
+                        out.put("fuelRailExtPsi", psi)
+                        out.put("summary", "${psi} psi")
+                    }
                 }
             }
             "e350:222095" -> {
-                val c = bytes[0] - 40
-                if (c in -40..215) {
-                    val f = Math.round((c * 9.0 / 5.0 + 32.0) * 10.0) / 10.0
+                val f = Math.round(((bytes[0] * 27.0 / 20.0) - 54.0) * 10.0) / 10.0
+                if (f in -40.0..320.0) {
                     out.put("oilTempF", f)
                     out.put("summary", "${f}°F")
                 }
             }
             "e350:220230" -> {
-                val c = bytes[0] - 40
-                if (c in -40..215) {
-                    val f = Math.round((c * 9.0 / 5.0 + 32.0) * 10.0) / 10.0
-                    out.put("atfTempF", f)
-                    out.put("summary", "${f}°F")
+                if (bytes.size >= 12) {
+                    val f = Math.round(((bytes[11] * 9.0 / 5.0) - 58.0) * 10.0) / 10.0
+                    if (f in -40.0..350.0) {
+                        out.put("atfTempF", f)
+                        out.put("summary", "${f}°F")
+                    }
                 }
             }
             "e350:222005" -> {
-                val v = if (bytes.size >= 2) Math.round((((bytes[0] shl 8) or bytes[1]) * 0.001) * 100.0) / 100.0
-                        else Math.round((bytes[0] * 0.1) * 100.0) / 100.0
+                val v = Math.round((bytes[0] * 25.9 / 255.0) * 100.0) / 100.0
                 if (v in 5.0..18.0) {
                     out.put("auxBattV", v)
                     out.put("summary", "${v} V")
