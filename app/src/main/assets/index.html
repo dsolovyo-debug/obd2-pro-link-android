@@ -637,7 +637,7 @@
           <div class="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h3 class="text-sm font-bold text-white">Background Auto-Capture</h3>
-              <p class="text-xs text-slate-400">Auto-starts on car Bluetooth, streams to Google Drive every 10s, and disconnects when the timer ends</p>
+              <p class="text-xs text-slate-400">Auto-starts on car Bluetooth OR nearby VLink OBD2 fob, streams to Drive every 10s, and disconnects when the timer ends</p>
             </div>
             <label class="inline-flex items-center gap-2 text-xs font-semibold text-emerald-300 cursor-pointer">
               <input id="nativeAutoStartChk" type="checkbox" checked class="w-4 h-4 accent-emerald-500 rounded" />
@@ -1021,6 +1021,15 @@
       topoNav.level = 3;
       topoNav.category = catName;
       renderTopologyView();
+    }
+
+    function updateConnUI(mode, label) {
+      const txt = document.getElementById('connText');
+      const dot = document.getElementById('connDot');
+      if (txt && label) txt.textContent = label;
+      if (dot) {
+        dot.className = 'w-1.5 h-1.5 rounded-full ' + (mode === 'demo' ? 'bg-amber-400' : (mode === 'ble' ? 'bg-emerald-400' : 'bg-slate-500'));
+      }
     }
 
     function toggleDemoMode() {

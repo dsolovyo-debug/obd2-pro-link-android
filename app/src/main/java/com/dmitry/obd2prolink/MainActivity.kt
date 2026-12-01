@@ -46,6 +46,7 @@ class MainActivity : AppCompatActivity() {
     ) { results ->
         val granted = results.values.count { it }
         Toast.makeText(this, "Granted $granted/${results.size} permissions", Toast.LENGTH_SHORT).show()
+        if (hasBluetoothPermissions()) BluetoothTriggerReceiver.syncBleWakeup(this)
         if (pendingStartAfterPerms) {
             pendingStartAfterPerms = false
             if (hasBluetoothPermissions()) startCaptureService()
@@ -95,7 +96,7 @@ class MainActivity : AppCompatActivity() {
         webView.addJavascriptInterface(AndroidObdBridge(), "AndroidObd")
         loadUi()
         refreshUiInBackground()
-        if (!hasBluetoothPermissions()) requestRequiredPermissions()
+        if (!hasBluetoothPermissions()) requestRequiredPermissions() else BluetoothTriggerReceiver.syncBleWakeup(this)
 
         cleanupDownloadedUpdateApk()
         checkDriveHealthAndFlush()
@@ -441,6 +442,7 @@ class MainActivity : AppCompatActivity() {
         @JavascriptInterface
         fun saveNativeSettings(autoStart: Boolean, durationMin: Int, keywords: String, driveUrl: String) {
             AppConfig.setAutoStartEnabled(this@MainActivity, autoStart)
+            BluetoothTriggerReceiver.syncBleWakeup(this@MainActivity)
             AppConfig.setDurationMinutes(this@MainActivity, durationMin)
             AppConfig.setCarKeywords(this@MainActivity, keywords)
             AppConfig.setDriveUrl(this@MainActivity, driveUrl)

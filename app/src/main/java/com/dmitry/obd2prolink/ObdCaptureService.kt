@@ -498,6 +498,8 @@ class ObdCaptureService : Service() {
             if (t is CancellationException) throw t
             updateStatus("Capture interrupted (${t::class.java.simpleName}: ${t.message?.take(60) ?: "unknown"})")
         } finally {
+            getSharedPreferences(AppConfig.PREFS_NAME, Context.MODE_PRIVATE)
+                .edit().putLong("last_capture_end_ms", System.currentTimeMillis()).apply()
             ble.disconnect()
             isBleConnected = false
             currentVin = ""
