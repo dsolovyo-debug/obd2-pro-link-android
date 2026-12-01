@@ -105,6 +105,18 @@
 
   <!-- Main Workspace -->
   <main class="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 py-4 space-y-4">
+    <!-- Real-Drive Replay Controls (auto-shown only during recorded drive playback) -->
+    <div id="replayControlBar" class="hidden rounded-2xl bg-amber-500/10 border border-amber-500/35 px-3.5 py-2.5 space-y-2">
+      <div class="flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2 min-w-0">
+          <button id="replayPlayPauseBtn" type="button" class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-amber-500 text-slate-950 hover:bg-amber-400 shrink-0">Pause</button>
+          <button id="replaySpeedBtn" type="button" class="px-2.5 py-1 rounded-lg text-xs font-mono font-bold bg-slate-900 text-amber-300 border border-amber-500/40 shrink-0">2x</button>
+          <span id="replayInfoText" class="text-[11px] font-mono text-amber-200 truncate">Replay 1/1</span>
+        </div>
+        <button id="replayStopBtn" type="button" class="px-2 py-1 rounded-lg text-[11px] font-semibold bg-slate-900 text-slate-300 border border-slate-700 shrink-0">Exit</button>
+      </div>
+      <input id="replayScrubber" type="range" min="0" max="100" value="0" class="w-full accent-amber-400 cursor-pointer h-1.5" />
+    </div>
 
     <!-- Hardware Link Diagnostics Strip (visible when connected) -->
     <div id="hwDebugBar" class="hidden rounded-2xl bg-[#0d1526] border border-cyan-500/30 p-3 space-y-2">
@@ -611,6 +623,12 @@
             </button>
             <button id="syncDriveNowBtn" type="button" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-indigo-600 hover:bg-indigo-500 text-white">Sync Drive Now</button>
           </div>
+          <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-800/80">
+            <label class="inline-flex items-center gap-2 text-xs font-semibold text-slate-200 cursor-pointer">
+              <input id="cloudSyncToggleChk" type="checkbox" checked class="w-4 h-4 accent-emerald-500 rounded" />
+              <span>Cloud Sync to Google Drive <span class="text-slate-400 font-normal">(turn Off for local-only / sharing)</span></span>
+            </label>
+          </div>
           <div id="driveSyncStatusLine" class="text-xs font-mono text-slate-400">Status: Ready</div>
         </div>
 
@@ -1010,6 +1028,8 @@
       if (state.demoActive) {
         state.demoActive = false;
         if (state.demoTimer) { clearInterval(state.demoTimer); state.demoTimer = null; }
+        state.replayCtx = null;
+        document.getElementById('replayControlBar')?.classList.add('hidden');
         stopTopoLiveStream();
         state.mode = 'disconnected';
         state.vehicleIdentified = false;
@@ -1059,23 +1079,28 @@
       if (replay) {
         const meta = replay.meta || {};
         const frames = replay.frames;
-        let frameIdx = 0;
-        state.detectedVin = meta.vin || '';
-        const nameEl = document.getElementById('homeVehicleName');
-        const vinEl = document.getElementById('homeVinDisplay');
-        const activeLbl = document.getElementById('activeVehicleLabel');
-        const carTitle = meta.vehicleName || state.vehicle.name;
-        if (nameEl) nameEl.textContent = `${carTitle} (Replay)`;
-        if (vinEl) vinEl.textContent = `Last Drive Replay • ${meta.recordedAt || 'Recorded'} • ${replay.totalRecordedRows || frames.length} rows (Drive Sync Blocked)`;
-        if (activeLbl) activeLbl.textContent = `Replay: ${carTitle}`;
-        state.topology = getTopologyForVehicle(carKey, state.detectedVin).map(m => ({ ...m, status: 'ok', dtcCount: 0 }));
-        renderTopology();
-        showToast(`Playing back real recording for ${carTitle} (${replay.totalRecordedRows || frames.length} rows — never logs to Drive)`);
+        const bar = document.getElementById('replayControlBar');
+        const scrubber = document.getElementById('replayScrubber');
+        const infoTxt = document.getElementById('replayInfoText');
+        const ppBtn = document.getElementById('replayPlayPauseBtn');
+        const spdBtn = document.getElementById('replaySpeedBtn');
+        if (bar) bar.classList.remove('hidden');
+        if (scrubber) { scrubber.max = String(Math.max(0, frames.length - 1)); scrubber.value = '0'; }
+        if (ppBtn) ppBtn.textContent = 'Pause';
+        if (spdBtn) spdBtn.textContent = '2x';
 
-        const stepReplay = () => {
-          const r = frames[frameIdx];
-          frameIdx = (frameIdx + 1) % frames.length;
+        const rCtx = { frames, idx: 0, paused: false, speed: 2, render: null, restartTimer: null };
+        state.replayCtx = rCtx;
+
+        const renderFrameAt = (idxVal) => {
+          const safeIdx = Math.max(0, Math.min(frames.length - 1, idxVal));
+          rCtx.idx = safeIdx;
+          const r = frames[safeIdx];
           if (!r) return;
+          if (scrubber) scrubber.value = String(safeIdx);
+          const timeLbl = r.ts ? String(r.ts).slice(11, 19) : '';
+          if (infoTxt) infoTxt.textContent = `${timeLbl ? timeLbl + ' • ' : ''}Frame ${safeIdx + 1}/${frames.length}`;
+
           const t = state.telemetry;
           if (r.rpm != null) t.rpm = Number(r.rpm);
           if (r.mph != null) t.speedKmh = Number(r.mph) / 0.621371;
@@ -1114,13 +1139,24 @@
             mode06: (r.misfireCurTotal != null) ? { all: { current: r.misfireCurTotal, ewma10: 0 } } : null
           };
           state.lastDiagSnap = diagSnap;
-          updateConnUI('demo', `Replay ${frameIdx || frames.length}/${frames.length}`);
+          updateConnUI('demo', `Replay ${safeIdx + 1}/${frames.length}`);
           renderHvBmsCard();
           renderTelemetryUI();
           renderDiagHealthSummary(diagSnap);
         };
-        stepReplay();
-        state.demoTimer = setInterval(stepReplay, 450);
+        rCtx.render = renderFrameAt;
+
+        const stepReplay = () => {
+          if (rCtx.paused) return;
+          renderFrameAt((rCtx.idx + 1) % frames.length);
+        };
+        rCtx.restartTimer = () => {
+          if (state.demoTimer) clearInterval(state.demoTimer);
+          const ms = rCtx.speed === 5 ? 180 : (rCtx.speed === 2 ? 450 : 900);
+          state.demoTimer = setInterval(stepReplay, ms);
+        };
+        renderFrameAt(0);
+        rCtx.restartTimer();
         return;
       }
 
@@ -3363,6 +3399,33 @@
       };
       document.getElementById('appUpdateBtn')?.addEventListener('click', triggerApkUpdate);
       document.getElementById('openBtPickerBtn')?.addEventListener('click', openBluetoothScannerPicker);
+      document.getElementById('cloudSyncToggleChk')?.addEventListener('change', (e) => {
+        const enabled = !!e.target.checked;
+        if (window.AndroidObd && typeof window.AndroidObd.setCloudSyncEnabled === 'function') {
+          window.AndroidObd.setCloudSyncEnabled(enabled);
+        }
+        showToast(enabled ? 'Google Drive Cloud Sync enabled.' : 'Cloud Sync paused (local-only mode).');
+      });
+      document.getElementById('replayPlayPauseBtn')?.addEventListener('click', () => {
+        if (!state.replayCtx) return;
+        state.replayCtx.paused = !state.replayCtx.paused;
+        const pp = document.getElementById('replayPlayPauseBtn');
+        if (pp) pp.textContent = state.replayCtx.paused ? 'Play' : 'Pause';
+      });
+      document.getElementById('replaySpeedBtn')?.addEventListener('click', () => {
+        if (!state.replayCtx) return;
+        state.replayCtx.speed = state.replayCtx.speed === 1 ? 2 : (state.replayCtx.speed === 2 ? 5 : 1);
+        const sb = document.getElementById('replaySpeedBtn');
+        if (sb) sb.textContent = `${state.replayCtx.speed}x`;
+        state.replayCtx.restartTimer?.();
+      });
+      document.getElementById('replayScrubber')?.addEventListener('input', (e) => {
+        if (!state.replayCtx) return;
+        state.replayCtx.render?.(parseInt(e.target.value, 10) || 0);
+      });
+      document.getElementById('replayStopBtn')?.addEventListener('click', () => {
+        if (state.demoActive) toggleDemoMode();
+      });
       document.getElementById('btPickerRescanBtn')?.addEventListener('click', openBluetoothScannerPicker);
       document.getElementById('btPickerCloseBtn')?.addEventListener('click', () => document.getElementById('btPickerModal')?.classList.add('hidden'));
       document.getElementById('btPickerSettingsBtn')?.addEventListener('click', () => {

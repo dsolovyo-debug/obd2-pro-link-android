@@ -23,6 +23,7 @@ class ObdCaptureService : Service() {
         const val ACTION_STOP = "com.dmitry.obd2prolink.ACTION_STOP"
         const val CHANNEL_ID = "obd2_capture_channel"
         const val NOTIF_ID = 4201
+        const val SUMMARY_NOTIF_ID = 4202
 
         @Volatile var activeInstance: ObdCaptureService? = null
         @Volatile var isRunning = false
@@ -91,9 +92,11 @@ class ObdCaptureService : Service() {
         syncJob = scope.launch {
             while (currentCoroutineContext().isActive && isRunning) {
                 delay(10_000L)
-                val (flushed, _) = DriveSyncManager.flushQueue(this@ObdCaptureService, db)
-                if (flushed > 0 && db.countPendingBatches().first == 0) {
-                    db.wipeSyncedLocalLogs()
+                if (AppConfig.isCloudSyncEnabled(this@ObdCaptureService)) {
+                    val (flushed, _) = DriveSyncManager.flushQueue(this@ObdCaptureService, db)
+                    if (flushed > 0 && db.countPendingBatches().first == 0) {
+                        db.wipeSyncedLocalLogs()
+                    }
                 }
             }
         }
@@ -217,6 +220,13 @@ class ObdCaptureService : Service() {
             var last30sPollMs = 0L
             var lastDiagPollMs = 0L
             var latestDiagObj: JSONObject? = null
+            var maxCoolantF: Double? = null
+            var minVolt: Double? = null
+            var maxVolt: Double? = null
+            var ltftSum = 0.0
+            var ltftCount = 0
+            var maxHvDeltaMv = 0L
+            var maxMisfires = 0
 
             while (currentCoroutineContext().isActive && ble.isConnected && System.currentTimeMillis() < endAtMs) {
                 val now = System.currentTimeMillis()
@@ -415,6 +425,20 @@ class ObdCaptureService : Service() {
                     }
                 }
                 liveSnapshotJson = row.toString()
+                lastCoolant?.let { c -> if (maxCoolantF == null || c > maxCoolantF!!) maxCoolantF = c }
+                lastVolt?.let { v ->
+                    if (minVolt == null || v < minVolt!!) minVolt = v
+                    if (maxVolt == null || v > maxVolt!!) maxVolt = v
+                }
+                lastLtft?.let { l -> ltftSum += l; ltftCount++ }
+                if (row.has("hvCellDeltaMv")) {
+                    val d = row.optLong("hvCellDeltaMv", 0L)
+                    if (d > maxHvDeltaMv) maxHvDeltaMv = d
+                }
+                if (row.has("misfireCurTotal")) {
+                    val mf = row.optInt("misfireCurTotal", 0)
+                    if (mf > maxMisfires) maxMisfires = mf
+                }
                 pendingRows.add(row)
                 totalRows++
                 currentTotalRows = totalRows
@@ -448,12 +472,28 @@ class ObdCaptureService : Service() {
             }
 
             runCatching { ble.sendCommand("ATPC", 800) }
-            // Final cloud sync and wipe local phone logs once confirmed uploaded
-            DriveSyncManager.flushQueue(this, db)
-            if (db.countPendingBatches().first == 0) {
-                db.wipeSyncedLocalLogs()
+            val cloudOn = AppConfig.isCloudSyncEnabled(this)
+            if (cloudOn) {
+                DriveSyncManager.flushQueue(this, db)
+                if (db.countPendingBatches().first == 0) {
+                    db.wipeSyncedLocalLogs()
+                }
             }
             updateStatus("Completed $vehicleName ($totalRows rows) — auto-disconnected")
+            if (totalRows >= 5) {
+                postTripSummaryNotification(
+                    vehicleName = vehicleName,
+                    totalRows = totalRows,
+                    dtcCount = dtcList.size,
+                    maxMisfires = maxMisfires,
+                    maxCoolantF = maxCoolantF,
+                    minVolt = minVolt,
+                    maxVolt = maxVolt,
+                    avgLtft = if (ltftCount > 0) ltftSum / ltftCount else null,
+                    maxHvDeltaMv = maxHvDeltaMv,
+                    cloudSynced = cloudOn
+                )
+            }
         } catch (t: Throwable) {
             if (t is CancellationException) throw t
             updateStatus("Capture interrupted (${t::class.java.simpleName}: ${t.message?.take(60) ?: "unknown"})")
@@ -678,6 +718,51 @@ class ObdCaptureService : Service() {
         statusText = text
         val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         nm.notify(NOTIF_ID, buildNotification(text))
+    }
+
+    private fun postTripSummaryNotification(
+        vehicleName: String,
+        totalRows: Int,
+        dtcCount: Int,
+        maxMisfires: Int,
+        maxCoolantF: Double?,
+        minVolt: Double?,
+        maxVolt: Double?,
+        avgLtft: Double?,
+        maxHvDeltaMv: Long,
+        cloudSynced: Boolean
+    ) {
+        runCatching {
+            val verdict = when {
+                dtcCount > 0 || (maxCoolantF != null && maxCoolantF > 222.0) -> "Attention"
+                maxMisfires > 0 || (avgLtft != null && kotlin.math.abs(avgLtft) > 8.0) || (minVolt != null && minVolt < 12.1) || maxHvDeltaMv > 40L -> "Watch"
+                else -> "Healthy"
+            }
+            val parts = mutableListOf<String>()
+            parts.add("$dtcCount Faults")
+            parts.add("$maxMisfires Misfires")
+            maxCoolantF?.let { parts.add(String.format(Locale.US, "Coolant %.0f°F", it)) }
+            if (minVolt != null && maxVolt != null) parts.add(String.format(Locale.US, "%.1f–%.1fV", minVolt, maxVolt))
+            avgLtft?.let { parts.add(String.format(Locale.US, "LTFT %+.1f%%", it)) }
+            if (maxHvDeltaMv > 0L) parts.add("HV Δ${maxHvDeltaMv}mV")
+            parts.add(if (cloudSynced) "$totalRows rows synced" else "$totalRows rows (local)")
+
+            val openIntent = Intent(this, MainActivity::class.java).apply {
+                flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            }
+            val pi = PendingIntent.getActivity(this, 10, openIntent, PendingIntent.FLAG_IMMUTABLE)
+            val body = parts.joinToString(" • ")
+            val notif = NotificationCompat.Builder(this, CHANNEL_ID)
+                .setSmallIcon(android.R.drawable.stat_notify_sync_noanim)
+                .setContentTitle("$vehicleName — $verdict")
+                .setContentText(body)
+                .setStyle(NotificationCompat.BigTextStyle().bigText(body))
+                .setAutoCancel(true)
+                .setContentIntent(pi)
+                .build()
+            val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            nm.notify(SUMMARY_NOTIF_ID, notif)
+        }
     }
 
     private fun buildNotification(text: String): Notification {

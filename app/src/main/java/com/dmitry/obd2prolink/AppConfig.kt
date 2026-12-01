@@ -81,4 +81,13 @@ object AppConfig {
         ctx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             .edit().putString("saved_scanner_macs", cur.joinToString(",")).apply()
     }
+
+    fun isCloudSyncEnabled(ctx: Context): Boolean =
+        ctx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .getBoolean("cloud_sync_enabled", true)
+
+    fun setCloudSyncEnabled(ctx: Context, enabled: Boolean) {
+        ctx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit().putBoolean("cloud_sync_enabled", enabled).apply()
+    }
 }

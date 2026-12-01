@@ -163,6 +163,11 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun checkDriveHealthAndFlush() {
+        if (!AppConfig.isCloudSyncEnabled(this)) {
+            lastDriveHealthOk = true
+            lastDriveHealthDetail = "Local Only (Cloud Sync Off)"
+            return
+        }
         uiScope.launch {
             val health = DriveSyncManager.checkHealth(this@MainActivity)
             lastDriveHealthOk = health.ok
@@ -428,6 +433,12 @@ class MainActivity : AppCompatActivity() {
         }
 
         @JavascriptInterface
+        fun setCloudSyncEnabled(enabled: Boolean) {
+            AppConfig.setCloudSyncEnabled(this@MainActivity, enabled)
+            checkDriveHealthAndFlush()
+        }
+
+        @JavascriptInterface
         fun saveNativeSettings(autoStart: Boolean, durationMin: Int, keywords: String, driveUrl: String) {
             AppConfig.setAutoStartEnabled(this@MainActivity, autoStart)
             AppConfig.setDurationMinutes(this@MainActivity, durationMin)
@@ -564,6 +575,7 @@ class MainActivity : AppCompatActivity() {
                 put("sessions", sessionsArr)
                 put("settings", JSONObject().apply {
                     put("autoStart", AppConfig.isAutoStartEnabled(this@MainActivity))
+                    put("cloudSync", AppConfig.isCloudSyncEnabled(this@MainActivity))
                     put("durationMin", AppConfig.getDurationMinutes(this@MainActivity))
                     put("keywords", AppConfig.getCarKeywords(this@MainActivity).joinToString(","))
                     put("driveUrl", AppConfig.getDriveUrl(this@MainActivity))
