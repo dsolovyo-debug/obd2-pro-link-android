@@ -612,7 +612,10 @@
         <!-- Quick Tool Actions -->
         <div class="rounded-2xl bg-[#111827] border border-slate-800 p-4 sm:p-5 space-y-3">
           <div>
+            <div class="flex flex-wrap items-center justify-between gap-2">
             <h2 class="text-base font-bold text-white">Tool &amp; Scanner Controls</h2>
+            <span id="appVersionBadge" class="px-2.5 py-0.5 rounded-full text-[11px] font-mono font-semibold bg-cyan-500/15 text-cyan-300 border border-cyan-500/35">UI v4.2.1 • 2026-12-01 08:51</span>
+          </div>
             <p class="text-xs text-slate-400">Connect a new OBD2 fob, sync cloud logs, or pull the latest app build (old install files auto-delete after update)</p>
           </div>
           <div class="flex flex-wrap gap-2">
@@ -1177,7 +1180,10 @@
       if (vinEl) vinEl.textContent = 'No real recording saved for this car yet — simulated preview (Drive Sync Blocked)';
       if (activeLbl) activeLbl.textContent = `Demo: ${state.vehicle.name}`;
       state.topology = getTopologyForVehicle(carKey, '').map(m => ({ ...m, status: 'ok', dtcCount: 0 }));
-      renderTopology();
+      renderTopologyView();
+      const ecEl2 = document.getElementById('homeEcuCount'); if (ecEl2) ecEl2.textContent = String(state.topology.length);
+      const dtEl2 = document.getElementById('homeDtcCount'); if (dtEl2) dtEl2.textContent = '0';
+      const imEl2 = document.getElementById('homeImStatus'); if (imEl2) imEl2.textContent = '7/7 Ready';
       updateConnUI('demo', 'Demo (Offline)');
       let demoTick = 0;
       const stepDemo = () => {
