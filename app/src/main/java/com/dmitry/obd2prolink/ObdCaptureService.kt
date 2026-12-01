@@ -13,6 +13,7 @@ import kotlinx.coroutines.*
 import org.json.JSONArray
 import org.json.JSONObject
 import java.text.SimpleDateFormat
+import java.io.File
 import java.util.*
 
 class ObdCaptureService : Service() {
@@ -169,6 +170,8 @@ class ObdCaptureService : Service() {
             ble.sendCommand("ATH0", 1000)
 
             db.upsertSession(sessionId, vehicleName, detectedVin, 0, dtcList.size)
+            val replayCarKey = carKeyFromVin(detectedVin)
+            val replayTmpFile = initReplayFile(replayCarKey, vehicleName, detectedVin, sessionId)
 
             // Initial Hyundai Hybrid HV Battery BMS snapshot (7E4 -> 220101)
             if (detectedVin.startsWith("KMH")) {
@@ -425,6 +428,8 @@ class ObdCaptureService : Service() {
                         pendingRows, !metaSent, if (!metaSent) dtcList else emptyList(),
                         if (!metaSent) rawReplies else null, totalRows, dtcList.size
                     )
+                    appendReplayRows(replayTmpFile, pendingRows)
+                    commitReplayFile(replayTmpFile, replayCarKey, totalRows)
                     metaSent = true
                     pendingRows.clear()
                     lastFlushMs = System.currentTimeMillis()
@@ -437,6 +442,8 @@ class ObdCaptureService : Service() {
                     pendingRows, !metaSent, if (!metaSent) dtcList else emptyList(),
                     if (!metaSent) rawReplies else null, totalRows, dtcList.size
                 )
+                appendReplayRows(replayTmpFile, pendingRows)
+                commitReplayFile(replayTmpFile, replayCarKey, totalRows)
                 pendingRows.clear()
             }
 
@@ -555,6 +562,52 @@ class ObdCaptureService : Service() {
         ObdDecoders.decodeFleetUdsModule("crv", "220100", ble.sendCommand("220100", 1600))?.let { udsOut.put("crv_abs_220100", it) }
 
         ble.sendCommand("ATSH7DF", 700); ble.sendCommand("ATCRA", 700)
+    }
+
+
+    private fun carKeyFromVin(vin: String): String {
+        val v = vin.uppercase()
+        return when {
+            v.startsWith("KMH") -> "elantra"
+            v.startsWith("4S3") || v.startsWith("JF") -> "legacy"
+            v.startsWith("WDD") || v.startsWith("WDB") -> "e350"
+            v.startsWith("2HK") || v.startsWith("5J6") || v.startsWith("1HG") || v.startsWith("JHM") -> "crv"
+            else -> "generic"
+        }
+    }
+
+    private fun initReplayFile(carKey: String, vehicleName: String, vin: String, sessionId: String): File? {
+        return runCatching {
+            val dir = File(filesDir, "replays").apply { mkdirs() }
+            val tmp = File(dir, "last_${carKey}.jsonl.tmp")
+            val meta = JSONObject().apply {
+                put("type", "meta")
+                put("carKey", carKey)
+                put("vehicleName", vehicleName)
+                put("vin", vin)
+                put("sessionId", sessionId)
+                put("recordedAt", SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).format(Date()))
+            }
+            tmp.writeText(meta.toString() + "\n")
+            tmp
+        }.getOrNull()
+    }
+
+    private fun appendReplayRows(tmpFile: File?, rows: List<JSONObject>) {
+        if (tmpFile == null || rows.isEmpty()) return
+        runCatching {
+            val sb = StringBuilder()
+            for (r in rows) sb.append(r.toString()).append('\n')
+            tmpFile.appendText(sb.toString())
+        }
+    }
+
+    private fun commitReplayFile(tmpFile: File?, carKey: String, totalRows: Int) {
+        if (tmpFile == null || !tmpFile.exists() || totalRows < 3) return
+        runCatching {
+            val dst = File(File(filesDir, "replays"), "last_${carKey}.jsonl")
+            tmpFile.copyTo(dst, overwrite = true)
+        }
     }
 
     private suspend fun persistAndSyncBatch(

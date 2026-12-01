@@ -2,6 +2,7 @@ package com.dmitry.obd2prolink
 
 import android.Manifest
 import android.annotation.SuppressLint
+import android.app.DownloadManager
 import android.content.Intent
 import android.graphics.Color
 import android.net.Uri
@@ -96,7 +97,24 @@ class MainActivity : AppCompatActivity() {
         refreshUiInBackground()
         if (!hasBluetoothPermissions()) requestRequiredPermissions()
 
+        cleanupDownloadedUpdateApk()
         checkDriveHealthAndFlush()
+    }
+
+    private fun cleanupDownloadedUpdateApk() {
+        uiScope.launch(Dispatchers.IO) {
+            runCatching {
+                val prefs = getSharedPreferences(AppConfig.PREFS_NAME, MODE_PRIVATE)
+                val uriStr = prefs.getString("pending_apk_uri", null)
+                val savedAt = prefs.getLong("pending_apk_ts", 0L)
+                val savedVer = prefs.getLong("pending_apk_ver", -1L)
+                // Delete the cached installer if app was updated OR file is older than 5 minutes (install completed/cancelled)
+                if (!uriStr.isNullOrBlank() && (appVersionCode() > savedVer || System.currentTimeMillis() - savedAt > 5 * 60_000L)) {
+                    contentResolver.delete(Uri.parse(uriStr), null, null)
+                    prefs.edit().remove("pending_apk_uri").remove("pending_apk_ts").remove("pending_apk_ver").apply()
+                }
+            }
+        }
     }
 
     @Volatile private var pendingStartAfterPerms = false
@@ -317,13 +335,96 @@ class MainActivity : AppCompatActivity() {
         @JavascriptInterface
         fun openApkUpdate() {
             runOnUiThread {
-                Toast.makeText(this@MainActivity, "Syncing UI & downloading latest APK...", Toast.LENGTH_LONG).show()
+                Toast.makeText(this@MainActivity, "Downloading latest APK (old installer auto-cleaned)...", Toast.LENGTH_LONG).show()
                 refreshUiInBackground(forceReloadOnUpdate = true)
-                val intent = Intent(Intent.ACTION_VIEW, Uri.parse(latestApkUrl))
-                runCatching { startActivity(intent) }.onFailure {
-                    Toast.makeText(this@MainActivity, "Could not open APK link: ${it.message}", Toast.LENGTH_LONG).show()
+            }
+            uiScope.launch(Dispatchers.IO) {
+                try {
+                    val prefs = getSharedPreferences(AppConfig.PREFS_NAME, MODE_PRIVATE)
+                    // Delete any prior OBD2ProLink-update.apk we downloaded so Downloads never piles up
+                    prefs.getString("pending_apk_uri", null)?.let { oldUri ->
+                        runCatching { contentResolver.delete(Uri.parse(oldUri), null, null) }
+                    }
+
+                    val conn = java.net.URL(latestApkUrl).openConnection() as java.net.HttpURLConnection
+                    conn.instanceFollowRedirects = true
+                    conn.connectTimeout = 15000
+                    conn.readTimeout = 60000
+                    val bytes = try {
+                        if (conn.responseCode in 200..299) conn.inputStream.readBytes()
+                        else throw Exception("HTTP ${conn.responseCode}")
+                    } finally { conn.disconnect() }
+
+                    val cv = ContentValues().apply {
+                        put(MediaStore.MediaColumns.DISPLAY_NAME, "OBD2ProLink-update.apk")
+                        put(MediaStore.MediaColumns.MIME_TYPE, "application/vnd.android.package-archive")
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                            put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS)
+                        }
+                    }
+                    val uri = contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, cv)
+                        ?: throw Exception("Could not create download file")
+                    contentResolver.openOutputStream(uri)?.use { it.write(bytes) }
+
+                    prefs.edit()
+                        .putString("pending_apk_uri", uri.toString())
+                        .putLong("pending_apk_ts", System.currentTimeMillis())
+                        .putLong("pending_apk_ver", appVersionCode())
+                        .apply()
+
+                    withContext(Dispatchers.Main) {
+                        val canDirectInstall = Build.VERSION.SDK_INT < Build.VERSION_CODES.O || packageManager.canRequestPackageInstalls()
+                        if (canDirectInstall) {
+                            val installIntent = Intent(Intent.ACTION_VIEW).apply {
+                                setDataAndType(uri, "application/vnd.android.package-archive")
+                                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+                            }
+                            runCatching { startActivity(installIntent) }.onFailure {
+                                startActivity(Intent(DownloadManager.ACTION_VIEW_DOWNLOADS))
+                            }
+                        } else {
+                            Toast.makeText(
+                                this@MainActivity,
+                                "Saved OBD2ProLink-update.apk — tap it to Update (auto-deleted next launch)",
+                                Toast.LENGTH_LONG
+                            ).show()
+                            runCatching { startActivity(Intent(DownloadManager.ACTION_VIEW_DOWNLOADS)) }
+                        }
+                    }
+                } catch (e: Exception) {
+                    withContext(Dispatchers.Main) {
+                        Toast.makeText(this@MainActivity, "Direct download failed, opening browser...", Toast.LENGTH_SHORT).show()
+                        runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(latestApkUrl))) }
+                    }
                 }
             }
+        }
+
+        @JavascriptInterface
+        fun getLastReplayJson(carKey: String): String {
+            val safeKey = carKey.lowercase().replace(Regex("[^a-z0-9_]"), "")
+            val f = java.io.File(java.io.File(filesDir, "replays"), "last_${safeKey}.jsonl")
+            if (!f.exists()) return "{}"
+            return runCatching {
+                val lines = f.readLines().filter { it.isNotBlank() }
+                if (lines.size < 2) return "{}"
+                val meta = JSONObject(lines.first())
+                val dataLines = lines.drop(1)
+                // Keep up to 450 evenly-spaced frames across the full recording so even 1MB+ drives play smoothly
+                val maxFrames = 450
+                val step = if (dataLines.size > maxFrames) dataLines.size.toDouble() / maxFrames else 1.0
+                val frames = JSONArray()
+                var idx = 0.0
+                while (idx < dataLines.size) {
+                    runCatching { frames.put(JSONObject(dataLines[idx.toInt()])) }
+                    idx += step
+                }
+                JSONObject().apply {
+                    put("meta", meta)
+                    put("totalRecordedRows", dataLines.size)
+                    put("frames", frames)
+                }.toString()
+            }.getOrElse { "{}" }
         }
 
         @JavascriptInterface

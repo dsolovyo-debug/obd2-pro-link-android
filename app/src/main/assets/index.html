@@ -601,7 +601,7 @@
         <div class="rounded-2xl bg-[#111827] border border-slate-800 p-4 sm:p-5 space-y-3">
           <div>
             <h2 class="text-base font-bold text-white">Tool &amp; Scanner Controls</h2>
-            <p class="text-xs text-slate-400">Connect a new OBD2 fob, sync pending cloud logs, or pull the latest app build</p>
+            <p class="text-xs text-slate-400">Connect a new OBD2 fob, sync cloud logs, or pull the latest app build (old install files auto-delete after update)</p>
           </div>
           <div class="flex flex-wrap gap-2">
             <button id="openBtPickerBtn" type="button" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-cyan-600 hover:bg-cyan-500 text-white">Pair / Switch Scanner</button>
@@ -1037,46 +1037,133 @@
       if (state.mode === 'ble') { showToast('Disconnect live adapter before starting Demo Mode.'); return; }
       state.demoActive = true;
       state.mode = 'demo';
-      state.vehicle = { ...FLEET_PRESETS[0] };
       state.vehicleIdentified = true;
-      state.detectedVin = 'KMHLN4DJ2RU106282';
-      state.topology = getTopologyForVehicle('elantra', state.detectedVin).map(m => ({ ...m, status: 'ok', part: 'OEM-VERIFIED', dtcCount: 0 }));
-      state.hvBms = { socPct: 47.0, packV: 235.0, currentA: -4.9, cellMaxV: 3.66, cellMinV: 3.66, cellDeltaMv: 0, tempMaxC: 18, tempMinC: 17 };
-      document.getElementById('homeVinDisplay').textContent = 'DEMO Auto-VIN: KMHLN4DJ2RU106282';
-      document.getElementById('connText').textContent = 'DEMO MODE';
-      document.getElementById('connBadge').className = 'inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-amber-500/20 text-amber-300 border border-amber-500/40';
-      document.getElementById('connDot').className = 'w-1.5 h-1.5 rounded-full bg-amber-400';
-      if (btn) { btn.textContent = 'Exit Demo'; btn.className = 'px-2.5 py-1.5 rounded-lg text-[11px] font-semibold bg-amber-500 text-slate-950 transition'; }
-      renderVehicleSpecs();
-      renderHvBmsCard();
-      renderTopologyView();
+      const carKey = (state.vehicle && state.vehicle.id) ? state.vehicle.id : 'elantra';
 
-      let tick = 0;
+      // Check if we have a real recorded drive saved for the currently selected Fleet car
+      let replay = null;
+      if (window.AndroidObd && typeof window.AndroidObd.getLastReplayJson === 'function') {
+        try {
+          const parsed = JSON.parse(window.AndroidObd.getLastReplayJson(carKey) || '{}');
+          if (parsed && Array.isArray(parsed.frames) && parsed.frames.length >= 2) {
+            replay = parsed;
+          }
+        } catch (err) {}
+      }
+
+      if (btn) {
+        btn.textContent = replay ? 'Stop Replay' : 'Stop Demo';
+        btn.className = 'px-2 py-0.5 rounded-md text-[10px] font-semibold bg-amber-500 text-slate-950 border border-amber-400 whitespace-nowrap transition';
+      }
+
+      if (replay) {
+        const meta = replay.meta || {};
+        const frames = replay.frames;
+        let frameIdx = 0;
+        state.detectedVin = meta.vin || '';
+        const nameEl = document.getElementById('homeVehicleName');
+        const vinEl = document.getElementById('homeVinDisplay');
+        const activeLbl = document.getElementById('activeVehicleLabel');
+        const carTitle = meta.vehicleName || state.vehicle.name;
+        if (nameEl) nameEl.textContent = `${carTitle} (Replay)`;
+        if (vinEl) vinEl.textContent = `Last Drive Replay • ${meta.recordedAt || 'Recorded'} • ${replay.totalRecordedRows || frames.length} rows (Drive Sync Blocked)`;
+        if (activeLbl) activeLbl.textContent = `Replay: ${carTitle}`;
+        state.topology = getTopologyForVehicle(carKey, state.detectedVin).map(m => ({ ...m, status: 'ok', dtcCount: 0 }));
+        renderTopology();
+        showToast(`Playing back real recording for ${carTitle} (${replay.totalRecordedRows || frames.length} rows — never logs to Drive)`);
+
+        const stepReplay = () => {
+          const r = frames[frameIdx];
+          frameIdx = (frameIdx + 1) % frames.length;
+          if (!r) return;
+          const t = state.telemetry;
+          if (r.rpm != null) t.rpm = Number(r.rpm);
+          if (r.mph != null) t.speedKmh = Number(r.mph) / 0.621371;
+          if (r.throttle != null) t.throttle = Number(r.throttle);
+          if (r.load != null) t.load = Number(r.load);
+          if (r.coolantF != null) t.coolantC = (Number(r.coolantF) - 32) * 5 / 9;
+          if (r.intakeF != null) t.iatC = (Number(r.intakeF) - 32) * 5 / 9;
+          if (r.mapKpa != null) t.mapKpa = Number(r.mapKpa);
+          if (r.volts != null) t.voltage = Number(r.volts);
+          if (r.maf != null) t.mafGs = Number(r.maf);
+          if (r.timingDeg != null) t.timingDeg = Number(r.timingDeg);
+          if (r.stft != null) t.stft = Number(r.stft);
+          if (r.ltft != null) t.ltft = Number(r.ltft);
+
+          if (r.hvSoc != null || r.hvPackV != null) {
+            state.hvBms = {
+              socPct: Number(r.hvSoc ?? 0),
+              packV: Number(r.hvPackV ?? 0),
+              currentA: Number(r.hvPackA ?? 0),
+              cellDeltaMv: Number(r.hvCellDeltaMv ?? 0),
+              cellMaxV: 3.72, cellMinV: 3.71, tempF: 78
+            };
+          } else {
+            state.hvBms = null;
+          }
+          state.extraSensors = {
+            odometerMi: r.odometerMi,
+            oilTempF: r.oilTempF,
+            hvSohPct: r.hvSohPct,
+            tpms: (r.tpmsFlPsi != null) ? { tpmsFlPsi: r.tpmsFlPsi, tpmsFrPsi: r.tpmsFrPsi, tpmsRlPsi: r.tpmsRlPsi, tpmsRrPsi: r.tpmsRrPsi } : null
+          };
+          const diagSnap = {
+            ts: 'Replay',
+            dtcs: [],
+            im: (r.imReady != null) ? { readyCount: r.imReady, supportedCount: r.imTotal || r.imReady, milOn: !!r.milOn } : null,
+            mode06: (r.misfireCurTotal != null) ? { all: { current: r.misfireCurTotal, ewma10: 0 } } : null
+          };
+          state.lastDiagSnap = diagSnap;
+          updateConnUI('demo', `Replay ${frameIdx || frames.length}/${frames.length}`);
+          renderHvBmsCard();
+          renderTelemetryUI();
+          renderDiagHealthSummary(diagSnap);
+        };
+        stepReplay();
+        state.demoTimer = setInterval(stepReplay, 450);
+        return;
+      }
+
+      // Fallback simulated demo when this car has no local recording yet
+      const nameEl = document.getElementById('homeVehicleName');
+      const vinEl = document.getElementById('homeVinDisplay');
+      const activeLbl = document.getElementById('activeVehicleLabel');
+      if (nameEl) nameEl.textContent = `${state.vehicle.name} (Simulated Demo)`;
+      if (vinEl) vinEl.textContent = 'No real recording saved for this car yet — simulated preview (Drive Sync Blocked)';
+      if (activeLbl) activeLbl.textContent = `Demo: ${state.vehicle.name}`;
+      state.topology = getTopologyForVehicle(carKey, '').map(m => ({ ...m, status: 'ok', dtcCount: 0 }));
+      renderTopology();
+      updateConnUI('demo', 'Demo (Offline)');
+      let demoTick = 0;
       const stepDemo = () => {
-        if (!state.demoActive) return;
-        tick++;
-        const evPhase = (tick % 16) < 5;
-        state.telemetry.rpm = evPhase ? 0 : Math.round(1450 + Math.sin(tick * 0.4) * 650 + Math.random() * 120);
-        state.telemetry.speedKmh = Math.max(0, Math.round(52 + Math.sin(tick * 0.25) * 32));
-        state.telemetry.load = evPhase ? 0 : Math.round(28 + Math.sin(tick * 0.4) * 22);
-        state.telemetry.throttle = evPhase ? 16 : Math.round(22 + Math.sin(tick * 0.4) * 18);
-        state.telemetry.coolantC = Math.min(82, 52 + tick * 0.3);
-        state.telemetry.iatC = 17;
-        state.telemetry.mafGs = evPhase ? 0 : Math.round((8.5 + Math.sin(tick * 0.4) * 5.2) * 100) / 100;
-        state.telemetry.stft = Math.round((Math.sin(tick * 0.3) * 3.2) * 10) / 10;
-        state.telemetry.ltft = 1.6;
-        state.telemetry.voltage = evPhase ? 13.0 : 13.82;
-        state.telemetry.ve = evPhase ? 0 : Math.round(62 + Math.sin(tick * 0.4) * 15);
-        state.hvBms.socPct = Math.round((46.5 + Math.sin(tick * 0.1) * 1.5) * 10) / 10;
-        state.hvBms.currentA = Math.round((evPhase ? 18.4 : -5.2) * 10) / 10;
+        demoTick++;
+        const t = state.telemetry;
+        const wave = Math.sin(demoTick / 5);
+        t.rpm = Math.round(1450 + wave * 950 + (demoTick % 7) * 55);
+        t.speedKmh = Math.max(0, Math.round(52 + wave * 34));
+        t.throttle = Math.round(24 + Math.abs(wave) * 30);
+        t.load = Math.round(32 + Math.abs(wave) * 35);
+        t.coolantC = 89 + wave * 2;
+        t.iatC = 22 + wave * 2;
+        t.mapKpa = Math.round(45 + Math.abs(wave) * 35);
+        t.voltage = +(13.95 + wave * 0.12).toFixed(2);
+        t.mafGs = +(9.5 + Math.abs(wave) * 14).toFixed(2);
+        t.timingDeg = +(16 + wave * 8).toFixed(1);
+        t.stft = +(wave * 2.4).toFixed(1);
+        t.ltft = 1.2;
+        if (carKey === 'elantra') {
+          state.hvBms = { socPct: +(61.5 + wave * 2.5).toFixed(1), packV: +(241.2 + wave * 3.1).toFixed(1), currentA: +(wave * 18.5).toFixed(1), cellDeltaMv: 10, cellMaxV: 3.74, cellMinV: 3.73, tempF: 79 };
+        } else {
+          state.hvBms = null;
+        }
         renderHvBmsCard();
         renderTelemetryUI();
+        renderDiagHealthSummary({ ts: 'Demo', dtcs: [], im: { readyCount: 7, supportedCount: 7, milOn: false }, mode06: { cyl1: { current: 0, ewma10: 0 } } });
       };
       stepDemo();
-      state.demoTimer = setInterval(stepDemo, 800);
-      showToast('Demo Mode ON (offline preview — never logs to Drive).');
+      state.demoTimer = setInterval(stepDemo, 700);
+      showToast(`No saved recording for ${state.vehicle.name} yet — running simulated demo (offline).`);
     }
-
 
     // 100% Offline, Zero-CDN Pure-JS PDF 1.4 Vector Builder (Executive Dark Header + Crisp Tables)
     function buildOfflinePdfBase64(drawFn) {
