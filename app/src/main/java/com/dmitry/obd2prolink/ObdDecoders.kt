@@ -15,7 +15,7 @@ object ObdDecoders {
             if (parts.isNotEmpty()) return parts.joinToString("")
         }
         val tokens = up.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }
-        if (tokens.isNotEmpty() && tokens.all { Regex("^7[0-9A-F]{2}[12][0-9A-F]").containsMatchIn(it) }) {
+        if (tokens.isNotEmpty() && tokens.all { it.length >= 7 && Regex("^7[0-9A-F]{2}[12][0-9A-F]").containsMatchIn(it) }) {
             return tokens.joinToString("") { t -> if (t[3] == '1') t.substring(7) else t.substring(5) }
         }
         return cleanHex(up)

@@ -674,6 +674,7 @@
           </div>
           <div class="flex flex-wrap gap-2">
             <button id="nativeSaveBtn" type="button" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-cyan-600 hover:bg-cyan-500 text-white">Save S25 Settings</button>
+            <button id="openBtPickerBtn" type="button" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600/80 hover:bg-emerald-500 text-white">Pair / Switch Scanner</button>
             <button id="nativePermsBtn" type="button" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700">Grant BT/Notif</button>
             <button id="nativeBatteryBtn" type="button" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700">Unrestrict Battery</button>
             <button id="nativeFlushBtn" type="button" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-indigo-600/80 hover:bg-indigo-500 text-white">Flush SQLite Buffer</button>
@@ -2306,6 +2307,61 @@
     }
 
     
+    
+    let btScanCbCounter = 0;
+    const btScanCallbacks = {};
+    window.__onAndroidBleScan = (id, jsonStr) => {
+      const fn = btScanCallbacks[id];
+      if (fn) {
+        delete btScanCallbacks[id];
+        try { fn(JSON.parse(jsonStr || '[]')); } catch (e) { fn([]); }
+      }
+    };
+
+    function openBluetoothScannerPicker() {
+      const modal = document.getElementById('btPickerModal');
+      const statusEl = document.getElementById('btPickerStatus');
+      const listEl = document.getElementById('btPickerList');
+      if (!modal || !listEl) return;
+      modal.classList.remove('hidden');
+      if (window.AndroidObd && typeof window.AndroidObd.clearScannerPickerFlag === 'function') {
+        window.AndroidObd.clearScannerPickerFlag();
+      }
+      if (!window.AndroidObd || typeof window.AndroidObd.scanBleDevices !== 'function') {
+        statusEl.textContent = 'Bluetooth scanner picker is available in the native Android APK.';
+        return;
+      }
+      statusEl.textContent = 'Scanning nearby Bluetooth OBD2 scanners (5s)...';
+      listEl.innerHTML = '<div class="text-xs text-slate-400 py-4 text-center">Searching the air for nearby fobs...</div>';
+      const cbId = 'bt_' + (++btScanCbCounter);
+      btScanCallbacks[cbId] = (devices) => {
+        if (!Array.isArray(devices) || devices.length === 0) {
+          statusEl.textContent = 'No Bluetooth devices found nearby. Make sure the fob is plugged in and ignition is ON.';
+          listEl.innerHTML = '';
+          return;
+        }
+        statusEl.textContent = `Found ${devices.length} nearby device(s) — tap your OBD2 scanner to connect:`;
+        listEl.innerHTML = devices.map(d => `
+          <button type="button" data-bt-mac="${d.address}" class="bt-pick-item w-full text-left rounded-xl bg-slate-900 hover:bg-slate-800 border ${d.isObd ? 'border-emerald-500/40' : 'border-slate-800'} p-3 flex items-center justify-between gap-2 transition">
+            <div>
+              <div class="text-sm font-semibold text-white">${d.name} ${d.saved ? '<span class="text-[10px] text-cyan-300 font-normal">(Saved)</span>' : ''}</div>
+              <div class="text-[11px] font-mono text-slate-400">${d.address} • Signal ${d.rssi} dBm</div>
+            </div>
+            <span class="shrink-0 px-2.5 py-1 rounded-lg text-xs font-semibold ${d.isObd ? 'bg-emerald-600 text-white' : 'bg-slate-800 text-slate-300'}">Connect</span>
+          </button>
+        `).join('');
+        listEl.querySelectorAll('.bt-pick-item').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const mac = btn.dataset.btMac;
+            modal.classList.add('hidden');
+            showToast(`Connecting to ${mac}...`);
+            window.AndroidObd.startCaptureWithAddress(mac);
+          });
+        });
+      };
+      window.AndroidObd.scanBleDevices(cbId);
+    }
+
     const VIN_BASELINE_KEY = 'obd2_vin_baseline_v1';
 
     function loadVinBaseline(vin) {
@@ -3123,6 +3179,14 @@
         }
       };
       document.getElementById('appUpdateBtn')?.addEventListener('click', triggerApkUpdate);
+      document.getElementById('openBtPickerBtn')?.addEventListener('click', openBluetoothScannerPicker);
+      document.getElementById('btPickerRescanBtn')?.addEventListener('click', openBluetoothScannerPicker);
+      document.getElementById('btPickerCloseBtn')?.addEventListener('click', () => document.getElementById('btPickerModal')?.classList.add('hidden'));
+      document.getElementById('btPickerSettingsBtn')?.addEventListener('click', () => {
+        if (window.AndroidObd && typeof window.AndroidObd.openBluetoothSettings === 'function') {
+          window.AndroidObd.openBluetoothSettings();
+        }
+      });
       document.getElementById('fleetApkUpdateBtn')?.addEventListener('click', triggerApkUpdate);
 
       document.getElementById('unitToggleBtn').addEventListener('click', () => {
@@ -3355,6 +3419,9 @@
             state.hvBms = snap.hvBms;
             renderHvBmsCard();
           }
+          if (snap.needsScannerPicker) {
+            openBluetoothScannerPicker();
+          }
           if (snap.extraSensors) {
             state.extraSensors = snap.extraSensors;
           }
@@ -3470,5 +3537,25 @@
       }, 600);
     }
   </script>
+
+  <!-- Bluetooth Scanner Picker Modal (auto-opens if Capture 20m doesn't find a known fob) -->
+  <div id="btPickerModal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-md rounded-2xl bg-[#111827] border border-slate-700 p-5 space-y-4 shadow-2xl">
+      <div class="flex items-start justify-between gap-2">
+        <div>
+          <h3 class="text-base font-bold text-white">Connect New OBD2 Scanner</h3>
+          <p class="text-xs text-slate-400 mt-0.5">Tap any nearby Bluetooth OBD2 fob to save it and start your 20-minute capture.</p>
+        </div>
+        <button id="btPickerCloseBtn" type="button" class="px-2 py-1 rounded-lg text-xs text-slate-400 hover:text-white bg-slate-800">Close</button>
+      </div>
+      <div id="btPickerStatus" class="text-xs font-mono text-cyan-300">Scanning nearby Bluetooth devices...</div>
+      <div id="btPickerList" class="space-y-2 max-h-64 overflow-y-auto"></div>
+      <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-800">
+        <button id="btPickerRescanBtn" type="button" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-cyan-600 hover:bg-cyan-500 text-white">Rescan</button>
+        <button id="btPickerSettingsBtn" type="button" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700">Open Android Bluetooth Settings</button>
+      </div>
+    </div>
+  </div>
+
 </body>
 </html>

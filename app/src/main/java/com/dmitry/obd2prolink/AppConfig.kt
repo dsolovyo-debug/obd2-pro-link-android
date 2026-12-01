@@ -66,4 +66,19 @@ object AppConfig {
             else -> "Fleet Vehicle"
         }
     }
+
+    fun getSavedScannerAddresses(ctx: Context): Set<String> {
+        val raw = ctx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .getString("saved_scanner_macs", "") ?: ""
+        return raw.split(",").map { it.trim().uppercase() }.filter { it.isNotEmpty() }.toSet()
+    }
+
+    fun addSavedScannerAddress(ctx: Context, mac: String) {
+        val clean = mac.trim().uppercase()
+        if (clean.isEmpty()) return
+        val cur = getSavedScannerAddresses(ctx).toMutableSet()
+        cur.add(clean)
+        ctx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit().putString("saved_scanner_macs", cur.joinToString(",")).apply()
+    }
 }

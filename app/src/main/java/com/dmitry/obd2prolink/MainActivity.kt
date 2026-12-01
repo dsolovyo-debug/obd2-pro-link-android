@@ -108,10 +108,11 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun startCaptureService() {
+    private fun startCaptureService(targetAddress: String? = null) {
         val intent = Intent(this, ObdCaptureService::class.java).apply {
             action = ObdCaptureService.ACTION_START
             putExtra("trigger_device", "Manual")
+            if (!targetAddress.isNullOrBlank()) putExtra("target_address", targetAddress)
         }
         runCatching { ContextCompat.startForegroundService(this, intent) }
             .onFailure { Toast.makeText(this, "Couldn't start capture: ${it.message}", Toast.LENGTH_LONG).show() }
@@ -271,6 +272,49 @@ class MainActivity : AppCompatActivity() {
         }
 
         @JavascriptInterface
+        fun startCaptureWithAddress(address: String) {
+            runOnUiThread {
+                ObdCaptureService.needsScannerPicker = false
+                if (!hasBluetoothPermissions()) {
+                    pendingStartAfterPerms = true
+                    requestRequiredPermissions()
+                    return@runOnUiThread
+                }
+                startCaptureService(address)
+            }
+        }
+
+        @JavascriptInterface
+        fun clearScannerPickerFlag() {
+            ObdCaptureService.needsScannerPicker = false
+        }
+
+        @JavascriptInterface
+        fun openBluetoothSettings() {
+            runOnUiThread {
+                runCatching { startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS)) }
+                    .onFailure { Toast.makeText(this@MainActivity, "Could not open Bluetooth settings", Toast.LENGTH_SHORT).show() }
+            }
+        }
+
+        @JavascriptInterface
+        fun scanBleDevices(callbackId: String) {
+            if (!hasBluetoothPermissions()) {
+                runOnUiThread { requestRequiredPermissions() }
+                return
+            }
+            uiScope.launch(Dispatchers.IO) {
+                val arr = runCatching { VgateBleClient(this@MainActivity).scanNearbyBleDevices(4500L) }
+                    .getOrElse { JSONArray() }
+                val safeJson = JSONObject.quote(arr.toString())
+                val safeId = JSONObject.quote(callbackId)
+                withContext(Dispatchers.Main) {
+                    webView.evaluateJavascript("window.__onAndroidBleScan($safeId, $safeJson);", null)
+                }
+            }
+        }
+
+        @JavascriptInterface
         fun openApkUpdate() {
             runOnUiThread {
                 Toast.makeText(this@MainActivity, "Syncing UI & downloading latest APK...", Toast.LENGTH_LONG).show()
@@ -394,6 +438,7 @@ class MainActivity : AppCompatActivity() {
             return JSONObject().apply {
                 put("running", ObdCaptureService.isRunning)
                 put("connected", ObdCaptureService.isBleConnected)
+                put("needsScannerPicker", ObdCaptureService.needsScannerPicker)
                 put("statusText", ObdCaptureService.statusText)
                 put("vehicleName", ObdCaptureService.currentVehicle)
                 put("vin", ObdCaptureService.currentVin)

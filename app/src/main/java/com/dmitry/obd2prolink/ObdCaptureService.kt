@@ -37,6 +37,7 @@ class ObdCaptureService : Service() {
         @Volatile var extraSensorsJson = "{}"
         @Volatile var diagSnapshotJson = "{}"
         @Volatile var interactivePauseUntilMs = 0L
+        @Volatile var needsScannerPicker = false
 
         suspend fun sendLiveCommand(cmd: String): String {
             val inst = activeInstance ?: return "NOT CONNECTED"
@@ -47,7 +48,8 @@ class ObdCaptureService : Service() {
         }
     }
 
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val errHandler = CoroutineExceptionHandler { _, t -> statusText = "Capture recovered from error: ${t.message ?: t::class.java.simpleName}" }
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO + errHandler)
     private var captureJob: Job? = null
     private var syncJob: Job? = null
     private var wakeLock: PowerManager.WakeLock? = null
@@ -75,6 +77,8 @@ class ObdCaptureService : Service() {
         val durationMin = AppConfig.getDurationMinutes(this)
         remainingSeconds = durationMin * 60L
         val triggerName = intent?.getStringExtra("trigger_device") ?: "Manual"
+        val targetAddress = intent?.getStringExtra("target_address")
+        needsScannerPicker = false
         startForegroundCompat("Connecting to IOS-Vlink ($triggerName)...")
 
         val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
@@ -93,12 +97,12 @@ class ObdCaptureService : Service() {
             }
         }
         captureJob = scope.launch {
-            runCaptureLoop(durationMin, triggerName)
+            runCaptureLoop(durationMin, triggerName, targetAddress)
         }
         return START_STICKY
     }
 
-    private suspend fun runCaptureLoop(durationMin: Int, triggerName: String) {
+    private suspend fun runCaptureLoop(durationMin: Int, triggerName: String, targetAddress: String? = null) {
         val sessionId = SimpleDateFormat("yyyy-MM-dd_HHmmss", Locale.US).format(Date())
         currentSessionId = sessionId
         var vehicleName = "Fleet Vehicle"
@@ -114,18 +118,21 @@ class ObdCaptureService : Service() {
             if (triggerName != "Manual") delay(4000)
 
             var connected = false
-            for (attempt in 1..3) {
+            val maxAttempts = if (!targetAddress.isNullOrBlank()) 2 else 2
+            for (attempt in 1..maxAttempts) {
                 if (!currentCoroutineContext().isActive) break
-                updateStatus("Connecting to IOS-Vlink (attempt $attempt/3)...")
-                if (ble.scanAndConnect(12000L)) {
+                val label = if (!targetAddress.isNullOrBlank()) targetAddress else "OBD2 scanner"
+                updateStatus("Connecting to $label (attempt $attempt/$maxAttempts)...")
+                if (ble.scanAndConnect(6500L, targetAddress)) {
                     connected = true
                     break
                 }
-                delay(3000)
+                delay(1500)
             }
 
             if (!connected) {
-                updateStatus("IOS-Vlink not found (car off or out of range)")
+                if (triggerName == "Manual") needsScannerPicker = true
+                updateStatus("No known scanner found — tap to pick a new Bluetooth scanner")
                 return
             }
             isBleConnected = true
@@ -282,7 +289,7 @@ class ObdCaptureService : Service() {
                 if (now - last30sPollMs >= 30_000L) {
                     last30sPollMs = now
                     lastOdoMiles = ObdDecoders.decodeOdometerMiles(ble.sendCommand("01A6", 1200)) ?: lastOdoMiles
-                    val fleetRes = pollFleetExtendedUds(ble, detectedVin, lastUdsModules)
+                    val fleetRes = runCatching { pollFleetExtendedUds(ble, detectedVin, lastUdsModules) }.getOrElse { JSONObject() }
                     fleetRes.optString("hvBmsJson").takeIf { it.isNotEmpty() }?.let { hvBmsJson = it }
                     fleetRes.optJSONObject("hvSoh")?.let { lastHvSoh = it }
                     fleetRes.optJSONObject("tpms")?.let { lastTpms = it }
@@ -436,6 +443,9 @@ class ObdCaptureService : Service() {
                 db.wipeSyncedLocalLogs()
             }
             updateStatus("Completed $vehicleName ($totalRows rows) — auto-disconnected")
+        } catch (t: Throwable) {
+            if (t is CancellationException) throw t
+            updateStatus("Capture interrupted (${t::class.java.simpleName}: ${t.message?.take(60) ?: "unknown"})")
         } finally {
             ble.disconnect()
             isBleConnected = false
