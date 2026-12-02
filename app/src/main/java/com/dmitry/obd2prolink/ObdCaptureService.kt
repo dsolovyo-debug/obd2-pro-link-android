@@ -560,7 +560,6 @@ class ObdCaptureService : Service() {
         ObdDecoders.decodeHyundaiTpms(ble.sendCommand("22C00B", 2000))?.let { res.put("tpms", it) }
 
         ble.sendCommand("ATSH7E1", 700); ble.sendCommand("ATCRA7E9", 700)
-        ObdDecoders.decodeHyundaiDct(ble.sendCommand("2201A5", 2000))?.let { res.put("dct", it) }
         ObdDecoders.decodeHyundaiAtf(ble.sendCommand("2201A0", 1800))?.let { res.put("atf", it) }
 
         ble.sendCommand("ATSH7E0", 700); ble.sendCommand("ATCRA7E8", 700)
@@ -615,7 +614,6 @@ class ObdCaptureService : Service() {
 
     private suspend fun pollMercedesUds(ble: VgateBleClient, udsOut: JSONObject, res: JSONObject) {
         ble.sendCommand("ATSH7E0", 700); ble.sendCommand("ATCRA7E8", 700)
-        ObdDecoders.decodeFleetUdsModule("e350", "222017", ble.sendCommand("222017", 1600))?.let { udsOut.put("e350_222017", it) }
         ObdDecoders.decodeFleetUdsModule("e350", "222071", ble.sendCommand("222071", 1600))?.let { udsOut.put("e350_222071", it) }
         ObdDecoders.decodeFleetUdsModule("e350", "222095", ble.sendCommand("222095", 1600))?.let {
             udsOut.put("e350_222095", it)

@@ -614,7 +614,7 @@
           <div>
             <div class="flex flex-wrap items-center justify-between gap-2">
             <h2 class="text-base font-bold text-white">Tool &amp; Scanner Controls</h2>
-            <span id="appVersionBadge" class="px-2.5 py-0.5 rounded-full text-[11px] font-mono font-semibold bg-cyan-500/15 text-cyan-300 border border-cyan-500/35">UI v4.3.3 • 2026-12-01 19:13</span>
+            <span id="appVersionBadge" class="px-2.5 py-0.5 rounded-full text-[11px] font-mono font-semibold bg-cyan-500/15 text-cyan-300 border border-cyan-500/35">UI v4.3.4 • 2026-12-01 20:45</span>
           </div>
             <p class="text-xs text-slate-400">Connect a new OBD2 fob, sync cloud logs, or pull the latest app build (old install files auto-delete after update)</p>
           </div>
@@ -1455,7 +1455,7 @@
             ['catTemp2F', 'Catalyst Temp (B1S2)', ' F', 0, '400 - 1,600 F', (s) => rangeEval(s, null, 1600, 1750)],
             ['egrPct', 'Commanded EGR', '%', 1, '0 - 100%', () => 'INFO'],
             ['evapPurgePct', 'EVAP Purge Valve', '%', 1, '0 - 100%', () => 'INFO'],
-            ['evapVaporKpa', 'EVAP Vapor Pressure', ' kPa', 2, '-2.0 to +2.0 kPa', () => 'INFO'],
+            ['evapVaporKpa', 'EVAP Vapor Pressure', ' kPa', 2, 'Informational', () => 'INFO'],
             ['misfireCurTotal', 'Mode 06 Misfire Counts', ' cnt', 0, '< 25 (hybrid cold noise)', (s) => s.max >= 50 ? 'ALERT' : (s.max >= 25 ? 'WATCH' : 'OK')],
             ['imReady', 'Smog / I/M Monitors Ready', '', 0, 'All supported READY', (s) => {
               const tot = stats.imTotal ? stats.imTotal.last : s.last;
