@@ -190,47 +190,8 @@ class ObdCaptureService : Service() {
             val endAtMs = System.currentTimeMillis() + durationMin * 60_000L
             var lastFlushMs = System.currentTimeMillis()
             var cycle = 0
-            var lastCoolant: Double? = null
-            var lastIntake: Double? = null
-            var lastStft: Double? = null
-            var lastLtft: Double? = null
-            var lastVolt: Double? = null
-            var lastMapKpa: Double? = null
-            var lastTiming: Double? = null
-            var lastFuelRailPsi: Double? = null
-            var lastO2Lambda: Double? = null
-            var lastO2Ma: Double? = null
-            var lastCat1F: Double? = null
-            var lastCat2F: Double? = null
-            var lastEgrPct: Double? = null
-            var lastEvapPurgePct: Double? = null
-            var lastEvapVaporKpa: Double? = null
-            var lastFuelLevelPct: Double? = null
-            var lastAmbientF: Double? = null
-            var lastBaroKpa: Double? = null
-            var lastActualTqPct: Double? = null
-            var lastFuelRateGs: Double? = null
-            var lastOdoMiles: Double? = null
-            var lastOilTempF: Double? = null
-            var lastTpms: JSONObject? = null
-            var lastDct: JSONObject? = null
-            var lastAtf: JSONObject? = null
-            var lastHvSoh: JSONObject? = null
-            var last12vIbs: JSONObject? = null
-            var lastHvCooling: JSONObject? = null
-            var lastChassis: JSONObject? = null
-            var lastHvac: JSONObject? = null
-            var lastUdsModules = JSONObject()
-            var last30sPollMs = 0L
-            var lastDiagPollMs = 0L
-            var latestDiagObj: JSONObject? = null
-            var maxCoolantF: Double? = null
-            var minVolt: Double? = null
-            var maxVolt: Double? = null
-            var ltftSum = 0.0
-            var ltftCount = 0
-            var maxHvDeltaMv = 0L
-            var maxMisfires = 0
+            // Per-drive state lives in one object so runCaptureLoop stays under the JVM 64 KB method limit (Claude 2026-12-01)
+            val st = CaptureState()
 
             while (currentCoroutineContext().isActive && ble.isConnected && System.currentTimeMillis() < endAtMs) {
                 val now = System.currentTimeMillis()
@@ -250,217 +211,22 @@ class ObdCaptureService : Service() {
                 val pedalD = ObdDecoders.decodePct(ble.sendCommand("0149", 1200), "49")
                 val maf = if ((rpm ?: 0.0) > 400.0) ObdDecoders.decodeMafGs(ble.sendCommand("0110", 1500)) else null
 
-
                 // 2-minute automatic Diagnostic Monitor Tier (DTCs + auto-Freeze Frame on fault + I/M Readiness + Mode 06 Misfires)
-                if (now - lastDiagPollMs >= 120_000L) {
-                    lastDiagPollMs = now
-                    val sd03 = ble.sendCommand("03", 2000)
-                    val sd07 = ble.sendCommand("07", 2000)
-                    val sd0a = ble.sendCommand("0A", 2000)
-                    val curDtcs = mutableListOf<String>()
-                    curDtcs.addAll(ObdDecoders.decodeDtcs(sd03, "43"))
-                    curDtcs.addAll(ObdDecoders.decodeDtcs(sd07, "47"))
-                    curDtcs.addAll(ObdDecoders.decodeDtcs(sd0a, "4A"))
-
-                    ble.sendCommand("ATSH7E0", 600); ble.sendCommand("ATCRA7E8", 600)
-                    val imObj = ObdDecoders.decodeImReadiness(ble.sendCommand("0101", 1800))
-                    ble.sendCommand("ATSH7DF", 600); ble.sendCommand("ATCRA", 600)
-
-                    // Auto-capture Freeze Frame (Mode 02) ONLY when a fault code is present
-                    var ffObj: JSONObject? = null
-                    if (curDtcs.isNotEmpty()) {
-                        ffObj = JSONObject().apply {
-                            put("dtc", ble.sendCommand("0202", 1500))
-                            put("rpm", ble.sendCommand("020C", 1500))
-                            put("mph", ble.sendCommand("020D", 1500))
-                            put("load", ble.sendCommand("0204", 1500))
-                            put("coolant", ble.sendCommand("0205", 1500))
-                            put("stft", ble.sendCommand("0206", 1500))
-                            put("ltft", ble.sendCommand("0207", 1500))
-                            put("map", ble.sendCommand("020B", 1500))
-                        }
-                    }
-
-                    // Mode 06 Per-Cylinder Misfire Counters (Cyl 1-4: 06A2-06A5)
-                    val m06Obj = JSONObject()
-                    for ((cyl, mid) in listOf(Pair("cyl1", "A2"), Pair("cyl2", "A3"), Pair("cyl3", "A4"), Pair("cyl4", "A5"))) {
-                        ObdDecoders.decodeMode06Misfire(ble.sendCommand("06$mid", 1800), mid)?.let { (curM, ewmaM) ->
-                            m06Obj.put(cyl, JSONObject().apply {
-                                put("current", curM)
-                                put("ewma10", ewmaM)
-                            })
-                        }
-                    }
-
-                    latestDiagObj = JSONObject().apply {
-                        put("ts", SimpleDateFormat("HH:mm:ss", Locale.US).format(Date()))
-                        put("dtcs", JSONArray(curDtcs))
-                        if (imObj != null) put("im", imObj)
-                        if (ffObj != null) put("freezeFrame", ffObj)
-                        if (m06Obj.length() > 0) put("mode06", m06Obj)
-                    }
-                    diagSnapshotJson = latestDiagObj.toString()
-                    dtcList.clear()
-                    dtcList.addAll(curDtcs)
+                if (now - st.lastDiagPollMs >= 120_000L) {
+                    st.lastDiagPollMs = now
+                    pollDiagnosticTier(st, dtcList)
                 }
-
                 // 30-second extended module sweep (Odometer, TPMS 4-wheel, DCT/ATF temps & pressures, HV BMS + SOH, Oil Temp)
-                if (now - last30sPollMs >= 30_000L) {
-                    last30sPollMs = now
-                    lastOdoMiles = ObdDecoders.decodeOdometerMiles(ble.sendCommand("01A6", 1200)) ?: lastOdoMiles
-                    val fleetRes = runCatching { pollFleetExtendedUds(ble, detectedVin, lastUdsModules) }.getOrElse { JSONObject() }
-                    fleetRes.optString("hvBmsJson").takeIf { it.isNotEmpty() }?.let { hvBmsJson = it }
-                    fleetRes.optJSONObject("hvSoh")?.let { lastHvSoh = it }
-                    fleetRes.optJSONObject("tpms")?.let { lastTpms = it }
-                    fleetRes.optJSONObject("dct")?.let { lastDct = it }
-                    fleetRes.optJSONObject("atf")?.let { lastAtf = it }
-                    if (fleetRes.has("oilTempF")) lastOilTempF = fleetRes.optDouble("oilTempF")
-                    fleetRes.optJSONObject("ibs12v")?.let { last12vIbs = it }
-                    fleetRes.optJSONObject("hvCooling")?.let { lastHvCooling = it }
-                    fleetRes.optJSONObject("chassis")?.let { lastChassis = it }
-                    fleetRes.optJSONObject("hvac")?.let { lastHvac = it }
-                    val snapExtra = JSONObject().apply {
-                        lastOdoMiles?.let { put("odometerMi", Math.round(it * 10.0) / 10.0) }
-                        lastOilTempF?.let { put("oilTempF", it) }
-                        lastTpms?.let { put("tpms", it) }
-                        lastDct?.let { put("dct", it) }
-                        lastAtf?.let { put("atf", it) }
-                        lastHvSoh?.let { put("hvSohPct", it.optDouble("hvSohPct")) }
-                        last12vIbs?.let { put("ibs12v", it) }
-                        lastHvCooling?.let { put("hvCooling", it) }
-                        lastChassis?.let { put("chassis", it) }
-                        lastHvac?.let { put("hvac", it) }
-                        if (lastUdsModules.length() > 0) put("udsModules", lastUdsModules)
-                    }
-                    extraSensorsJson = snapExtra.toString()
+                if (now - st.last30sPollMs >= 30_000L) {
+                    st.last30sPollMs = now
+                    pollExtendedTier(st, detectedVin)
                 }
-                if (cycle % 5 == 0) {
-                    lastCoolant = ObdDecoders.decodeCoolantF(ble.sendCommand("0105", 1500)) ?: lastCoolant
-                    lastIntake = ObdDecoders.decodeIntakeF(ble.sendCommand("010F", 1500)) ?: lastIntake
-                    lastStft = ObdDecoders.decodeFuelTrimPct(ble.sendCommand("0106", 1500), "06") ?: lastStft
-                    lastLtft = ObdDecoders.decodeFuelTrimPct(ble.sendCommand("0107", 1500), "07") ?: lastLtft
-                    lastVolt = ObdDecoders.decodeControlVoltage(ble.sendCommand("0142", 1500))
-                        ?: ObdDecoders.decodeAtrv(ble.sendCommand("ATRV", 1500))
-                        ?: lastVolt
-                    lastMapKpa = ObdDecoders.decodeMapKpa(ble.sendCommand("010B", 1200)) ?: lastMapKpa
-                    lastTiming = ObdDecoders.decodeTimingDeg(ble.sendCommand("010E", 1200)) ?: lastTiming
-                    lastFuelRailPsi = ObdDecoders.decodeFuelRailPsi(ble.sendCommand("0159", 1200)) ?: lastFuelRailPsi
-                    ObdDecoders.decodeO2LambdaAndMa(ble.sendCommand("0134", 1200))?.let {
-                        lastO2Lambda = it.first
-                        lastO2Ma = it.second
-                    }
-                    lastActualTqPct = ObdDecoders.decodeActualTorquePct(ble.sendCommand("0162", 1200)) ?: lastActualTqPct
-                    lastFuelRateGs = ObdDecoders.decodeFuelRateGs(ble.sendCommand("019D", 1200)) ?: lastFuelRateGs
-                }
-                if (cycle % 15 == 0) {
-                    lastCat1F = ObdDecoders.decodeCatTempF(ble.sendCommand("013C", 1200), "3C") ?: lastCat1F
-                    lastCat2F = ObdDecoders.decodeCatTempF(ble.sendCommand("013E", 1200), "3E") ?: lastCat2F
-                    lastEgrPct = ObdDecoders.decodePct(ble.sendCommand("012C", 1200), "2C") ?: lastEgrPct
-                    lastEvapPurgePct = ObdDecoders.decodePct(ble.sendCommand("012E", 1200), "2E") ?: lastEvapPurgePct
-                    lastEvapVaporKpa = ObdDecoders.decodeEvapVaporKpa(ble.sendCommand("0153", 1200)) ?: lastEvapVaporKpa
-                    lastFuelLevelPct = ObdDecoders.decodePct(ble.sendCommand("012F", 1200), "2F") ?: lastFuelLevelPct
-                    lastAmbientF = ObdDecoders.decodeAmbientF(ble.sendCommand("0146", 1200)) ?: lastAmbientF
-                    lastBaroKpa = ObdDecoders.decodeBaroKpa(ble.sendCommand("0133", 1200)) ?: lastBaroKpa
-                }
+                if (cycle % 5 == 0) pollMediumTier(st)
+                if (cycle % 15 == 0) pollSlowTier(st)
 
-                val row = JSONObject().apply {
-                    put("ts", SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", Locale.US).apply {
-                        timeZone = TimeZone.getTimeZone("UTC")
-                    }.format(Date()))
-                    if (rpm != null) put("rpm", Math.round(rpm * 10.0) / 10.0)
-                    if (spd != null) put("mph", Math.round(spd * 10.0) / 10.0)
-                    if (load != null) put("load", Math.round(load * 10.0) / 10.0)
-                    if (thr != null) put("throttle", Math.round(thr * 10.0) / 10.0)
-                    if (maf != null) put("maf", Math.round(maf * 100.0) / 100.0)
-                    lastCoolant?.let { put("coolantF", Math.round(it * 10.0) / 10.0) }
-                    lastIntake?.let { put("intakeF", Math.round(it * 10.0) / 10.0) }
-                    lastStft?.let { put("stft", Math.round(it * 10.0) / 10.0) }
-                    lastLtft?.let { put("ltft", Math.round(it * 10.0) / 10.0) }
-                    lastVolt?.let { put("volts", Math.round(it * 100.0) / 100.0) }
-                    if (pedalD != null) put("pedalD", Math.round(pedalD * 10.0) / 10.0)
-                    lastMapKpa?.let { put("mapKpa", Math.round(it * 10.0) / 10.0) }
-                    lastTiming?.let { put("timingDeg", Math.round(it * 10.0) / 10.0) }
-                    lastFuelRailPsi?.let { put("fuelRailPsi", Math.round(it * 10.0) / 10.0) }
-                    lastO2Lambda?.let { put("o2Lambda", Math.round(it * 1000.0) / 1000.0) }
-                    lastO2Ma?.let { put("o2CurrentMa", Math.round(it * 100.0) / 100.0) }
-                    lastCat1F?.let { put("catTemp1F", Math.round(it * 10.0) / 10.0) }
-                    lastCat2F?.let { put("catTemp2F", Math.round(it * 10.0) / 10.0) }
-                    lastEgrPct?.let { put("egrPct", Math.round(it * 10.0) / 10.0) }
-                    lastEvapPurgePct?.let { put("evapPurgePct", Math.round(it * 10.0) / 10.0) }
-                    lastEvapVaporKpa?.let { put("evapVaporKpa", Math.round(it * 100.0) / 100.0) }
-                    lastFuelLevelPct?.let { put("fuelLevelPct", Math.round(it * 10.0) / 10.0) }
-                    lastAmbientF?.let { put("ambientF", Math.round(it * 10.0) / 10.0) }
-                    lastBaroKpa?.let { put("baroKpa", Math.round(it * 10.0) / 10.0) }
-                    lastActualTqPct?.let { put("actualTqPct", Math.round(it * 10.0) / 10.0) }
-                    lastFuelRateGs?.let { put("fuelRateGs", Math.round(it * 100.0) / 100.0) }
-                    if (hvBmsJson.isNotEmpty()) {
-                        runCatching {
-                            val hb = JSONObject(hvBmsJson)
-                            put("hvSoc", hb.optDouble("socPct"))
-                            put("hvPackV", hb.optDouble("packV"))
-                            put("hvPackA", hb.optDouble("currentA"))
-                            put("hvCellDeltaMv", hb.optLong("cellDeltaMv"))
-                            if (hb.has("driveMotorRpm")) put("driveMotorRpm", hb.optInt("driveMotorRpm"))
-                            if (hb.has("isolationKohm")) put("isolationKohm", hb.optInt("isolationKohm"))
-                            if (hb.has("inverterCapV")) put("inverterCapV", hb.optInt("inverterCapV"))
-                            if (hb.has("hvFanHz")) put("hvFanHz", hb.optInt("hvFanHz"))
-                            if (hb.has("lifetimeChargeKwh")) put("lifetimeChargeKwh", hb.optDouble("lifetimeChargeKwh"))
-                            if (hb.has("lifetimeDischargeKwh")) put("lifetimeDischargeKwh", hb.optDouble("lifetimeDischargeKwh"))
-                        }
-                    }
-                    lastOdoMiles?.let { put("odometerMi", Math.round(it * 10.0) / 10.0) }
-                    lastOilTempF?.let { put("oilTempF", it) }
-                    lastHvSoh?.let { put("hvSohPct", it.optDouble("hvSohPct")) }
-                    lastTpms?.let { tp ->
-                        tp.keys().forEach { k -> put(k, tp.get(k)) }
-                    }
-                    lastDct?.let { dc ->
-                        dc.keys().forEach { k -> put(k, dc.get(k)) }
-                    }
-                    lastAtf?.let { af ->
-                        af.keys().forEach { k ->
-                            if (k != "cmd" && k != "rawHex" && k != "summary") put(k, af.get(k))
-                        }
-                    }
-                    last12vIbs?.let { ibs -> ibs.keys().forEach { k -> put(k, ibs.get(k)) } }
-                    lastHvCooling?.let { hc -> hc.keys().forEach { k -> put(k, hc.get(k)) } }
-                    lastChassis?.let { ch -> ch.keys().forEach { k -> put(k, ch.get(k)) } }
-                    lastHvac?.let { hv -> hv.keys().forEach { k -> put(k, hv.get(k)) } }
-                    if (lastUdsModules.length() > 0) {
-                        val udsSummary = JSONObject()
-                        lastUdsModules.keys().forEach { k ->
-                            lastUdsModules.optJSONObject(k)?.let { m ->
-                                udsSummary.put(k, m.optString("summary", m.optString("rawHex")))
-                            }
-                        }
-                        put("uds", udsSummary)
-                    }
-                    latestDiagObj?.optJSONObject("im")?.let { im ->
-                        put("imReady", im.optInt("readyCount"))
-                        put("imTotal", im.optInt("supportedCount"))
-                        put("milOn", im.optBoolean("milOn"))
-                    }
-                    latestDiagObj?.optJSONObject("mode06")?.let { m6 ->
-                        var totCur = 0
-                        m6.keys().forEach { ck -> totCur += m6.optJSONObject(ck)?.optInt("current", 0) ?: 0 }
-                        put("misfireCurTotal", totCur)
-                    }
-                }
+                val row = buildTelemetryRow(st, rpm, spd, load, thr, maf, pedalD)
                 liveSnapshotJson = row.toString()
-                lastCoolant?.let { c -> if (maxCoolantF == null || c > maxCoolantF!!) maxCoolantF = c }
-                lastVolt?.let { v ->
-                    if (minVolt == null || v < minVolt!!) minVolt = v
-                    if (maxVolt == null || v > maxVolt!!) maxVolt = v
-                }
-                lastLtft?.let { l -> ltftSum += l; ltftCount++ }
-                if (row.has("hvCellDeltaMv")) {
-                    val d = row.optLong("hvCellDeltaMv", 0L)
-                    if (d > maxHvDeltaMv) maxHvDeltaMv = d
-                }
-                if (row.has("misfireCurTotal")) {
-                    val mf = row.optInt("misfireCurTotal", 0)
-                    if (mf > maxMisfires) maxMisfires = mf
-                }
+                updateTripStats(st, row)
                 pendingRows.add(row)
                 totalRows++
                 currentTotalRows = totalRows
@@ -507,12 +273,12 @@ class ObdCaptureService : Service() {
                     vehicleName = vehicleName,
                     totalRows = totalRows,
                     dtcCount = dtcList.size,
-                    maxMisfires = maxMisfires,
-                    maxCoolantF = maxCoolantF,
-                    minVolt = minVolt,
-                    maxVolt = maxVolt,
-                    avgLtft = if (ltftCount > 0) ltftSum / ltftCount else null,
-                    maxHvDeltaMv = maxHvDeltaMv,
+                    maxMisfires = st.maxMisfires,
+                    maxCoolantF = st.maxCoolantF,
+                    minVolt = st.minVolt,
+                    maxVolt = st.maxVolt,
+                    avgLtft = if (st.ltftCount > 0) st.ltftSum / st.ltftCount else null,
+                    maxHvDeltaMv = st.maxHvDeltaMv,
                     cloudSynced = cloudOn
                 )
             }
@@ -531,6 +297,267 @@ class ObdCaptureService : Service() {
             isRunning = false
             stopForeground(STOP_FOREGROUND_DETACH)
             stopSelf()
+        }
+    }
+
+    /** Values carried between polling cycles of one capture session. */
+    private class CaptureState {
+        var lastCoolant: Double? = null
+        var lastIntake: Double? = null
+        var lastStft: Double? = null
+        var lastLtft: Double? = null
+        var lastVolt: Double? = null
+        var lastMapKpa: Double? = null
+        var lastTiming: Double? = null
+        var lastFuelRailPsi: Double? = null
+        var lastO2Lambda: Double? = null
+        var lastO2Ma: Double? = null
+        var lastCat1F: Double? = null
+        var lastCat2F: Double? = null
+        var lastEgrPct: Double? = null
+        var lastEvapPurgePct: Double? = null
+        var lastEvapVaporKpa: Double? = null
+        var lastFuelLevelPct: Double? = null
+        var lastAmbientF: Double? = null
+        var lastBaroKpa: Double? = null
+        var lastActualTqPct: Double? = null
+        var lastFuelRateGs: Double? = null
+        var lastOdoMiles: Double? = null
+        var lastOilTempF: Double? = null
+        var lastTpms: JSONObject? = null
+        var lastDct: JSONObject? = null
+        var lastAtf: JSONObject? = null
+        var lastHvSoh: JSONObject? = null
+        var last12vIbs: JSONObject? = null
+        var lastHvCooling: JSONObject? = null
+        var lastChassis: JSONObject? = null
+        var lastHvac: JSONObject? = null
+        var lastUdsModules = JSONObject()
+        var last30sPollMs = 0L
+        var lastDiagPollMs = 0L
+        var latestDiagObj: JSONObject? = null
+        var maxCoolantF: Double? = null
+        var minVolt: Double? = null
+        var maxVolt: Double? = null
+        var ltftSum = 0.0
+        var ltftCount = 0
+        var maxHvDeltaMv = 0L
+        var maxMisfires = 0
+    }
+
+    private suspend fun pollDiagnosticTier(st: CaptureState, dtcList: MutableList<String>) {
+        val sd03 = ble.sendCommand("03", 2000)
+        val sd07 = ble.sendCommand("07", 2000)
+        val sd0a = ble.sendCommand("0A", 2000)
+        val curDtcs = mutableListOf<String>()
+        curDtcs.addAll(ObdDecoders.decodeDtcs(sd03, "43"))
+        curDtcs.addAll(ObdDecoders.decodeDtcs(sd07, "47"))
+        curDtcs.addAll(ObdDecoders.decodeDtcs(sd0a, "4A"))
+
+        ble.sendCommand("ATSH7E0", 600); ble.sendCommand("ATCRA7E8", 600)
+        val imObj = ObdDecoders.decodeImReadiness(ble.sendCommand("0101", 1800))
+        ble.sendCommand("ATSH7DF", 600); ble.sendCommand("ATCRA", 600)
+
+        // Auto-capture Freeze Frame (Mode 02) ONLY when a fault code is present
+        var ffObj: JSONObject? = null
+        if (curDtcs.isNotEmpty()) {
+            ffObj = JSONObject().apply {
+                put("dtc", ble.sendCommand("0202", 1500))
+                put("rpm", ble.sendCommand("020C", 1500))
+                put("mph", ble.sendCommand("020D", 1500))
+                put("load", ble.sendCommand("0204", 1500))
+                put("coolant", ble.sendCommand("0205", 1500))
+                put("stft", ble.sendCommand("0206", 1500))
+                put("ltft", ble.sendCommand("0207", 1500))
+                put("map", ble.sendCommand("020B", 1500))
+            }
+        }
+
+        // Mode 06 Per-Cylinder Misfire Counters (Cyl 1-4: 06A2-06A5)
+        val m06Obj = JSONObject()
+        for ((cyl, mid) in listOf(Pair("cyl1", "A2"), Pair("cyl2", "A3"), Pair("cyl3", "A4"), Pair("cyl4", "A5"))) {
+            ObdDecoders.decodeMode06Misfire(ble.sendCommand("06$mid", 1800), mid)?.let { (curM, ewmaM) ->
+                m06Obj.put(cyl, JSONObject().apply {
+                    put("current", curM)
+                    put("ewma10", ewmaM)
+                })
+            }
+        }
+
+        val diagObj = JSONObject().apply {
+            put("ts", SimpleDateFormat("HH:mm:ss", Locale.US).format(Date()))
+            put("dtcs", JSONArray(curDtcs))
+            if (imObj != null) put("im", imObj)
+            if (ffObj != null) put("freezeFrame", ffObj)
+            if (m06Obj.length() > 0) put("mode06", m06Obj)
+        }
+        st.latestDiagObj = diagObj
+        diagSnapshotJson = diagObj.toString()
+        dtcList.clear()
+        dtcList.addAll(curDtcs)
+    }
+
+    private suspend fun pollExtendedTier(st: CaptureState, detectedVin: String) {
+        st.lastOdoMiles = ObdDecoders.decodeOdometerMiles(ble.sendCommand("01A6", 1200)) ?: st.lastOdoMiles
+        val fleetRes = runCatching { pollFleetExtendedUds(ble, detectedVin, st.lastUdsModules) }.getOrElse { JSONObject() }
+        fleetRes.optString("hvBmsJson").takeIf { it.isNotEmpty() }?.let { hvBmsJson = it }
+        fleetRes.optJSONObject("hvSoh")?.let { st.lastHvSoh = it }
+        fleetRes.optJSONObject("tpms")?.let { st.lastTpms = it }
+        fleetRes.optJSONObject("dct")?.let { st.lastDct = it }
+        fleetRes.optJSONObject("atf")?.let { st.lastAtf = it }
+        if (fleetRes.has("oilTempF")) st.lastOilTempF = fleetRes.optDouble("oilTempF")
+        fleetRes.optJSONObject("ibs12v")?.let { st.last12vIbs = it }
+        fleetRes.optJSONObject("hvCooling")?.let { st.lastHvCooling = it }
+        fleetRes.optJSONObject("chassis")?.let { st.lastChassis = it }
+        fleetRes.optJSONObject("hvac")?.let { st.lastHvac = it }
+        val snapExtra = JSONObject().apply {
+            st.lastOdoMiles?.let { put("odometerMi", Math.round(it * 10.0) / 10.0) }
+            st.lastOilTempF?.let { put("oilTempF", it) }
+            st.lastTpms?.let { put("tpms", it) }
+            st.lastDct?.let { put("dct", it) }
+            st.lastAtf?.let { put("atf", it) }
+            st.lastHvSoh?.let { put("hvSohPct", it.optDouble("hvSohPct")) }
+            st.last12vIbs?.let { put("ibs12v", it) }
+            st.lastHvCooling?.let { put("hvCooling", it) }
+            st.lastChassis?.let { put("chassis", it) }
+            st.lastHvac?.let { put("hvac", it) }
+            if (st.lastUdsModules.length() > 0) put("udsModules", st.lastUdsModules)
+        }
+        extraSensorsJson = snapExtra.toString()
+    }
+
+    private suspend fun pollMediumTier(st: CaptureState) {
+        st.lastCoolant = ObdDecoders.decodeCoolantF(ble.sendCommand("0105", 1500)) ?: st.lastCoolant
+        st.lastIntake = ObdDecoders.decodeIntakeF(ble.sendCommand("010F", 1500)) ?: st.lastIntake
+        st.lastStft = ObdDecoders.decodeFuelTrimPct(ble.sendCommand("0106", 1500), "06") ?: st.lastStft
+        st.lastLtft = ObdDecoders.decodeFuelTrimPct(ble.sendCommand("0107", 1500), "07") ?: st.lastLtft
+        st.lastVolt = ObdDecoders.decodeControlVoltage(ble.sendCommand("0142", 1500))
+            ?: ObdDecoders.decodeAtrv(ble.sendCommand("ATRV", 1500))
+            ?: st.lastVolt
+        st.lastMapKpa = ObdDecoders.decodeMapKpa(ble.sendCommand("010B", 1200)) ?: st.lastMapKpa
+        st.lastTiming = ObdDecoders.decodeTimingDeg(ble.sendCommand("010E", 1200)) ?: st.lastTiming
+        st.lastFuelRailPsi = ObdDecoders.decodeFuelRailPsi(ble.sendCommand("0159", 1200)) ?: st.lastFuelRailPsi
+        ObdDecoders.decodeO2LambdaAndMa(ble.sendCommand("0134", 1200))?.let {
+            st.lastO2Lambda = it.first
+            st.lastO2Ma = it.second
+        }
+        st.lastActualTqPct = ObdDecoders.decodeActualTorquePct(ble.sendCommand("0162", 1200)) ?: st.lastActualTqPct
+        st.lastFuelRateGs = ObdDecoders.decodeFuelRateGs(ble.sendCommand("019D", 1200)) ?: st.lastFuelRateGs
+    }
+
+    private suspend fun pollSlowTier(st: CaptureState) {
+        st.lastCat1F = ObdDecoders.decodeCatTempF(ble.sendCommand("013C", 1200), "3C") ?: st.lastCat1F
+        st.lastCat2F = ObdDecoders.decodeCatTempF(ble.sendCommand("013E", 1200), "3E") ?: st.lastCat2F
+        st.lastEgrPct = ObdDecoders.decodePct(ble.sendCommand("012C", 1200), "2C") ?: st.lastEgrPct
+        st.lastEvapPurgePct = ObdDecoders.decodePct(ble.sendCommand("012E", 1200), "2E") ?: st.lastEvapPurgePct
+        st.lastEvapVaporKpa = ObdDecoders.decodeEvapVaporKpa(ble.sendCommand("0153", 1200)) ?: st.lastEvapVaporKpa
+        st.lastFuelLevelPct = ObdDecoders.decodePct(ble.sendCommand("012F", 1200), "2F") ?: st.lastFuelLevelPct
+        st.lastAmbientF = ObdDecoders.decodeAmbientF(ble.sendCommand("0146", 1200)) ?: st.lastAmbientF
+        st.lastBaroKpa = ObdDecoders.decodeBaroKpa(ble.sendCommand("0133", 1200)) ?: st.lastBaroKpa
+    }
+
+    private fun buildTelemetryRow(
+        st: CaptureState, rpm: Double?, spd: Double?, load: Double?, thr: Double?, maf: Double?, pedalD: Double?
+    ): JSONObject {
+        return JSONObject().apply {
+            put("ts", SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", Locale.US).apply {
+                timeZone = TimeZone.getTimeZone("UTC")
+            }.format(Date()))
+            if (rpm != null) put("rpm", Math.round(rpm * 10.0) / 10.0)
+            if (spd != null) put("mph", Math.round(spd * 10.0) / 10.0)
+            if (load != null) put("load", Math.round(load * 10.0) / 10.0)
+            if (thr != null) put("throttle", Math.round(thr * 10.0) / 10.0)
+            if (maf != null) put("maf", Math.round(maf * 100.0) / 100.0)
+            st.lastCoolant?.let { put("coolantF", Math.round(it * 10.0) / 10.0) }
+            st.lastIntake?.let { put("intakeF", Math.round(it * 10.0) / 10.0) }
+            st.lastStft?.let { put("stft", Math.round(it * 10.0) / 10.0) }
+            st.lastLtft?.let { put("ltft", Math.round(it * 10.0) / 10.0) }
+            st.lastVolt?.let { put("volts", Math.round(it * 100.0) / 100.0) }
+            if (pedalD != null) put("pedalD", Math.round(pedalD * 10.0) / 10.0)
+            st.lastMapKpa?.let { put("mapKpa", Math.round(it * 10.0) / 10.0) }
+            st.lastTiming?.let { put("timingDeg", Math.round(it * 10.0) / 10.0) }
+            st.lastFuelRailPsi?.let { put("fuelRailPsi", Math.round(it * 10.0) / 10.0) }
+            st.lastO2Lambda?.let { put("o2Lambda", Math.round(it * 1000.0) / 1000.0) }
+            st.lastO2Ma?.let { put("o2CurrentMa", Math.round(it * 100.0) / 100.0) }
+            st.lastCat1F?.let { put("catTemp1F", Math.round(it * 10.0) / 10.0) }
+            st.lastCat2F?.let { put("catTemp2F", Math.round(it * 10.0) / 10.0) }
+            st.lastEgrPct?.let { put("egrPct", Math.round(it * 10.0) / 10.0) }
+            st.lastEvapPurgePct?.let { put("evapPurgePct", Math.round(it * 10.0) / 10.0) }
+            st.lastEvapVaporKpa?.let { put("evapVaporKpa", Math.round(it * 100.0) / 100.0) }
+            st.lastFuelLevelPct?.let { put("fuelLevelPct", Math.round(it * 10.0) / 10.0) }
+            st.lastAmbientF?.let { put("ambientF", Math.round(it * 10.0) / 10.0) }
+            st.lastBaroKpa?.let { put("baroKpa", Math.round(it * 10.0) / 10.0) }
+            st.lastActualTqPct?.let { put("actualTqPct", Math.round(it * 10.0) / 10.0) }
+            st.lastFuelRateGs?.let { put("fuelRateGs", Math.round(it * 100.0) / 100.0) }
+            if (hvBmsJson.isNotEmpty()) {
+                runCatching {
+                    val hb = JSONObject(hvBmsJson)
+                    put("hvSoc", hb.optDouble("socPct"))
+                    put("hvPackV", hb.optDouble("packV"))
+                    put("hvPackA", hb.optDouble("currentA"))
+                    put("hvCellDeltaMv", hb.optLong("cellDeltaMv"))
+                    if (hb.has("driveMotorRpm")) put("driveMotorRpm", hb.optInt("driveMotorRpm"))
+                    if (hb.has("isolationKohm")) put("isolationKohm", hb.optInt("isolationKohm"))
+                    if (hb.has("inverterCapV")) put("inverterCapV", hb.optInt("inverterCapV"))
+                    if (hb.has("hvFanHz")) put("hvFanHz", hb.optInt("hvFanHz"))
+                    if (hb.has("lifetimeChargeKwh")) put("lifetimeChargeKwh", hb.optDouble("lifetimeChargeKwh"))
+                    if (hb.has("lifetimeDischargeKwh")) put("lifetimeDischargeKwh", hb.optDouble("lifetimeDischargeKwh"))
+                }
+            }
+            st.lastOdoMiles?.let { put("odometerMi", Math.round(it * 10.0) / 10.0) }
+            st.lastOilTempF?.let { put("oilTempF", it) }
+            st.lastHvSoh?.let { put("hvSohPct", it.optDouble("hvSohPct")) }
+            st.lastTpms?.let { tp ->
+                tp.keys().forEach { k -> put(k, tp.get(k)) }
+            }
+            st.lastDct?.let { dc ->
+                dc.keys().forEach { k -> put(k, dc.get(k)) }
+            }
+            st.lastAtf?.let { af ->
+                af.keys().forEach { k ->
+                    if (k != "cmd" && k != "rawHex" && k != "summary") put(k, af.get(k))
+                }
+            }
+            st.last12vIbs?.let { ibs -> ibs.keys().forEach { k -> put(k, ibs.get(k)) } }
+            st.lastHvCooling?.let { hc -> hc.keys().forEach { k -> put(k, hc.get(k)) } }
+            st.lastChassis?.let { ch -> ch.keys().forEach { k -> put(k, ch.get(k)) } }
+            st.lastHvac?.let { hv -> hv.keys().forEach { k -> put(k, hv.get(k)) } }
+            if (st.lastUdsModules.length() > 0) {
+                val udsSummary = JSONObject()
+                st.lastUdsModules.keys().forEach { k ->
+                    st.lastUdsModules.optJSONObject(k)?.let { m ->
+                        udsSummary.put(k, m.optString("summary", m.optString("rawHex")))
+                    }
+                }
+                put("uds", udsSummary)
+            }
+            st.latestDiagObj?.optJSONObject("im")?.let { im ->
+                put("imReady", im.optInt("readyCount"))
+                put("imTotal", im.optInt("supportedCount"))
+                put("milOn", im.optBoolean("milOn"))
+            }
+            st.latestDiagObj?.optJSONObject("mode06")?.let { m6 ->
+                var totCur = 0
+                m6.keys().forEach { ck -> totCur += m6.optJSONObject(ck)?.optInt("current", 0) ?: 0 }
+                put("misfireCurTotal", totCur)
+            }
+        }
+    }
+
+    private fun updateTripStats(st: CaptureState, row: JSONObject) {
+        st.lastCoolant?.let { c -> if (st.maxCoolantF == null || c > st.maxCoolantF!!) st.maxCoolantF = c }
+        st.lastVolt?.let { v ->
+            if (st.minVolt == null || v < st.minVolt!!) st.minVolt = v
+            if (st.maxVolt == null || v > st.maxVolt!!) st.maxVolt = v
+        }
+        st.lastLtft?.let { l -> st.ltftSum += l; st.ltftCount++ }
+        if (row.has("hvCellDeltaMv")) {
+            val d = row.optLong("hvCellDeltaMv", 0L)
+            if (d > st.maxHvDeltaMv) st.maxHvDeltaMv = d
+        }
+        if (row.has("misfireCurTotal")) {
+            val mf = row.optInt("misfireCurTotal", 0)
+            if (mf > st.maxMisfires) st.maxMisfires = mf
         }
     }
 
