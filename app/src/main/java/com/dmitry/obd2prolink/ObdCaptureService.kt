@@ -577,6 +577,18 @@ class ObdCaptureService : Service() {
         ble.sendCommand("ATSH7B3", 700); ble.sendCommand("ATCRA7BB", 700)
         ObdDecoders.decodeHyundaiHvac(ble.sendCommand("220101", 1500))?.let { res.put("hvac", it) }
 
+        // Read-only Drive Mode & Lane Centering discovery probes (HPCM 7E2, Cluster 7C6, ADAS 7D0)
+        ble.sendCommand("ATSH7E2", 600); ble.sendCommand("ATCRA7EA", 600)
+        ObdDecoders.decodeFleetUdsModule("elantra", "22E001", ble.sendCommand("22E001", 1400))?.let { udsOut.put("hpcm_22E001", it) }
+        ObdDecoders.decodeFleetUdsModule("elantra", "220101", ble.sendCommand("220101", 1400))?.let { udsOut.put("hpcm_220101", it) }
+
+        ble.sendCommand("ATSH7C6", 600); ble.sendCommand("ATCRA7CE", 600)
+        ObdDecoders.decodeFleetUdsModule("elantra", "22B001", ble.sendCommand("22B001", 1400))?.let { udsOut.put("clu_22B001", it) }
+        ObdDecoders.decodeFleetUdsModule("elantra", "22B002", ble.sendCommand("22B002", 1400))?.let { udsOut.put("clu_22B002", it) }
+
+        ble.sendCommand("ATSH7D0", 600); ble.sendCommand("ATCRA7D8", 600)
+        ObdDecoders.decodeFleetUdsModule("elantra", "220101", ble.sendCommand("220101", 1400))?.let { udsOut.put("adas_220101", it) }
+
         ble.sendCommand("ATSH7DF", 700); ble.sendCommand("ATCRA", 700)
     }
 
