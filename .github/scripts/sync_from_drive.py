@@ -24,6 +24,10 @@ CONFIG = {
     {
       "folder_id": "192UdLRdbZY7x-_eBImn4n5RswvVRTVlJ",
       "dest_dir": "app/src/main/java/com/dmitry/obd2prolink"
+    },
+    {
+      "folder_id": "1ceT9f3G_zee8l4Vo_HASSunBrh_H0dQ3",
+      "dest_dir": "."
     }
   ]
 }
