@@ -1,0 +1,970 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>OBD2 Pro Link — Interactive Automotive Diagnostics Showcase</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
+  <style>
+    body { font-family: 'Inter', system-ui, -apple-system, sans-serif; background: #070c17; color: #e2e8f0; }
+    .font-mono { font-family: 'JetBrains Mono', ui-monospace, monospace; }
+    .gauge-arc { transition: stroke-dashoffset 0.35s ease, stroke 0.25s ease; }
+    .nav-btn.active { color: #22d3ee; background: rgba(34, 211, 238, 0.12); border-color: rgba(34, 211, 238, 0.35); }
+    .car-pill.active { background: rgba(6, 182, 212, 0.22); color: #67e8f9; border-color: rgba(34, 211, 238, 0.55); }
+    .ch-btn.active { background: rgba(30, 41, 59, 0.95); border-color: #38bdf8; color: #f8fafc; }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col bg-[#070c17] text-slate-200">
+
+  <!-- Sticky Pro-Scanner Header -->
+  <header class="sticky top-0 z-40 border-b border-slate-800/90 bg-[#0b1220]/95 backdrop-blur-md">
+    <div class="max-w-7xl mx-auto px-3 sm:px-6 py-2.5 space-y-2">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-cyan-500 to-blue-600 flex items-center justify-center shrink-0 shadow-lg shadow-cyan-500/20">
+            <svg class="w-5 h-5 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+          </div>
+          <div class="min-w-0">
+            <div class="flex items-center gap-2">
+              <h1 class="text-sm sm:text-base font-extrabold tracking-tight text-white whitespace-nowrap">OBD2 Pro Link</h1>
+              <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-cyan-500/15 text-cyan-300 border border-cyan-500/30 whitespace-nowrap">Interactive Showcase</span>
+            </div>
+            <p id="headerSub" class="text-[11px] text-slate-400 truncate">2024 Hyundai Elantra Hybrid Limited • Real Drive Replay</p>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-1.5 shrink-0">
+          <button id="unitToggleBtn" type="button" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 whitespace-nowrap transition">MPH / °F</button>
+          <button id="topExportPdfBtn" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-cyan-600 hover:bg-cyan-500 text-white shadow-sm shadow-cyan-500/25 whitespace-nowrap transition">
+            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+            <span>Export PDF</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Row 2: 4-Car Fleet Switcher + View Navigation -->
+      <div class="flex flex-wrap items-center justify-between gap-2 pt-0.5">
+        <div id="fleetSwitcher" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+          <button type="button" data-car="elantra" class="car-pill active px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-slate-900 border border-slate-700 text-slate-300 whitespace-nowrap transition">2024 Elantra Hybrid</button>
+          <button type="button" data-car="e350" class="car-pill px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-slate-900 border border-slate-700 text-slate-300 whitespace-nowrap transition">2016 Mercedes E350</button>
+          <button type="button" data-car="legacy" class="car-pill px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-slate-900 border border-slate-700 text-slate-300 whitespace-nowrap transition">2015 Subaru Legacy</button>
+          <button type="button" data-car="crv" class="car-pill px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-slate-900 border border-slate-700 text-slate-300 whitespace-nowrap transition">2015 Honda CR-V</button>
+        </div>
+
+        <nav class="hidden md:flex items-center gap-1">
+          <button type="button" data-view="home" class="nav-btn active px-3 py-1 rounded-lg text-xs font-semibold border border-transparent text-slate-300 hover:text-white transition">Home</button>
+          <button type="button" data-view="topology" class="nav-btn px-3 py-1 rounded-lg text-xs font-semibold border border-transparent text-slate-300 hover:text-white transition">ECU Topology</button>
+          <button type="button" data-view="live" class="nav-btn px-3 py-1 rounded-lg text-xs font-semibold border border-transparent text-slate-300 hover:text-white transition">Live &amp; Dyno</button>
+          <button type="button" data-view="diag" class="nav-btn px-3 py-1 rounded-lg text-xs font-semibold border border-transparent text-slate-300 hover:text-white transition">Health Review</button>
+          <button type="button" data-view="about" class="nav-btn px-3 py-1 rounded-lg text-xs font-semibold border border-transparent text-slate-300 hover:text-white transition">About &amp; Fleet</button>
+        </nav>
+      </div>
+    </div>
+  </header>
+
+  <main class="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 py-4 pb-24 md:pb-10 space-y-4">
+
+    <!-- Persistent Live Drive Replay Control Bar -->
+    <div class="rounded-2xl bg-[#101828] border border-cyan-500/30 px-4 py-3 space-y-2 shadow-lg">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2 min-w-0">
+          <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse shrink-0"></span>
+          <button id="playPauseBtn" type="button" class="px-3 py-1 rounded-lg text-xs font-bold bg-cyan-500 hover:bg-cyan-400 text-slate-950 transition shrink-0">Pause</button>
+          <button id="speedBtn" type="button" class="px-2.5 py-1 rounded-lg text-xs font-mono font-bold bg-slate-900 text-cyan-300 border border-cyan-500/40 transition shrink-0">2x</button>
+          <span id="replayBadge" class="text-xs font-mono text-slate-300 truncate">Real Drive Replay • Frame 1 / 90</span>
+        </div>
+        <span id="replayDataSource" class="text-[11px] font-medium text-emerald-300 bg-emerald-500/10 border border-emerald-500/25 px-2.5 py-0.5 rounded-full whitespace-nowrap">Real Anonymized Drive Log</span>
+      </div>
+      <input id="scrubber" type="range" min="0" max="89" value="0" class="w-full accent-cyan-400 cursor-pointer h-1.5" aria-label="Drive replay timeline" />
+    </div>
+
+    <!-- ==================== VIEW 1: HOME ==================== -->
+    <section id="view-home" class="view-panel space-y-4">
+      <!-- Live Hybrid HV Battery BMS Card (auto-shown on Elantra Hybrid) -->
+      <div id="hvBmsCard" class="rounded-2xl bg-gradient-to-br from-[#0f1c2e] to-[#111827] border border-emerald-500/35 p-4 sm:p-5 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <div class="text-[11px] font-semibold uppercase tracking-wider text-emerald-400">HV Battery BMS (BECM 7E4 • Live Decoded)</div>
+            <div id="hvSummaryLine" class="text-sm sm:text-base font-bold text-white mt-0.5">High-Voltage Pack Balanced &amp; Healthy</div>
+          </div>
+          <span id="hvSocPill" class="px-3 py-1 rounded-full text-xs font-bold font-mono bg-emerald-500/15 text-emerald-300 border border-emerald-500/35">--% SOC</span>
+        </div>
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs font-mono">
+          <div class="rounded-xl bg-slate-900/80 border border-slate-800 p-3">
+            <div class="text-[10px] text-slate-400">PACK VOLTAGE</div>
+            <div id="hvPackV" class="text-base font-bold text-white mt-0.5">-- V</div>
+          </div>
+          <div class="rounded-xl bg-slate-900/80 border border-slate-800 p-3">
+            <div class="text-[10px] text-slate-400">PACK CURRENT</div>
+            <div id="hvPackA" class="text-base font-bold text-cyan-300 mt-0.5">-- A</div>
+          </div>
+          <div class="rounded-xl bg-slate-900/80 border border-slate-800 p-3">
+            <div class="text-[10px] text-slate-400">CELL IMBALANCE</div>
+            <div id="hvDeltaMv" class="text-base font-bold text-emerald-300 mt-0.5">-- mV</div>
+          </div>
+          <div class="rounded-xl bg-slate-900/80 border border-slate-800 p-3">
+            <div class="text-[10px] text-slate-400">ISOLATION / MOTOR</div>
+            <div id="hvIsoMotor" class="text-sm font-bold text-amber-300 mt-0.5">1,250 kΩ</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Top Summary Row: Vehicle Profile + 12V Battery Monitor -->
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div class="rounded-2xl bg-[#111827] border border-slate-800 p-4 sm:p-5 flex flex-col justify-between gap-4">
+          <div class="flex items-start justify-between gap-3">
+            <div>
+              <div class="text-[11px] uppercase tracking-wider font-semibold text-cyan-400">Auto-VIN &amp; Active Vehicle</div>
+              <div id="homeCarName" class="text-lg font-extrabold text-white mt-0.5">2024 Hyundai Elantra Hybrid Limited</div>
+              <div id="homeVinLine" class="text-xs font-mono text-slate-400 mt-0.5">Sample VIN: KMHLN4DJ2RU000101 • 1.6L Hybrid / 6-DCT</div>
+            </div>
+            <button id="homePdfBtn" type="button" class="shrink-0 px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition">PDF Report</button>
+          </div>
+          <div class="grid grid-cols-3 gap-2.5 text-center">
+            <div class="rounded-xl bg-slate-900/90 border border-slate-800 p-2.5">
+              <div class="text-[10px] text-slate-400">ECUs Online</div>
+              <div id="homeEcuCount" class="text-base font-bold font-mono text-cyan-300 mt-0.5">10</div>
+            </div>
+            <div class="rounded-xl bg-slate-900/90 border border-slate-800 p-2.5">
+              <div class="text-[10px] text-slate-400">Active DTCs</div>
+              <div id="homeDtcCount" class="text-base font-bold font-mono text-emerald-400 mt-0.5">0</div>
+            </div>
+            <div class="rounded-xl bg-slate-900/90 border border-slate-800 p-2.5">
+              <div class="text-[10px] text-slate-400">Smog / I/M</div>
+              <div id="homeImStatus" class="text-base font-bold font-mono text-emerald-400 mt-0.5">8/8</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="rounded-2xl bg-[#111827] border border-slate-800 p-4 sm:p-5 flex flex-col justify-between gap-4">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <div class="text-[11px] uppercase tracking-wider font-semibold text-emerald-400">12V Battery &amp; Charging Monitor</div>
+              <div id="homeBattStatus" class="text-sm font-semibold text-slate-200 mt-0.5">Alternator / DC-DC Charging Normal</div>
+            </div>
+            <div id="homeVoltBig" class="text-3xl font-extrabold font-mono text-emerald-400">-- V</div>
+          </div>
+          <div class="grid grid-cols-3 gap-2.5 text-center">
+            <div class="rounded-xl bg-slate-900/90 border border-slate-800 p-2.5">
+              <div class="text-[10px] text-slate-400">Drive Min</div>
+              <div id="homeVoltMin" class="text-xs font-bold font-mono text-amber-300 mt-0.5">-- V</div>
+            </div>
+            <div class="rounded-xl bg-slate-900/90 border border-slate-800 p-2.5">
+              <div class="text-[10px] text-slate-400">Drive Max</div>
+              <div id="homeVoltMax" class="text-xs font-bold font-mono text-emerald-300 mt-0.5">-- V</div>
+            </div>
+            <div class="rounded-xl bg-slate-900/90 border border-slate-800 p-2.5">
+              <div class="text-[10px] text-slate-400">Healthy Spec</div>
+              <div class="text-xs font-mono text-slate-300 mt-0.5">12.4–14.8V</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 4 Focused Quick-Launch Tiles -->
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        <button type="button" data-jump="diag" class="quick-tile rounded-2xl bg-[#111827] hover:bg-slate-800/80 border border-slate-800 hover:border-emerald-500/45 p-4 text-left transition space-y-2.5">
+          <div class="w-10 h-10 rounded-xl bg-emerald-500/15 text-emerald-400 flex items-center justify-center"><svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg></div>
+          <div>
+            <div class="text-sm font-bold text-white">Health Summary</div>
+            <div class="text-[11px] text-slate-400">Hybrid-aware verdict, advisories &amp; trends</div>
+          </div>
+        </button>
+        <button type="button" data-jump="topology" class="quick-tile rounded-2xl bg-[#111827] hover:bg-slate-800/80 border border-slate-800 hover:border-cyan-500/45 p-4 text-left transition space-y-2.5">
+          <div class="w-10 h-10 rounded-xl bg-cyan-500/15 text-cyan-400 flex items-center justify-center"><svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="16" y="16" width="6" height="6" rx="1"/><rect x="2" y="16" width="6" height="6" rx="1"/><rect x="9" y="2" width="6" height="6" rx="1"/><path d="M5 16v-3a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v3"/><path d="M12 12V8"/></svg></div>
+          <div>
+            <div class="text-sm font-bold text-white">ECU Topology</div>
+            <div class="text-[11px] text-slate-400">ICON T10-style CAN module tree</div>
+          </div>
+        </button>
+        <button type="button" data-jump="live" class="quick-tile rounded-2xl bg-[#111827] hover:bg-slate-800/80 border border-slate-800 hover:border-sky-500/45 p-4 text-left transition space-y-2.5">
+          <div class="w-10 h-10 rounded-xl bg-sky-500/15 text-sky-400 flex items-center justify-center"><svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 14 4-4"/><path d="M3.34 19a10 10 0 1 1 17.32 0"/></svg></div>
+          <div>
+            <div class="text-sm font-bold text-white">Live Data &amp; Dyno</div>
+            <div class="text-[11px] text-slate-400">Gauges, 4-PID graph, HP, Torque &amp; VE%</div>
+          </div>
+        </button>
+        <button type="button" data-jump="about" class="quick-tile rounded-2xl bg-[#111827] hover:bg-slate-800/80 border border-slate-800 hover:border-indigo-500/45 p-4 text-left transition space-y-2.5">
+          <div class="w-10 h-10 rounded-xl bg-indigo-500/15 text-indigo-400 flex items-center justify-center"><svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg></div>
+          <div>
+            <div class="text-sm font-bold text-white">About &amp; Fleet</div>
+            <div class="text-[11px] text-slate-400">How it works &amp; 4-car profiles</div>
+          </div>
+        </button>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 2: ECU TOPOLOGY ==================== -->
+    <section id="view-topology" class="view-panel hidden space-y-4">
+      <div class="rounded-2xl bg-[#111827] border border-slate-800 p-4 sm:p-5 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <div class="text-[11px] uppercase tracking-wider font-semibold text-cyan-400">ISO 15765-4 CAN 500k Network Map</div>
+            <h2 id="topoTitle" class="text-base sm:text-lg font-bold text-white mt-0.5">ECU Topology — Tap Any Module to Inspect</h2>
+          </div>
+          <span id="topoCountBadge" class="px-3 py-1 rounded-full text-xs font-mono font-bold bg-cyan-500/15 text-cyan-300 border border-cyan-500/35">10 ECUs Online</span>
+        </div>
+
+        <div id="topoTreeContainer" class="space-y-4"></div>
+
+        <!-- Module Drill-Down Inspector -->
+        <div id="topoInspector" class="hidden rounded-2xl bg-slate-900/95 border border-cyan-500/40 p-4 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <div id="inspHdrBus" class="text-[11px] font-mono text-cyan-400">7E0 • Powertrain Bus</div>
+              <h3 id="inspName" class="text-base font-bold text-white">Engine Control Module (ECM)</h3>
+              <div id="inspPart" class="text-xs font-mono text-slate-400">OEM Part: 391B103BM0</div>
+            </div>
+            <div class="flex items-center gap-2">
+              <button id="inspUdsCheckBtn" type="button" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-cyan-600 hover:bg-cyan-500 text-white transition">Check Active UDS DTCs</button>
+              <button id="inspCloseBtn" type="button" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-300">Close</button>
+            </div>
+          </div>
+          <div id="inspUdsResult" class="hidden rounded-xl bg-emerald-500/10 border border-emerald-500/30 p-3 text-xs text-emerald-300 font-medium"></div>
+          <div id="inspSignalsGrid" class="grid grid-cols-2 sm:grid-cols-3 gap-2.5"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 3: LIVE DATA & DYNO ==================== -->
+    <section id="view-live" class="view-panel hidden space-y-4">
+      <!-- Primary Gauges + Instant Output -->
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        <!-- RPM & Speed Arc Gauges -->
+        <div class="lg:col-span-2 grid grid-cols-2 gap-3">
+          <div class="rounded-2xl bg-[#111827] border border-slate-800 p-4 flex flex-col items-center justify-center">
+            <div class="text-[11px] uppercase tracking-wider font-semibold text-slate-400">Engine Speed</div>
+            <svg viewBox="0 0 200 125" class="w-44 sm:w-52 mt-1">
+              <path d="M 24 108 A 76 76 0 0 1 176 108" fill="none" stroke="#1e293b" stroke-width="14" stroke-linecap="round" />
+              <path id="rpmArc" class="gauge-arc" d="M 24 108 A 76 76 0 0 1 176 108" fill="none" stroke="#22d3ee" stroke-width="14" stroke-linecap="round" stroke-dasharray="239" stroke-dashoffset="239" />
+              <text id="rpmVal" x="100" y="92" text-anchor="middle" fill="#ffffff" font-size="28" font-weight="800" font-family="JetBrains Mono, monospace">0</text>
+              <text x="100" y="112" text-anchor="middle" fill="#94a3b8" font-size="11" font-weight="600">RPM</text>
+            </svg>
+            <div id="evModeBadge" class="text-[11px] font-semibold text-emerald-400 mt-0.5">EV Mode Active</div>
+          </div>
+
+          <div class="rounded-2xl bg-[#111827] border border-slate-800 p-4 flex flex-col items-center justify-center">
+            <div class="text-[11px] uppercase tracking-wider font-semibold text-slate-400">Vehicle Speed</div>
+            <svg viewBox="0 0 200 125" class="w-44 sm:w-52 mt-1">
+              <path d="M 24 108 A 76 76 0 0 1 176 108" fill="none" stroke="#1e293b" stroke-width="14" stroke-linecap="round" />
+              <path id="spdArc" class="gauge-arc" d="M 24 108 A 76 76 0 0 1 176 108" fill="none" stroke="#10b981" stroke-width="14" stroke-linecap="round" stroke-dasharray="239" stroke-dashoffset="239" />
+              <text id="spdVal" x="100" y="92" text-anchor="middle" fill="#ffffff" font-size="28" font-weight="800" font-family="JetBrains Mono, monospace">0</text>
+              <text id="spdUnitLbl" x="100" y="112" text-anchor="middle" fill="#94a3b8" font-size="11" font-weight="600">MPH</text>
+            </svg>
+            <div id="gearLbl" class="text-[11px] font-mono text-cyan-300 mt-0.5">Gear: --</div>
+          </div>
+        </div>
+
+        <!-- Instant Power / Torque / VE Card -->
+        <div class="rounded-2xl bg-[#111827] border border-slate-800 p-4 flex flex-col justify-between gap-3">
+          <div class="flex items-center justify-between">
+            <span class="text-[11px] uppercase tracking-wider font-semibold text-slate-400">Instant Output &amp; VE</span>
+            <span id="veBadge" class="text-xs font-mono font-bold text-purple-300">VE: --%</span>
+          </div>
+          <div class="grid grid-cols-2 gap-2.5">
+            <div class="rounded-xl bg-slate-900 border border-slate-800 p-3">
+              <div class="text-[10px] text-slate-400">Est. Wheel Power</div>
+              <div class="mt-1 flex items-baseline gap-1"><span id="hpVal" class="text-2xl font-extrabold font-mono text-cyan-300">0</span><span class="text-xs text-slate-400">HP</span></div>
+            </div>
+            <div class="rounded-xl bg-slate-900 border border-slate-800 p-3">
+              <div class="text-[10px] text-slate-400">Est. Torque</div>
+              <div class="mt-1 flex items-baseline gap-1"><span id="tqVal" class="text-2xl font-extrabold font-mono text-amber-300">0</span><span class="text-xs text-slate-400">lb-ft</span></div>
+            </div>
+          </div>
+          <div class="space-y-2">
+            <div>
+              <div class="flex justify-between text-[11px] mb-1"><span class="text-slate-400">Throttle Position</span><span id="thrPct" class="font-mono text-white">0%</span></div>
+              <div class="h-2 rounded-full bg-slate-800 overflow-hidden"><div id="thrBar" class="h-full bg-cyan-400 transition-all" style="width:0%"></div></div>
+            </div>
+            <div>
+              <div class="flex justify-between text-[11px] mb-1"><span class="text-slate-400">Engine Load</span><span id="loadPct" class="font-mono text-white">0%</span></div>
+              <div class="h-2 rounded-full bg-slate-800 overflow-hidden"><div id="loadBar" class="h-full bg-indigo-400 transition-all" style="width:0%"></div></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 4-Channel Live Multi-PID Chart -->
+      <div class="rounded-2xl bg-[#111827] border border-slate-800 p-4 sm:p-5 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="text-sm sm:text-base font-bold text-white">Multi-PID Live Telemetry Graph</h2>
+            <p class="text-xs text-slate-400">Toggle channels to overlay real-time powertrain &amp; hybrid metrics</p>
+          </div>
+          <div id="chartChannelBtns" class="flex flex-wrap gap-1.5">
+            <button type="button" data-ch="rpm" class="ch-btn active px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-slate-900 border border-slate-700 text-slate-300">RPM / 100</button>
+            <button type="button" data-ch="mph" class="ch-btn active px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-slate-900 border border-slate-700 text-slate-300">Speed</button>
+            <button type="button" data-ch="thr" class="ch-btn active px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-slate-900 border border-slate-700 text-slate-300">Throttle %</button>
+            <button type="button" data-ch="load" class="ch-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-slate-900 border border-slate-700 text-slate-300">Load %</button>
+            <button type="button" data-ch="cool" class="ch-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-slate-900 border border-slate-700 text-slate-300">Coolant</button>
+          </div>
+        </div>
+        <div class="relative h-64 sm:h-72 w-full">
+          <canvas id="liveChart"></canvas>
+        </div>
+      </div>
+
+      <!-- Secondary Sensor Grid -->
+      <div id="liveSensorGrid" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3"></div>
+    </section>
+
+    <!-- ==================== VIEW 4: AUTOMATED HEALTH REVIEW ==================== -->
+    <section id="view-diag" class="view-panel hidden space-y-4">
+      <div class="rounded-2xl bg-[#111827] border border-slate-800 p-4 sm:p-5 space-y-4">
+        <div class="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <div class="text-[11px] uppercase tracking-wider font-semibold text-cyan-400">Hybrid-Aware Automated Health Review</div>
+            <div id="diagVerdictTitle" class="text-lg sm:text-xl font-extrabold text-emerald-400 mt-0.5">Healthy — All Systems Normal</div>
+            <p id="diagVerdictSub" class="text-xs text-slate-400 mt-0.5">Evaluates faults, smog monitors, misfires, 12V/HV battery health, fuel trims, and TPMS automatically.</p>
+          </div>
+          <button id="diagExportPdfBtn" type="button" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-cyan-600 hover:bg-cyan-500 text-white transition">Download Full PDF Report</button>
+        </div>
+
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-center">
+          <div class="rounded-xl bg-slate-900/90 border border-slate-800 p-3">
+            <div class="text-[10px] text-slate-400">CHECK ENGINE</div>
+            <div class="text-sm font-bold font-mono text-emerald-400 mt-0.5">MIL OFF</div>
+          </div>
+          <div class="rounded-xl bg-slate-900/90 border border-slate-800 p-3">
+            <div class="text-[10px] text-slate-400">FAULT CODES</div>
+            <div class="text-sm font-bold font-mono text-white mt-0.5">0 Active</div>
+          </div>
+          <div class="rounded-xl bg-slate-900/90 border border-slate-800 p-3">
+            <div class="text-[10px] text-slate-400">SMOG / I/M</div>
+            <div class="text-sm font-bold font-mono text-emerald-400 mt-0.5">8 / 8 Ready</div>
+          </div>
+          <div class="rounded-xl bg-slate-900/90 border border-slate-800 p-3">
+            <div class="text-[10px] text-slate-400">SENSORS TRACKED</div>
+            <div id="diagSensorCount" class="text-sm font-bold font-mono text-cyan-300 mt-0.5">47</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="rounded-2xl bg-[#111827] border border-slate-800 p-4 sm:p-5 space-y-3">
+        <div>
+          <h2 class="text-base font-bold text-white">Key Findings &amp; Advisories</h2>
+          <p class="text-xs text-slate-400">Plain-English summary with healthy reference ranges</p>
+        </div>
+        <div id="diagFindingsList" class="space-y-2 text-xs"></div>
+      </div>
+
+      <details class="rounded-2xl bg-[#111827] border border-slate-800 p-4 sm:p-5">
+        <summary class="text-sm font-semibold text-slate-200 cursor-pointer select-none">Raw Emissions Readiness (I/M) &amp; Mode 06 Misfire Details</summary>
+        <div id="diagRawMonitors" class="mt-4 grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs"></div>
+      </details>
+    </section>
+
+    <!-- ==================== VIEW 5: ABOUT & FLEET ==================== -->
+    <section id="view-about" class="view-panel hidden space-y-4">
+      <div class="rounded-2xl bg-gradient-to-br from-[#0f1c2e] to-[#111827] border border-cyan-500/30 p-5 space-y-3">
+        <div class="text-[11px] uppercase tracking-wider font-semibold text-cyan-400">About OBD2 Pro Link</div>
+        <h2 class="text-lg font-extrabold text-white">Hands-Free Pro-Grade Diagnostics Over a $30 BLE Adapter</h2>
+        <p class="text-sm text-slate-300 leading-relaxed">
+          OBD2 Pro Link pairs with a standard Bluetooth Low Energy OBD2 adapter (such as the Vgate iCar Pro BLE) to bring ICON T10-style CAN topology, manufacturer-specific UDS sensor decoding (Hybrid HV BMS, 12V Battery SOH, TPMS, ATF/Oil temps), automated background drive logging, and instant multi-page PDF health reports to an Android phone.
+        </p>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2 text-xs">
+          <div class="rounded-xl bg-slate-900/80 border border-slate-800 p-3.5 space-y-1">
+            <div class="font-bold text-cyan-300">100% Hands-Free Logging</div>
+            <div class="text-slate-400">Wakes up automatically via car Bluetooth or BLE fob proximity, records full telemetry, syncs to the cloud, and disconnects automatically.</div>
+          </div>
+          <div class="rounded-xl bg-slate-900/80 border border-slate-800 p-3.5 space-y-1">
+            <div class="font-bold text-emerald-300">Hybrid &amp; Multi-Brand Deep UDS</div>
+            <div class="text-slate-400">Auto-identifies each car by VIN and polls car-specific modules — HV cell delta, isolation resistance, 7G-Tronic ATF, TPMS, and 12V SOH.</div>
+          </div>
+          <div class="rounded-xl bg-slate-900/80 border border-slate-800 p-3.5 space-y-1">
+            <div class="font-bold text-amber-300">Offline Multi-Page PDF Reports</div>
+            <div class="text-slate-400">Generates a shareable Executive Summary + Full Sensor-by-Sensor report with healthy reference ranges directly on-device.</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="rounded-2xl bg-[#111827] border border-slate-800 p-5 space-y-3">
+        <div>
+          <h3 class="text-base font-bold text-white">Supported Demo Fleet Profiles</h3>
+          <p class="text-xs text-slate-400">Click any vehicle below to switch the live showcase replay</p>
+        </div>
+        <div id="fleetCardsGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3"></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Mobile Bottom Nav -->
+  <nav class="md:hidden fixed bottom-0 inset-x-0 z-40 bg-[#0b1220]/95 backdrop-blur-md border-t border-slate-800 px-2 py-1.5 grid grid-cols-5 gap-1">
+    <button type="button" data-view="home" class="nav-btn active flex flex-col items-center py-1 rounded-lg text-[10px] font-semibold border border-transparent text-slate-400">Home</button>
+    <button type="button" data-view="topology" class="nav-btn flex flex-col items-center py-1 rounded-lg text-[10px] font-semibold border border-transparent text-slate-400">Topology</button>
+    <button type="button" data-view="live" class="nav-btn flex flex-col items-center py-1 rounded-lg text-[10px] font-semibold border border-transparent text-slate-400">Live</button>
+    <button type="button" data-view="diag" class="nav-btn flex flex-col items-center py-1 rounded-lg text-[10px] font-semibold border border-transparent text-slate-400">Health</button>
+    <button type="button" data-view="about" class="nav-btn flex flex-col items-center py-1 rounded-lg text-[10px] font-semibold border border-transparent text-slate-400">About</button>
+  </nav>
+
+  <!-- Toast -->
+  <div id="toast" class="hidden fixed bottom-16 md:bottom-6 right-4 z-50 px-4 py-2.5 rounded-xl bg-slate-900 border border-cyan-500/40 text-xs font-semibold text-cyan-200 shadow-2xl"></div>
+
+  <script>
+    const REAL_SAMPLES = {"elantra":[{"rpm":0,"mph":0,"thr":17.6,"load":0,"cool":87.8,"oil":95.5,"iat":68,"map":101,"v":13.87,"stft":0,"ltft":0,"rail":2003,"cat":173,"soc":53,"hvV":234.8,"hvA":3.9,"hvD":0,"tpms":[34.2,34,32.8,33.6]},{"rpm":0,"mph":0,"thr":17.6,"load":0,"cool":87.8,"oil":95.5,"iat":68,"map":101,"v":13.87,"stft":0,"ltft":0,"rail":1996,"cat":173,"soc":53,"hvV":234.8,"hvA":3.9,"hvD":0,"tpms":[34.2,34,32.8,33.6]},{"rpm":0,"mph":0,"thr":17.6,"load":0,"cool":84.2,"oil":95.5,"iat":68,"map":101,"v":13.87,"stft":0,"ltft":0,"rail":1984,"cat":171,"soc":53,"hvV":234.8,"hvA":3.9,"hvD":0,"tpms":[34.2,34,32.8,33.6]},{"rpm":1565,"mph":3.7,"thr":18.8,"load":34.5,"cool":80.6,"oil":92.8,"iat":68,"map":32,"v":13.87,"maf":9.1,"stft":0,"ltft":-0.8,"rail":1735,"cat":183,"soc":51.5,"hvV":230.7,"hvA":25.4,"hvD":20,"tpms":[34.2,34,32.8,33.6]},{"rpm":1491,"mph":10.6,"thr":19.2,"load":38,"cool":86,"oil":92.8,"iat":64.4,"map":58,"v":13.76,"maf":9.5,"stft":0,"ltft":-0.8,"rail":2280,"cat":183,"soc":51.5,"hvV":230.7,"hvA":25.4,"hvD":20,"tpms":[34.2,34,32.8,33.6]},{"rpm":2079,"mph":15.5,"thr":26.7,"load":51,"cool":91.4,"oil":92.8,"iat":64.4,"map":86,"v":13.66,"maf":20.9,"stft":5.5,"ltft":-0.8,"rail":1123,"cat":466,"soc":51.5,"hvV":230.7,"hvA":25.4,"hvD":20,"tpms":[34.2,34,32.8,33.6]},{"rpm":2145,"mph":37.3,"thr":26.3,"load":50.6,"cool":96.8,"oil":92.8,"iat":64.4,"map":82,"v":13.56,"maf":17.5,"stft":4.7,"ltft":-0.8,"rail":1124,"cat":906,"soc":50.5,"hvV":235.3,"hvA":-8,"hvD":20,"tpms":[32,34,32.8,31.8]},{"rpm":1583,"mph":36.7,"thr":23.1,"load":52.5,"cool":100.4,"oil":92.8,"iat":64.4,"map":84,"v":13.56,"maf":12.2,"stft":6.3,"ltft":-0.8,"rail":1036,"cat":1078,"soc":50.5,"hvV":235.3,"hvA":-8,"hvD":20,"tpms":[32,34,32.8,31.8]},{"rpm":1664,"mph":38.5,"thr":22,"load":47.8,"cool":104,"oil":92.8,"iat":62.6,"map":83,"v":13.56,"maf":11.9,"stft":6.3,"ltft":-0.8,"rail":1038,"cat":1078,"soc":50.5,"hvV":235.3,"hvA":-8,"hvD":20,"tpms":[32,34,32.8,31.8]},{"rpm":1384,"mph":33.6,"thr":15.3,"load":21.2,"cool":107.6,"oil":96.8,"iat":62.6,"map":83,"v":13.56,"maf":4.5,"stft":5.5,"ltft":-0.8,"rail":1025,"cat":1134,"soc":53.5,"hvV":245.7,"hvA":-62.5,"hvD":40,"tpms":[32.4,32.4,31.8,31.8]},{"rpm":1386,"mph":24.9,"thr":15.3,"load":20.8,"cool":109.4,"oil":96.8,"iat":62.6,"map":37,"v":13.56,"maf":4.5,"stft":-0.8,"ltft":-0.8,"rail":672,"cat":1138,"soc":53.5,"hvV":245.7,"hvA":-62.5,"hvD":40,"tpms":[32.4,32.4,31.8,31.8]},{"rpm":2019,"mph":23.6,"thr":25.5,"load":50.6,"cool":109.4,"oil":96.8,"iat":62.6,"map":81,"v":13.56,"maf":16,"stft":10.2,"ltft":-0.8,"rail":1079,"cat":1134,"soc":53.5,"hvV":245.7,"hvA":-62.5,"hvD":40,"tpms":[32.4,32.4,31.8,31.8]},{"rpm":1926,"mph":23,"thr":20.4,"load":26.7,"cool":113,"oil":102.2,"iat":60.8,"map":28,"v":13.66,"maf":15.7,"stft":-0.8,"ltft":-0.8,"rail":641,"cat":1134,"soc":57,"hvV":238.8,"hvA":-24.3,"hvD":0,"tpms":[32.6,32.6,31.8,32.2]},{"rpm":2223,"mph":26.1,"thr":27.1,"load":51,"cool":116.6,"oil":102.2,"iat":59,"map":84,"v":13.56,"maf":19.6,"stft":7,"ltft":-0.8,"rail":1141,"cat":1206,"soc":57,"hvV":238.8,"hvA":-24.3,"hvD":0,"tpms":[32.6,32.6,31.8,32.2]},{"rpm":2143,"mph":28.6,"thr":24.3,"load":53.3,"cool":118.4,"oil":102.2,"iat":59,"map":82,"v":13.56,"maf":12.2,"stft":4.7,"ltft":-0.8,"rail":1104,"cat":1262,"soc":57,"hvV":238.8,"hvA":-24.3,"hvD":0,"tpms":[32.6,32.6,31.8,32.2]},{"rpm":1394,"mph":19.3,"thr":15.3,"load":21.2,"cool":123.8,"oil":107.6,"iat":59,"map":37,"v":13.56,"maf":4.2,"stft":0.8,"ltft":-0.8,"rail":660,"cat":1258,"soc":61,"hvV":242.7,"hvA":-22,"hvD":20,"tpms":[32.6,32.6,31.6,32.2]},{"rpm":1396,"mph":15.5,"thr":15.3,"load":21.2,"cool":123.8,"oil":107.6,"iat":59,"map":41,"v":13.56,"maf":4.1,"stft":3.9,"ltft":-0.8,"rail":667,"cat":1258,"soc":61,"hvV":242.7,"hvA":-22,"hvD":20,"tpms":[32.6,32.6,31.6,32.2]},{"rpm":1661,"mph":28.6,"thr":23.1,"load":51.8,"cool":123.8,"oil":113,"iat":59,"map":82,"v":13.56,"maf":12.5,"stft":5.5,"ltft":-0.8,"rail":1014,"cat":1239,"soc":63,"hvV":238.7,"hvA":22,"hvD":20,"tpms":[32.8,32.6,31.6,32.4]},{"rpm":0,"mph":19.3,"thr":17.6,"load":0,"cool":129.2,"oil":113,"iat":59,"map":46,"v":13.66,"stft":0,"ltft":0,"rail":730,"cat":1258,"soc":63,"hvV":238.7,"hvA":22,"hvD":20,"tpms":[32.8,32.6,31.6,32.4]},{"rpm":0,"mph":0,"thr":17.6,"load":0,"cool":127.4,"oil":113,"iat":59,"map":101,"v":13.56,"stft":0,"ltft":0,"rail":786,"cat":1258,"soc":63,"hvV":238.7,"hvA":22,"hvD":20,"tpms":[32.8,32.6,31.6,32.4]},{"rpm":0,"mph":0,"thr":17.6,"load":0,"cool":125.6,"oil":114.4,"iat":59,"map":101,"v":13.56,"stft":0,"ltft":0,"rail":809,"cat":1258,"soc":65.5,"hvV":241.8,"hvA":4.9,"hvD":20,"tpms":[32.8,32.6,31.6,32.4]},{"rpm":0,"mph":11.8,"thr":17.6,"load":0,"cool":123.8,"oil":114.4,"iat":59,"map":101,"v":13.56,"stft":0,"ltft":0,"rail":832,"cat":1258,"soc":65.5,"hvV":241.8,"hvA":4.9,"hvD":20,"tpms":[32.8,32.6,31.6,32.4]},{"rpm":0,"mph":21.7,"thr":17.6,"load":0,"cool":122,"oil":114.4,"iat":59,"map":101,"v":13.66,"stft":0,"ltft":0,"rail":844,"cat":1258,"soc":65.5,"hvV":241.8,"hvA":4.9,"hvD":20,"tpms":[32.8,32.6,31.6,32.4]},{"rpm":0,"mph":28.6,"thr":17.6,"load":0,"cool":120.2,"oil":114.4,"iat":59,"map":101,"v":13.66,"stft":0,"ltft":0,"rail":859,"cat":1258,"soc":65.5,"hvV":241.8,"hvA":4.9,"hvD":20,"tpms":[32.8,32.6,31.6,32.4]},{"rpm":0,"mph":29.8,"thr":17.6,"load":0,"cool":118.4,"oil":113,"iat":59,"map":101,"v":13.76,"stft":0,"ltft":0,"rail":879,"cat":1258,"soc":61.5,"hvV":234.8,"hvA":23.3,"hvD":20,"tpms":[33.2,33.2,32,32.4]},{"rpm":0,"mph":31.7,"thr":17.6,"load":0,"cool":116.6,"oil":113,"iat":59,"map":101,"v":12.44,"stft":0,"ltft":0,"rail":889,"cat":1256,"soc":61.5,"hvV":234.8,"hvA":23.3,"hvD":20,"tpms":[33.2,33.2,32,32.4]},{"rpm":0,"mph":29.2,"thr":17.6,"load":0,"cool":114.8,"oil":113,"iat":59,"map":101,"v":12.44,"stft":0,"ltft":0,"rail":898,"cat":1253,"soc":61.5,"hvV":234.8,"hvA":23.3,"hvD":20,"tpms":[33.2,33.2,32,32.4]},{"rpm":0,"mph":29.2,"thr":17.6,"load":0,"cool":114.8,"oil":113,"iat":59,"map":101,"v":12.44,"stft":0,"ltft":0,"rail":898,"cat":1253,"soc":61.5,"hvV":234.8,"hvA":23.3,"hvD":20,"tpms":[33.2,33.2,32,32.4]},{"rpm":0,"mph":28.6,"thr":17.6,"load":0,"cool":113,"oil":111.7,"iat":59,"map":101,"v":12.44,"stft":0,"ltft":0,"rail":912,"cat":1253,"soc":60,"hvV":237.1,"hvA":6.8,"hvD":20,"tpms":[33,33.2,32,32.4]},{"rpm":0,"mph":26.1,"thr":17.6,"load":0,"cool":113,"oil":111.7,"iat":59,"map":101,"v":12.44,"stft":0,"ltft":0,"rail":924,"cat":1250,"soc":60,"hvV":237.1,"hvA":6.8,"hvD":20,"tpms":[33,33.2,32,32.4]},{"rpm":0,"mph":23,"thr":17.6,"load":0,"cool":113,"oil":111.7,"iat":59,"map":101,"v":12.44,"stft":0,"ltft":0,"rail":933,"cat":1246,"soc":60,"hvV":237.1,"hvA":6.8,"hvD":20,"tpms":[33,33.2,32,32.4]},{"rpm":1644,"mph":19.9,"thr":22.7,"load":51,"cool":109.4,"oil":111.7,"iat":59,"map":101,"v":12.54,"maf":11.1,"stft":0,"ltft":0,"rail":948,"cat":1254,"soc":59,"hvV":238.5,"hvA":5.7,"hvD":0,"tpms":[33,33.2,32,32.4]},{"rpm":1666,"mph":18,"thr":19.2,"load":35.3,"cool":111.2,"oil":111.7,"iat":59,"map":101,"v":12.44,"maf":13.1,"stft":0,"ltft":0,"rail":978,"cat":1254,"soc":59,"hvV":238.5,"hvA":5.7,"hvD":0,"tpms":[33,33.2,32,32.4]},{"rpm":0,"mph":23,"thr":17.6,"load":0,"cool":111.2,"oil":111.7,"iat":59,"map":101,"v":12.44,"stft":0,"ltft":0,"rail":730,"cat":1269,"soc":59,"hvV":238.5,"hvA":5.7,"hvD":0,"tpms":[33,33.2,32,32.4]},{"rpm":0,"mph":24.9,"thr":17.6,"load":0,"cool":113,"oil":111.7,"iat":59,"map":101,"v":12.44,"stft":0,"ltft":0,"rail":750,"cat":1269,"soc":57.5,"hvV":236.8,"hvA":-7.1,"hvD":0,"tpms":[33.6,33.2,32,32.8]},{"rpm":0,"mph":23,"thr":17.6,"load":0,"cool":111.2,"oil":111.7,"iat":57.2,"map":101,"v":12.85,"stft":0,"ltft":0,"rail":869,"cat":1269,"soc":57.5,"hvV":236.8,"hvA":-7.1,"hvD":0,"tpms":[33.6,33.2,32,32.8]},{"rpm":0,"mph":0,"thr":17.6,"load":0,"cool":113,"oil":111.7,"iat":57.2,"map":101,"v":12.34,"stft":0,"ltft":0,"rail":909,"cat":1306,"soc":57.5,"hvV":236.8,"hvA":-7.1,"hvD":0,"tpms":[33.6,33.2,32,32.8]},{"rpm":0,"mph":0,"thr":17.6,"load":0,"cool":113,"oil":111.7,"iat":57.2,"map":101,"v":12.34,"stft":0,"ltft":0,"rail":924,"cat":1306,"soc":58.5,"hvV":237.9,"hvA":3.2,"hvD":20,"tpms":[33.4,33.2,32,32.8]},{"rpm":2310,"mph":27.3,"thr":27.1,"load":52.9,"cool":111.2,"oil":111.7,"iat":57.2,"map":78,"v":12.24,"maf":20.1,"stft":0.8,"ltft":-0.8,"rail":1255,"cat":1302,"soc":58.5,"hvV":237.9,"hvA":3.2,"hvD":20,"tpms":[33.4,33.2,32,32.8]},{"rpm":0,"mph":32.9,"thr":17.6,"load":0,"cool":113,"oil":111.7,"iat":55.4,"map":101,"v":12.44,"stft":0,"ltft":0,"rail":838,"cat":1302,"soc":58.5,"hvV":237.9,"hvA":3.2,"hvD":20,"tpms":[33.4,33.2,32,32.8]},{"rpm":0,"mph":8.1,"thr":17.6,"load":0,"cool":114.8,"oil":111.7,"iat":57.2,"map":101,"v":12.44,"stft":0,"ltft":0,"rail":879,"cat":1277,"soc":56,"hvV":237.2,"hvA":-6.9,"hvD":0,"tpms":[33.4,33.2,32,32.8]},{"rpm":0,"mph":0,"thr":17.6,"load":0,"cool":113,"oil":111.7,"iat":57.2,"map":101,"v":12.34,"stft":0,"ltft":0,"rail":893,"cat":1277,"soc":56,"hvV":237.2,"hvA":-6.9,"hvD":0,"tpms":[33.4,33.2,32,32.8]},{"rpm":0,"mph":0,"thr":17.6,"load":0,"cool":113,"oil":111.7,"iat":57.2,"map":101,"v":12.34,"stft":0,"ltft":0,"rail":904,"cat":1277,"soc":56,"hvV":237.2,"hvA":-6.9,"hvD":0,"tpms":[33.4,33.2,32,32.8]},{"rpm":0,"mph":0,"thr":17.6,"load":0,"cool":111.2,"oil":111.7,"iat":57.2,"map":101,"v":13.15,"stft":0,"ltft":0,"rail":915,"cat":1277,"soc":57.5,"hvV":237.1,"hvA":5.5,"hvD":20,"tpms":[33.4,33.2,32,32.8]},{"rpm":0,"mph":0,"thr":17.6,"load":0,"cool":111.2,"oil":111.7,"iat":57.2,"map":101,"v":13.25,"stft":0,"ltft":0,"rail":924,"cat":1277,"soc":57.5,"hvV":237.1,"hvA":5.5,"hvD":20,"tpms":[33.4,33.2,32,32.8]},{"rpm":0,"mph":0,"thr":17.6,"load":0,"cool":109.4,"oil":111.7,"iat":57.2,"map":101,"v":13.36,"stft":0,"ltft":0,"rail":931,"cat":1277,"soc":57.5,"hvV":237.1,"hvA":5.5,"hvD":20,"tpms":[33.4,33.2,32,32.8]},{"rpm":0,"mph":0,"thr":17.6,"load":0,"cool":107.6,"oil":109,"iat":57.2,"map":101,"v":13.36,"stft":0,"ltft":0,"rail":937,"cat":1274,"soc":57,"hvV":236.4,"hvA":5.2,"hvD":0,"tpms":[33.4,33.2,32,32.8]},{"rpm":0,"mph":0,"thr":17.6,"load":0,"cool":107.6,"oil":109,"iat":57.2,"map":101,"v":13.46,"stft":0,"ltft":0,"rail":938,"cat":1274,"soc":57,"hvV":236.4,"hvA":5.2,"hvD":0,"tpms":[33.4,33.2,32,32.8]},{"rpm":1468,"mph":21.1,"thr":14.5,"load":0,"cool":107.6,"oil":109,"iat":55.4,"map":82,"v":13.36,"maf":3.5,"stft":3.9,"ltft":-0.8,"rail":1038,"cat":1278,"soc":57,"hvV":236.4,"hvA":5.2,"hvD":0,"tpms":[33.4,33.2,32,32.8]},{"rpm":1899,"mph":32.9,"thr":24.3,"load":51,"cool":111.2,"oil":109,"iat":55.4,"map":80,"v":12.34,"maf":15.3,"stft":7,"ltft":-0.8,"rail":1088,"cat":1282,"soc":54.5,"hvV":236,"hvA":2.9,"hvD":0,"tpms":[33.4,33.2,32,32.8]},{"rpm":1785,"mph":31.1,"thr":34.5,"load":50.6,"cool":116.6,"oil":109,"iat":55.4,"map":85,"v":13.66,"maf":13.3,"stft":6.3,"ltft":-0.8,"rail":1220,"cat":1232,"soc":54.5,"hvV":236,"hvA":2.9,"hvD":0,"tpms":[33.4,33.2,32,32.8]},{"rpm":2567,"mph":44.7,"thr":31,"load":54.9,"cool":120.2,"oil":109,"iat":53.6,"map":86,"v":12.34,"maf":24.2,"stft":4.7,"ltft":-0.8,"rail":1317,"cat":1232,"soc":54.5,"hvV":236,"hvA":2.9,"hvD":0,"tpms":[33.4,33.2,32,32.8]},{"rpm":1796,"mph":52.2,"thr":26.3,"load":58,"cool":125.6,"oil":113,"iat":53.6,"map":86,"v":12.44,"maf":16.7,"stft":3.9,"ltft":-0.8,"rail":1120,"cat":1302,"soc":51.5,"hvV":240.7,"hvA":-62.7,"hvD":20,"tpms":[33.4,33.2,32,32.8]},{"rpm":1491,"mph":55.9,"thr":13.7,"load":0,"cool":131,"oil":113,"iat":53.6,"map":80,"v":12.44,"maf":2.7,"stft":4.7,"ltft":-0.8,"rail":1044,"cat":1266,"soc":51.5,"hvV":240.7,"hvA":-62.7,"hvD":20,"tpms":[33.4,33.2,32,32.8]},{"rpm":1542,"mph":58.4,"thr":13.3,"load":0,"cool":132.8,"oil":113,"iat":53.6,"map":19,"v":12.54,"maf":2.7,"stft":0,"ltft":-0.8,"rail":901,"cat":1266,"soc":51.5,"hvV":240.7,"hvA":-62.7,"hvD":20,"tpms":[33.4,33.2,32,32.8]},{"rpm":1855,"mph":53.4,"thr":25.1,"load":54.1,"cool":131,"oil":119.8,"iat":55.4,"map":82,"v":13.25,"maf":15.0,"stft":4.7,"ltft":-0.8,"rail":1036,"cat":1240,"soc":49.5,"hvV":231,"hvA":33.4,"hvD":20,"tpms":[33.4,33.2,32,32.8]},{"rpm":1897,"mph":55.3,"thr":25.1,"load":53.3,"cool":134.6,"oil":119.8,"iat":53.6,"map":82,"v":13.46,"maf":15.7,"stft":4.7,"ltft":-0.8,"rail":1102,"cat":1252,"soc":49.5,"hvV":231,"hvA":33.4,"hvD":20,"tpms":[33.4,33.2,32,32.8]},{"rpm":1874,"mph":54.7,"thr":25.1,"load":48.6,"cool":138.2,"oil":119.8,"iat":53.6,"map":82,"v":13.56,"maf":13.6,"stft":5.5,"ltft":-0.8,"rail":1005,"cat":1262,"soc":49.5,"hvV":231,"hvA":33.4,"hvD":20,"tpms":[33.4,33.2,32,32.8]},{"rpm":724,"mph":46,"thr":14.1,"load":14.5,"cool":141.8,"oil":125.2,"iat":55.4,"map":44,"v":13.56,"maf":6.5,"stft":0,"ltft":-0.8,"rail":883,"cat":1262,"soc":52.5,"hvV":245,"hvA":-73.9,"hvD":40,"tpms":[33.4,33.8,32,32.8]},{"rpm":1685,"mph":49.1,"thr":27.1,"load":56.5,"cool":141.8,"oil":125.2,"iat":59,"map":92,"v":13.56,"maf":15.0,"stft":3.9,"ltft":-0.8,"rail":1073,"cat":1206,"soc":52.5,"hvV":245,"hvA":-73.9,"hvD":40,"tpms":[33.4,33.8,32,32.8]},{"rpm":1777,"mph":51.6,"thr":26.3,"load":51.4,"cool":145.4,"oil":133.3,"iat":62.6,"map":89,"v":13.66,"maf":13.9,"stft":4.7,"ltft":-0.8,"rail":976,"cat":1157,"soc":52.5,"hvV":240.4,"hvA":-26.6,"hvD":20,"tpms":[34,33.8,32.8,32.8]},{"rpm":1852,"mph":54.1,"thr":25.5,"load":51.4,"cool":149,"oil":133.3,"iat":66.2,"map":91,"v":13.66,"maf":13.6,"stft":4.7,"ltft":-0.8,"rail":1031,"cat":1154,"soc":52.5,"hvV":240.4,"hvA":-26.6,"hvD":20,"tpms":[34,33.8,32.8,32.8]},{"rpm":0,"mph":53.4,"thr":17.6,"load":0,"cool":150.8,"oil":133.3,"iat":68,"map":87,"v":13.66,"stft":4.7,"ltft":-0.8,"rail":950,"cat":1154,"soc":52.5,"hvV":240.4,"hvA":-26.6,"hvD":20,"tpms":[34,33.8,32.8,32.8]},{"rpm":0,"mph":53.4,"thr":17.6,"load":0,"cool":154.4,"oil":140,"iat":66.2,"map":87,"v":13.76,"stft":4.7,"ltft":-0.8,"rail":928,"cat":1182,"soc":53.5,"hvV":243.5,"hvA":-65.2,"hvD":40,"tpms":[34,33.8,32.8,33.4]},{"rpm":1907,"mph":54.7,"thr":14.1,"load":0,"cool":156.2,"oil":140,"iat":66.2,"map":101,"v":13.97,"maf":5.8,"stft":0,"ltft":0,"rail":872,"cat":1194,"soc":53.5,"hvV":243.5,"hvA":-65.2,"hvD":40,"tpms":[34,33.8,32.8,33.4]},{"rpm":1908,"mph":55.9,"thr":25.1,"load":48.2,"cool":154.4,"oil":140,"iat":66.2,"map":89,"v":13.87,"maf":13.6,"stft":-0.8,"ltft":-0.8,"rail":1020,"cat":1194,"soc":53.5,"hvV":243.5,"hvA":-65.2,"hvD":40,"tpms":[34,33.8,32.8,33.4]},{"rpm":699,"mph":52.8,"thr":16.1,"load":43.1,"cool":156.2,"oil":140,"iat":68,"map":91,"v":13.87,"maf":0.4,"stft":0,"ltft":0,"rail":1138,"cat":1194,"soc":53.5,"hvV":243.5,"hvA":-65.2,"hvD":40,"tpms":[34,33.8,32.8,33.4]},{"rpm":0,"mph":52.8,"thr":17.6,"load":0,"cool":156.2,"oil":144.1,"iat":66.2,"map":101,"v":13.76,"stft":0,"ltft":0,"rail":873,"cat":1188,"soc":54,"hvV":238.9,"hvA":-24.4,"hvD":20,"tpms":[34,34.2,32.8,33.4]},{"rpm":1823,"mph":52.8,"thr":25.9,"load":51,"cool":156.2,"oil":144.1,"iat":66.2,"map":90,"v":13.76,"maf":13.9,"stft":2.3,"ltft":-0.8,"rail":943,"cat":1184,"soc":54,"hvV":238.9,"hvA":-24.4,"hvD":20,"tpms":[34,34.2,32.8,33.4]},{"rpm":1783,"mph":51.6,"thr":25.5,"load":51.8,"cool":158,"oil":144.1,"iat":68,"map":90,"v":13.76,"maf":13.1,"stft":5.5,"ltft":-0.8,"rail":969,"cat":1189,"soc":54,"hvV":238.9,"hvA":-24.4,"hvD":20,"tpms":[34,34.2,32.8,33.4]},{"rpm":1840,"mph":53.4,"thr":28.6,"load":56.5,"cool":161.6,"oil":149.5,"iat":69.8,"map":90,"v":13.76,"maf":15.7,"stft":3.9,"ltft":-0.8,"rail":944,"cat":1189,"soc":58.5,"hvV":245.1,"hvA":-52.7,"hvD":20,"tpms":[34.4,34.6,32.8,33.4]},{"rpm":1962,"mph":57.2,"thr":26.7,"load":50.2,"cool":163.4,"oil":149.5,"iat":69.8,"map":89,"v":13.76,"maf":13.9,"stft":5.5,"ltft":-0.8,"rail":988,"cat":1198,"soc":58.5,"hvV":245.1,"hvA":-52.7,"hvD":20,"tpms":[34.4,34.6,32.8,33.4]},{"rpm":0,"mph":51.6,"thr":17.6,"load":0,"cool":167,"oil":149.5,"iat":69.8,"map":101,"v":13.87,"stft":0,"ltft":0,"rail":899,"cat":1200,"soc":58.5,"hvV":245.1,"hvA":-52.7,"hvD":20,"tpms":[34.4,34.6,32.8,33.4]},{"rpm":1868,"mph":54.1,"thr":27.5,"load":53.3,"cool":167,"oil":154.9,"iat":69.8,"map":89,"v":13.76,"maf":14.3,"stft":3.9,"ltft":-0.8,"rail":966,"cat":1228,"soc":59,"hvV":235.2,"hvA":21.9,"hvD":20,"tpms":[34.4,34.4,32.8,33.4]},{"rpm":0,"mph":47.2,"thr":17.6,"load":0,"cool":167,"oil":154.9,"iat":69.8,"map":101,"v":13.87,"stft":0,"ltft":0,"rail":1186,"cat":1228,"soc":59,"hvV":235.2,"hvA":21.9,"hvD":20,"tpms":[34.4,34.4,32.8,33.4]},{"rpm":0,"mph":41,"thr":17.6,"load":0,"cool":167,"oil":154.9,"iat":69.8,"map":101,"v":13.87,"stft":0,"ltft":0,"rail":1262,"cat":1215,"soc":59,"hvV":235.2,"hvA":21.9,"hvD":20,"tpms":[34.4,34.4,32.8,33.4]},{"rpm":0,"mph":31.1,"thr":17.6,"load":0,"cool":167,"oil":154.9,"iat":69.8,"map":81,"v":13.76,"stft":0,"ltft":0,"rail":1065,"cat":1215,"soc":59,"hvV":235.2,"hvA":21.9,"hvD":20,"tpms":[34.4,34.4,32.8,33.4]},{"rpm":0,"mph":19.3,"thr":17.6,"load":0,"cool":165.2,"oil":154.9,"iat":68,"map":101,"v":13.87,"stft":0,"ltft":0,"rail":869,"cat":1230,"soc":61.5,"hvV":238.1,"hvA":30,"hvD":20,"tpms":[34.4,34.4,33.2,33.4]},{"rpm":2379,"mph":28,"thr":28.6,"load":51.8,"cool":165.2,"oil":154.9,"iat":66.2,"map":87,"v":13.76,"maf":18.8,"stft":1.6,"ltft":-0.8,"rail":1037,"cat":1230,"soc":61.5,"hvV":238.1,"hvA":30,"hvD":20,"tpms":[34.4,34.4,33.2,33.4]},{"rpm":0,"mph":3.1,"thr":17.6,"load":0,"cool":167,"oil":154.9,"iat":66.2,"map":101,"v":13.76,"stft":0,"ltft":0,"rail":895,"cat":1257,"soc":62.5,"hvV":246.8,"hvA":-65.7,"hvD":20,"tpms":[34.4,34.6,33.2,34]},{"rpm":0,"mph":18,"thr":17.6,"load":0,"cool":167,"oil":154.9,"iat":64.4,"map":90,"v":13.56,"stft":-0.8,"ltft":-0.8,"rail":1001,"cat":1300,"soc":62.5,"hvV":246.8,"hvA":-65.7,"hvD":20,"tpms":[34.4,34.6,33.2,34]},{"rpm":0,"mph":26.1,"thr":17.6,"load":0,"cool":167,"oil":154.9,"iat":64.4,"map":101,"v":13.76,"stft":0,"ltft":0,"rail":799,"cat":1316,"soc":62.5,"hvV":246.8,"hvA":-65.7,"hvD":20,"tpms":[34.4,34.6,33.2,34]},{"rpm":0,"mph":25.5,"thr":17.6,"load":0,"cool":167,"oil":156.2,"iat":64.4,"map":101,"v":13.66,"stft":0,"ltft":0,"rail":880,"cat":1316,"soc":60,"hvV":239.6,"hvA":-6.5,"hvD":20,"tpms":[34.8,34.6,33.2,34]},{"rpm":0,"mph":11.8,"thr":17.6,"load":0,"cool":167,"oil":156.2,"iat":64.4,"map":101,"v":13.76,"stft":0,"ltft":0,"rail":951,"cat":1316,"soc":60,"hvV":239.6,"hvA":-6.5,"hvD":20,"tpms":[34.8,34.6,33.2,34]},{"rpm":0,"mph":22.4,"thr":17.6,"load":0,"cool":163.4,"oil":156.2,"iat":64.4,"map":90,"v":13.56,"stft":5.5,"ltft":-0.8,"rail":1144,"cat":1321,"soc":60,"hvV":239.6,"hvA":-6.5,"hvD":20,"tpms":[34.8,34.6,33.2,34]},{"rpm":0,"mph":14.9,"thr":17.6,"load":0,"cool":161.6,"oil":156.2,"iat":64.4,"map":101,"v":13.66,"stft":0,"ltft":0,"rail":914,"cat":1321,"soc":60,"hvV":239.6,"hvA":-6.5,"hvD":20,"tpms":[34.8,34.6,33.2,34]},{"rpm":0,"mph":7.5,"thr":17.6,"load":0,"cool":161.6,"oil":154.9,"iat":64.4,"map":101,"v":13.87,"stft":0,"ltft":0,"rail":1008,"cat":1321,"soc":61,"hvV":239.3,"hvA":-4.7,"hvD":20,"tpms":[34.8,34.6,33.2,34]},{"rpm":0,"mph":1.9,"thr":17.6,"load":0,"cool":161.6,"oil":154.9,"iat":64.4,"map":101,"v":13.87,"stft":0,"ltft":0,"rail":1053,"cat":1321,"soc":61,"hvV":239.3,"hvA":-4.7,"hvD":20,"tpms":[34.8,34.6,33.2,34]},{"rpm":0,"mph":0,"thr":17.6,"load":0,"cool":161.6,"oil":154.9,"iat":64.4,"map":101,"v":13.97,"stft":0,"ltft":0,"rail":1089,"cat":1321,"soc":61,"hvV":239.3,"hvA":-4.7,"hvD":20,"tpms":[34.8,34.6,33.2,34]},{"rpm":0,"mph":0,"thr":17.6,"load":0,"cool":158,"oil":152.2,"iat":62.6,"map":101,"v":13.8,"stft":0,"ltft":0,"rail":1137,"cat":1321,"soc":61,"hvV":239.7,"hvA":0,"hvD":20,"tpms":[34.8,34.6,33.2,34]}],"e350":[{"rpm":654,"mph":0,"thr":11.4,"load":20.8,"cool":141.8,"oil":126.9,"iat":42.8,"map":36,"v":14.72,"stft":1.6,"ltft":5.5,"cat":910,"atf":80.6},{"rpm":1128,"mph":7.5,"thr":11.8,"load":15.3,"cool":141.8,"oil":126.9,"iat":42.8,"map":48,"v":14.01,"stft":0,"ltft":6.3,"cat":910,"atf":80.6},{"rpm":1452,"mph":13,"thr":12.2,"load":11.4,"cool":143.6,"oil":126.9,"iat":42.8,"map":19,"v":14.77,"stft":-1.6,"ltft":6.3,"cat":954,"atf":80.6},{"rpm":1148,"mph":8.1,"thr":20.4,"load":29,"cool":143.6,"oil":128.3,"iat":42.8,"map":22,"v":14.72,"stft":-3.1,"ltft":6.3,"cat":954,"atf":80.6},{"rpm":2290,"mph":10.6,"thr":18.4,"load":79.6,"cool":145.4,"oil":128.3,"iat":42.8,"map":20,"v":14.7,"stft":1.6,"ltft":6.3,"cat":1114,"atf":80.6},{"rpm":1045,"mph":9.3,"thr":11.8,"load":13.3,"cool":149,"oil":128.3,"iat":41,"map":45,"v":13.87,"stft":5.5,"ltft":7,"cat":1114,"atf":80.6},{"rpm":1364,"mph":18,"thr":12.2,"load":14.1,"cool":150.8,"oil":133.7,"iat":42.8,"map":66,"v":13.95,"stft":0.8,"ltft":7,"cat":1142,"atf":84.2},{"rpm":1919,"mph":16.8,"thr":20,"load":44.7,"cool":152.6,"oil":133.7,"iat":42.8,"map":50,"v":13.98,"stft":1.6,"ltft":7,"cat":1142,"atf":84.2},{"rpm":1144,"mph":9.9,"thr":11.8,"load":12.9,"cool":154.4,"oil":133.7,"iat":42.8,"map":50,"v":13.92,"stft":1.6,"ltft":7.8,"cat":1142,"atf":84.2},{"rpm":1098,"mph":14.9,"thr":11.4,"load":12.9,"cool":156.2,"oil":133.7,"iat":42.8,"map":23,"v":14.64,"stft":-5.5,"ltft":6.3,"cat":1142,"atf":84.2},{"rpm":1312,"mph":33.6,"thr":16.9,"load":22,"cool":161.6,"oil":136.4,"iat":41,"map":59,"v":14.77,"stft":0,"ltft":7.8,"cat":1298,"atf":86},{"rpm":1050,"mph":31.1,"thr":11.4,"load":11.8,"cool":167,"oil":136.4,"iat":42.8,"map":19,"v":14.87,"stft":1.6,"ltft":7,"cat":1298,"atf":86},{"rpm":797,"mph":9.9,"thr":11.8,"load":14.5,"cool":167,"oil":136.4,"iat":42.8,"map":20,"v":14.7,"stft":-3.1,"ltft":7,"cat":1235,"atf":86},{"rpm":572,"mph":0,"thr":11.8,"load":27.1,"cool":167,"oil":143.1,"iat":42.8,"map":36,"v":14.49,"stft":1.6,"ltft":7,"cat":1235,"atf":87.8},{"rpm":572,"mph":0,"thr":11.8,"load":26.3,"cool":167,"oil":143.1,"iat":42.8,"map":36,"v":14.65,"stft":4.7,"ltft":7,"cat":1173,"atf":87.8},{"rpm":1751,"mph":12.4,"thr":19.6,"load":49.8,"cool":167,"oil":143.1,"iat":42.8,"map":54,"v":14.09,"stft":-0.8,"ltft":7.8,"cat":1173,"atf":87.8},{"rpm":1433,"mph":36.7,"thr":18.4,"load":49,"cool":168.8,"oil":145.8,"iat":42.8,"map":56,"v":14.89,"stft":-0.8,"ltft":7.8,"cat":1214,"atf":89.6},{"rpm":1175,"mph":36.7,"thr":16.5,"load":51.8,"cool":172.4,"oil":145.8,"iat":42.8,"map":78,"v":14.72,"stft":-0.8,"ltft":7.8,"cat":1214,"atf":89.6},{"rpm":1163,"mph":36.7,"thr":12.9,"load":22,"cool":176,"oil":145.8,"iat":42.8,"map":42,"v":14.7,"stft":2.3,"ltft":7.8,"cat":1186,"atf":89.6},{"rpm":1129,"mph":34.8,"thr":14.5,"load":32.9,"cool":177.8,"oil":151.2,"iat":42.8,"map":19,"v":14.91,"stft":-1.6,"ltft":7,"cat":1186,"atf":91.4},{"rpm":1145,"mph":40.4,"thr":14.5,"load":24.7,"cool":177.8,"oil":151.2,"iat":42.8,"map":66,"v":14.57,"stft":0.8,"ltft":7.8,"cat":1127,"atf":91.4},{"rpm":1159,"mph":41.6,"thr":11.8,"load":12.2,"cool":179.6,"oil":151.2,"iat":42.8,"map":19,"v":14.65,"stft":0.8,"ltft":7,"cat":1127,"atf":91.4},{"rpm":1197,"mph":43.5,"thr":12.2,"load":13.3,"cool":179.6,"oil":153.9,"iat":42.8,"map":42,"v":14.58,"stft":0.8,"ltft":7.8,"cat":1093,"atf":93.2},{"rpm":1134,"mph":40.4,"thr":11.8,"load":12.2,"cool":181.4,"oil":153.9,"iat":42.8,"map":19,"v":14.67,"stft":3.1,"ltft":7,"cat":1093,"atf":93.2},{"rpm":896,"mph":28.6,"thr":11,"load":12.2,"cool":183.2,"oil":153.9,"iat":42.8,"map":20,"v":14.64,"stft":3.9,"ltft":6.3,"cat":1053,"atf":93.2},{"rpm":1176,"mph":29.8,"thr":15.7,"load":37.6,"cool":183.2,"oil":158,"iat":42.8,"map":34,"v":14.75,"stft":-2.3,"ltft":7.8,"cat":1032,"atf":95},{"rpm":1182,"mph":29.8,"thr":11.4,"load":17.3,"cool":183.2,"oil":158,"iat":42.8,"map":31,"v":14.75,"stft":-0.8,"ltft":7,"cat":1032,"atf":95},{"rpm":1161,"mph":29.8,"thr":11.8,"load":11.8,"cool":183.2,"oil":158,"iat":42.8,"map":20,"v":14.84,"stft":-0.8,"ltft":7,"cat":1012,"atf":95},{"rpm":546,"mph":3.1,"thr":11.8,"load":29.4,"cool":183.2,"oil":160.7,"iat":42.8,"map":20,"v":14.61,"stft":-0.8,"ltft":6.3,"cat":1012,"atf":96.8},{"rpm":1884,"mph":13,"thr":18.8,"load":42.7,"cool":183.2,"oil":160.7,"iat":42.8,"map":60,"v":13.9,"stft":0.8,"ltft":7.8,"cat":991,"atf":96.8},{"rpm":1085,"mph":27.3,"thr":12.9,"load":25.1,"cool":185,"oil":160.7,"iat":42.8,"map":79,"v":13.86,"stft":0,"ltft":7.8,"cat":991,"atf":96.8},{"rpm":1177,"mph":29.8,"thr":17.3,"load":47.5,"cool":188.6,"oil":164.7,"iat":42.8,"map":47,"v":14.91,"stft":-1.6,"ltft":7.8,"cat":1071,"atf":96.8},{"rpm":1161,"mph":29.8,"thr":12.2,"load":12.9,"cool":188.6,"oil":164.7,"iat":42.8,"map":64,"v":14.84,"stft":-2.3,"ltft":7.8,"cat":1071,"atf":96.8},{"rpm":1178,"mph":24.2,"thr":11.8,"load":11,"cool":188.6,"oil":164.7,"iat":42.8,"map":20,"v":14.94,"stft":-2.3,"ltft":7,"cat":1047,"atf":96.8},{"rpm":1281,"mph":24.2,"thr":25.5,"load":78.8,"cool":188.6,"oil":164.7,"iat":42.8,"map":92,"v":14.53,"stft":3.9,"ltft":10.2,"cat":1047,"atf":96.8},{"rpm":779,"mph":8.7,"thr":11.4,"load":16.5,"cool":190.4,"oil":167.4,"iat":42.8,"map":20,"v":14.69,"stft":-3.1,"ltft":6.3,"cat":1088,"atf":98.6},{"rpm":1532,"mph":19.9,"thr":20,"load":54.1,"cool":192.2,"oil":167.4,"iat":42.8,"map":69,"v":13.95,"stft":1.6,"ltft":7.8,"cat":1088,"atf":98.6},{"rpm":1612,"mph":29.8,"thr":17.6,"load":20,"cool":192.2,"oil":167.4,"iat":42.8,"map":67,"v":14.61,"stft":-0.8,"ltft":7.8,"cat":1151,"atf":98.6},{"rpm":1132,"mph":30.4,"thr":13.3,"load":17.6,"cool":199.4,"oil":171.5,"iat":42.8,"map":23,"v":14.75,"stft":-0.8,"ltft":7,"cat":1151,"atf":100.4},{"rpm":962,"mph":30.4,"thr":11.4,"load":12.9,"cool":199.4,"oil":171.5,"iat":44.6,"map":26,"v":14.68,"stft":-3.9,"ltft":7.8,"cat":1126,"atf":100.4},{"rpm":1090,"mph":19.9,"thr":11.4,"load":12.5,"cool":199.4,"oil":171.5,"iat":44.6,"map":19,"v":14.7,"stft":3.1,"ltft":7,"cat":1126,"atf":100.4},{"rpm":1416,"mph":18.6,"thr":12.2,"load":12.9,"cool":199.4,"oil":174.2,"iat":44.6,"map":61,"v":14.21,"stft":-1.6,"ltft":7.8,"cat":1080,"atf":100.4},{"rpm":1916,"mph":15.5,"thr":20.4,"load":46.3,"cool":199.4,"oil":174.2,"iat":44.6,"map":24,"v":14.47,"stft":-0.8,"ltft":7,"cat":1080,"atf":100.4},{"rpm":2026,"mph":27.3,"thr":22.7,"load":54.9,"cool":199.4,"oil":174.2,"iat":42.8,"map":73,"v":14.8,"stft":1.6,"ltft":7.8,"cat":1113,"atf":100.4},{"rpm":1397,"mph":42.9,"thr":16.5,"load":22,"cool":201.2,"oil":178.2,"iat":41,"map":54,"v":14.91,"stft":3.1,"ltft":7.8,"cat":1113,"atf":102.2},{"rpm":1288,"mph":39.8,"thr":15.7,"load":36.5,"cool":206.6,"oil":178.2,"iat":42.8,"map":36,"v":14.87,"stft":6.3,"ltft":7,"cat":1293,"atf":102.2},{"rpm":1271,"mph":39.8,"thr":12.9,"load":16.9,"cool":208.4,"oil":178.2,"iat":42.8,"map":58,"v":14.7,"stft":0.8,"ltft":7.8,"cat":1293,"atf":102.2},{"rpm":1173,"mph":29.8,"thr":11.8,"load":11.8,"cool":208.4,"oil":182.3,"iat":44.6,"map":20,"v":14.87,"stft":2.3,"ltft":6.3,"cat":1214,"atf":102.2},{"rpm":1048,"mph":19.3,"thr":14.9,"load":47.8,"cool":208.4,"oil":182.3,"iat":44.6,"map":21,"v":14.89,"stft":3.1,"ltft":6.3,"cat":1214,"atf":102.2},{"rpm":1351,"mph":34.8,"thr":13.7,"load":23.1,"cool":208.4,"oil":182.3,"iat":42.8,"map":87,"v":14.66,"stft":1.6,"ltft":7.8,"cat":1154,"atf":102.2},{"rpm":1263,"mph":32.3,"thr":16.1,"load":50.6,"cool":210.2,"oil":186.3,"iat":42.8,"map":24,"v":14.53,"stft":3.1,"ltft":7,"cat":1173,"atf":105.8},{"rpm":1773,"mph":23.6,"thr":12.5,"load":14.1,"cool":210.2,"oil":186.3,"iat":44.6,"map":42,"v":14.69,"stft":-5.5,"ltft":7.8,"cat":1173,"atf":105.8},{"rpm":1313,"mph":23.6,"thr":13.3,"load":22.4,"cool":206.6,"oil":186.3,"iat":44.6,"map":21,"v":14.46,"stft":3.9,"ltft":7,"cat":1140,"atf":105.8},{"rpm":2404,"mph":32.3,"thr":16.5,"load":36.1,"cool":204.8,"oil":189,"iat":44.6,"map":57,"v":14.35,"stft":-2.3,"ltft":7,"cat":1140,"atf":105.8},{"rpm":912,"mph":23.6,"thr":11,"load":12.2,"cool":204.8,"oil":189,"iat":44.6,"map":20,"v":14.8,"stft":0,"ltft":6.3,"cat":1197,"atf":105.8},{"rpm":1610,"mph":21.7,"thr":22,"load":50.6,"cool":204.8,"oil":189,"iat":44.6,"map":49,"v":14.82,"stft":0,"ltft":7,"cat":1197,"atf":105.8},{"rpm":1500,"mph":28.6,"thr":18.4,"load":22.4,"cool":204.8,"oil":190.4,"iat":42.8,"map":62,"v":14.87,"stft":0.8,"ltft":7.8,"cat":1168,"atf":107.6},{"rpm":908,"mph":21.1,"thr":11.8,"load":12.5,"cool":204.8,"oil":190.4,"iat":44.6,"map":20,"v":14.59,"stft":-3.9,"ltft":6.3,"cat":1168,"atf":107.6},{"rpm":582,"mph":0,"thr":11.8,"load":27.1,"cool":206.6,"oil":190.4,"iat":44.6,"map":38,"v":14.7,"stft":2.3,"ltft":7,"cat":1141,"atf":107.6},{"rpm":586,"mph":0,"thr":11.8,"load":26.7,"cool":206.6,"oil":190.4,"iat":46.4,"map":37,"v":14.7,"stft":5.5,"ltft":7,"cat":1141,"atf":107.6},{"rpm":568,"mph":0,"thr":11.8,"load":26.7,"cool":206.6,"oil":191.7,"iat":46.4,"map":37,"v":14.65,"stft":4.7,"ltft":7,"cat":1096,"atf":107.6},{"rpm":564,"mph":0,"thr":11.8,"load":26.7,"cool":206.6,"oil":191.7,"iat":46.4,"map":36,"v":14.8,"stft":5.5,"ltft":7,"cat":1096,"atf":107.6},{"rpm":576,"mph":0,"thr":11.8,"load":25.9,"cool":206.6,"oil":191.7,"iat":46.4,"map":37,"v":14.96,"stft":2.3,"ltft":7,"cat":1054,"atf":107.6},{"rpm":2095,"mph":14.9,"thr":23.5,"load":63.9,"cool":206.6,"oil":191.7,"iat":48.2,"map":69,"v":13.83,"stft":-0.8,"ltft":7.8,"cat":1054,"atf":107.6},{"rpm":1241,"mph":31.7,"thr":16.9,"load":51.8,"cool":206.6,"oil":191.7,"iat":46.4,"map":88,"v":14.44,"stft":1.6,"ltft":7.8,"cat":1170,"atf":107.6},{"rpm":1350,"mph":34.8,"thr":18.8,"load":61.6,"cool":210.2,"oil":191.7,"iat":46.4,"map":64,"v":14.94,"stft":-3.1,"ltft":7.8,"cat":1170,"atf":107.6},{"rpm":1516,"mph":38.5,"thr":13.3,"load":38.8,"cool":210.2,"oil":193.1,"iat":46.4,"map":71,"v":14.91,"stft":0.8,"ltft":7.8,"cat":1197,"atf":107.6},{"rpm":1276,"mph":32.9,"thr":10.6,"load":32.2,"cool":210.2,"oil":193.1,"iat":46.4,"map":57,"v":14.82,"stft":-3.9,"ltft":7.8,"cat":1197,"atf":107.6},{"rpm":796,"mph":6.8,"thr":12.2,"load":16.1,"cool":208.4,"oil":193.1,"iat":50,"map":38,"v":14.75,"stft":-0.8,"ltft":7,"cat":1171,"atf":107.6},{"rpm":564,"mph":0,"thr":11.8,"load":25.9,"cool":208.4,"oil":194.4,"iat":50,"map":36,"v":14.49,"stft":-3.1,"ltft":7,"cat":1171,"atf":109.4},{"rpm":1530,"mph":28.6,"thr":19.6,"load":56.9,"cool":206.6,"oil":194.4,"iat":48.2,"map":82,"v":14.8,"stft":-5.5,"ltft":7.8,"cat":1124,"atf":109.4},{"rpm":1432,"mph":37.3,"thr":18.8,"load":42.7,"cool":206.6,"oil":194.4,"iat":46.4,"map":86,"v":14.96,"stft":-1.6,"ltft":7.8,"cat":1124,"atf":109.4},{"rpm":1306,"mph":33.6,"thr":12.2,"load":13.3,"cool":206.6,"oil":195.8,"iat":50,"map":42,"v":14.8,"stft":3.1,"ltft":7.8,"cat":1230,"atf":111.2},{"rpm":1203,"mph":37.9,"thr":15.3,"load":41.2,"cool":206.6,"oil":195.8,"iat":50,"map":22,"v":14.82,"stft":-0.8,"ltft":7.8,"cat":1230,"atf":111.2},{"rpm":1150,"mph":42.9,"thr":12.2,"load":16.5,"cool":208.4,"oil":195.8,"iat":50,"map":60,"v":14.56,"stft":-3.1,"ltft":7.8,"cat":1169,"atf":111.2},{"rpm":1180,"mph":37.3,"thr":10.6,"load":25.5,"cool":208.4,"oil":195.8,"iat":50,"map":21,"v":14.87,"stft":0.8,"ltft":7.8,"cat":1143,"atf":111.2},{"rpm":1345,"mph":22.4,"thr":20.8,"load":54.1,"cool":206.6,"oil":195.8,"iat":51.8,"map":19,"v":14.44,"stft":-2.3,"ltft":7.8,"cat":1143,"atf":111.2},{"rpm":1132,"mph":21.1,"thr":11.4,"load":12.5,"cool":206.6,"oil":195.8,"iat":50,"map":20,"v":14.82,"stft":-0.8,"ltft":7,"cat":1128,"atf":111.2},{"rpm":1250,"mph":23.6,"thr":12.2,"load":12.5,"cool":206.6,"oil":197.1,"iat":50,"map":71,"v":13.94,"stft":0,"ltft":7.8,"cat":1128,"atf":113},{"rpm":770,"mph":8.7,"thr":11.4,"load":16.1,"cool":204.8,"oil":197.1,"iat":50,"map":21,"v":14.65,"stft":1.6,"ltft":7.8,"cat":1159,"atf":113},{"rpm":1701,"mph":12.4,"thr":10.2,"load":19.6,"cool":204.8,"oil":197.1,"iat":51.8,"map":28,"v":14.8,"stft":1.6,"ltft":7,"cat":1159,"atf":113},{"rpm":914,"mph":9.3,"thr":11,"load":13.3,"cool":204.8,"oil":197.1,"iat":51.8,"map":21,"v":14.84,"stft":3.1,"ltft":7.8,"cat":1129,"atf":113},{"rpm":1126,"mph":14.9,"thr":11.8,"load":12.2,"cool":206.6,"oil":197.1,"iat":50,"map":20,"v":14.84,"stft":-3.1,"ltft":7.8,"cat":1129,"atf":113},{"rpm":680,"mph":5,"thr":11.4,"load":19.2,"cool":206.6,"oil":197.1,"iat":51.8,"map":26,"v":14.84,"stft":-0.8,"ltft":7,"cat":1107,"atf":113},{"rpm":1244,"mph":6.2,"thr":23.5,"load":63.5,"cool":208.4,"oil":197.1,"iat":51.8,"map":54,"v":14.28,"stft":3.1,"ltft":7.8,"cat":1107,"atf":113},{"rpm":1526,"mph":20.5,"thr":12.2,"load":11,"cool":206.6,"oil":197.1,"iat":51.8,"map":20,"v":14.65,"stft":1.6,"ltft":7.8,"cat":1090,"atf":113},{"rpm":1772,"mph":15.5,"thr":12.5,"load":12.2,"cool":206.6,"oil":197.1,"iat":53.6,"map":19,"v":14.57,"stft":-2.3,"ltft":7.8,"cat":1090,"atf":113},{"rpm":1241,"mph":9.3,"thr":11.4,"load":17.6,"cool":206.6,"oil":197.1,"iat":53.6,"map":20,"v":14.59,"stft":-0.8,"ltft":7.8,"cat":1077,"atf":113},{"rpm":803,"mph":2.5,"thr":12.9,"load":23.1,"cool":206.6,"oil":197.1,"iat":55.4,"map":45,"v":13.8,"stft":-3.1,"ltft":7.8,"cat":1077,"atf":113},{"rpm":843,"mph":1.2,"thr":11.4,"load":27.8,"cool":208.4,"oil":197.1,"iat":55.4,"map":36,"v":14.26,"stft":-0.8,"ltft":7,"cat":1047,"atf":113}]};
+
+    // Realistic street-to-highway fallback generator for cars without an embedded real log yet
+    function buildStreetSample(car) {
+      const waypoints = [
+        { mph: 0, rpm: 700, thr: 11, load: 17, maf: 3.1, map: 31, cool: 168, oil: 162 },
+        { mph: 16, rpm: 2250, thr: 36, load: 56, maf: 18.2, map: 66, cool: 174, oil: 168 },
+        { mph: 32, rpm: 2480, thr: 38, load: 60, maf: 22.4, map: 71, cool: 180, oil: 175 },
+        { mph: 38, rpm: 1680, thr: 20, load: 32, maf: 10.6, map: 45, cool: 186, oil: 181 },
+        { mph: 36, rpm: 1610, thr: 18, load: 29, maf: 9.4, map: 43, cool: 189, oil: 185 },
+        { mph: 14, rpm: 1050, thr: 11, load: 16, maf: 4.0, map: 28, cool: 191, oil: 187 },
+        { mph: 0, rpm: 690, thr: 11, load: 16, maf: 3.0, map: 30, cool: 192, oil: 189 },
+        { mph: 24, rpm: 2950, thr: 54, load: 79, maf: 33.8, map: 88, cool: 194, oil: 192 },
+        { mph: 51, rpm: 3320, thr: 58, load: 84, maf: 41.0, map: 93, cool: 196, oil: 196 },
+        { mph: 65, rpm: 2150, thr: 27, load: 43, maf: 19.2, map: 57, cool: 195, oil: 199 },
+        { mph: 64, rpm: 2100, thr: 25, load: 40, maf: 18.0, map: 55, cool: 194, oil: 200 },
+        { mph: 38, rpm: 1450, thr: 14, load: 22, maf: 6.4, map: 34, cool: 193, oil: 198 }
+      ];
+      const out = [];
+      for (let i = 0; i < 72; i++) {
+        const seg = Math.floor(i / 6) % waypoints.length;
+        const nxt = (seg + 1) % waypoints.length;
+        const f = (i % 6) / 6;
+        const a = waypoints[seg], b = waypoints[nxt];
+        const L = (x, y) => x + (y - x) * f;
+        out.push({
+          rpm: Math.round(L(a.rpm, b.rpm)),
+          mph: +L(a.mph, b.mph).toFixed(1),
+          thr: +L(a.thr, b.thr).toFixed(1),
+          load: +L(a.load, b.load).toFixed(1),
+          cool: +L(a.cool, b.cool).toFixed(1),
+          oil: +L(a.oil, b.oil).toFixed(1),
+          iat: 62.5,
+          map: Math.round(L(a.map, b.map)),
+          v: +(14.12 + (i % 4) * 0.04).toFixed(2),
+          maf: +L(a.maf, b.maf).toFixed(1),
+          stft: +(((i % 5) - 2) * 0.7).toFixed(1),
+          ltft: car === 'legacy' ? 1.4 : 0.6,
+          rail: car === 'crv' ? Math.round(620 + L(a.load, b.load) * 14) : null,
+          cat: Math.round(980 + L(a.load, b.load) * 3.5),
+          atf: car === 'legacy' ? +(158 + (i * 0.35)).toFixed(1) : +(148 + (i * 0.3)).toFixed(1),
+          tpms: car === 'legacy' ? [33.2, 33.4, 32.1, 32.4] : null
+        });
+      }
+      return out;
+    }
+
+    const FLEET = {
+      elantra: {
+        id: 'elantra', name: '2024 Hyundai Elantra Hybrid Limited', vin: 'KMHLN4DJ2RU000101',
+        engine: '1.6L Hybrid • 6-Speed DCT', disp: 1.6, loss: 15, redline: 6300, weight: 3069, hybrid: true,
+        sourceLabel: 'Real Anonymized Drive Log (1,001 rows)',
+        frames: REAL_SAMPLES.elantra,
+        ecus: [
+          { hdr: '7E0', name: 'Engine (ECM)', bus: 'Powertrain', part: '391B103BM0', signals: ['Coolant Temp', 'Engine Oil Temp', 'Fuel Rail Pressure', '12V IBS SOH (92%)', 'LTFT (-0.3%)'] },
+          { hdr: '7E1', name: '6-Speed DCT (TCM)', bus: 'Powertrain', part: '954412BFF0', signals: ['Engaged Gear', 'Commanded Gear', 'Brake Pedal Switch'] },
+          { hdr: '7E2', name: 'Hybrid Control (HPCM)', bus: 'Hybrid', part: '36600-2BBG1', signals: ['EV Mode Status', 'Torque Split', '12V DC-DC Rail'] },
+          { hdr: '7E3', name: 'Drive Motor (DMCM)', bus: 'Hybrid', part: '366002BBG1', signals: ['Electric Motor RPM', 'Inverter Cap Voltage'] },
+          { hdr: '7E4', name: 'HV Battery (BECM)', bus: 'Battery', part: '37501BY100', signals: ['HV Pack SOC %', 'Pack Voltage & Amps', 'Cell Delta (<=20mV)', 'Isolation Resistance (1,250 kΩ)'] },
+          { hdr: '7E7', name: 'Electronic Brake (EBB)', bus: 'Chassis', part: '58500BY150', signals: ['4-Wheel Speeds', 'Steering Angle', 'Brake Pressure'] },
+          { hdr: '7A0', name: 'TPMS Module', bus: 'Chassis', part: '954A0BY071', signals: ['FL/FR/RL/RR Tire PSI', '4-Wheel Tire Temps'] },
+          { hdr: '770', name: 'Body Control (BCM)', bus: 'Body', part: '919S2BY721', signals: ['Doors & Trunk', 'Handbrake', 'Seatbelts & Locks'] },
+          { hdr: '7C6', name: 'Instrument Cluster', bus: 'Body', part: '94093BY000', signals: ['Odometer', 'Dash Indicators'] },
+          { hdr: '7D0', name: 'ADAS / Safety Camera', bus: 'ADAS', part: '99110AA500', signals: ['Lane Centering Status', 'Forward Collision'] }
+        ],
+        trendNote: 'Steady vs. previous drive: 12V charging (+0.02V), LTFT (-0.3% vs -0.4%), HV cell balance (avg 18 mV vs 20 mV).'
+      },
+      e350: {
+        id: 'e350', name: '2016 Mercedes-Benz E350 4Matic', vin: 'WDDHF8JB2GB000202',
+        engine: '3.5L V6 M276 • 7G-Tronic AWD', disp: 3.5, loss: 18, redline: 6600, weight: 4100, hybrid: false,
+        sourceLabel: 'Real Anonymized Drive Log (706 rows)',
+        frames: REAL_SAMPLES.e350,
+        ecus: [
+          { hdr: '7E0', name: 'Engine (M276 ECM)', bus: 'Powertrain', part: '2769011200', signals: ['Coolant Temp', 'Engine Oil Temp (127–197°F)', 'Fuel Rail (2,166–2,208 psi)', 'LTFT (+7.3% Watch)'] },
+          { hdr: '7E1', name: '7G-Tronic (TCM)', bus: 'Powertrain', part: '0009025323', signals: ['7G-Tronic ATF Temp (81–113°F)', 'Torque Converter Slip', 'Gear Status'] },
+          { hdr: '7E3', name: 'Fuel Pump Control (FPCM / N118)', bus: 'Powertrain', part: '0009012100', signals: ['Low-Pressure Fuel Control', 'Pump Duty Cycle'] },
+          { hdr: '7E5', name: 'Aux / SAM Gateway', bus: 'Body', part: '2129004411', signals: ['Aux Battery Voltage', 'Body Gateway Status'] },
+          { hdr: '7E7', name: 'ESP / ABS Brake', bus: 'Chassis', part: '2124310912', signals: ['4Matic Wheel Speeds', 'Stability Control'] }
+        ],
+        trendNote: 'Multi-drive watch: Avg LTFT shifted +6.4% (48°F) -> +7.3% (37°F) with higher idle bias (+8.9%) — drops under heavy load (fuel pump ruled out; monitor MAF/PCV hoses).'
+      },
+      legacy: {
+        id: 'legacy', name: '2015 Subaru Legacy 2.5i Limited', vin: '4S3BNAN67F3000303',
+        engine: '2.5L FB25 Boxer • TR580 CVT AWD', disp: 2.5, loss: 18, redline: 6200, weight: 3560, hybrid: false,
+        sourceLabel: 'Simulated Fleet Preview Profile',
+        frames: buildStreetSample('legacy'),
+        ecus: [
+          { hdr: '7E0', name: 'Engine (FB25 ECM)', bus: 'Powertrain', part: '22765AF410', signals: ['Coolant Temp', 'Fuel Trims', 'MAF Voltage'] },
+          { hdr: '7E1', name: 'TR580 CVT (TCM)', bus: 'Powertrain', part: '31036AA620', signals: ['CVT Fluid Temp (target 158–195°F)', 'Line Pressure'] },
+          { hdr: '753', name: 'Subaru TPMS', bus: 'Chassis', part: '28203AL01A', signals: ['4-Wheel Tire Pressures'] },
+          { hdr: '746', name: 'EPS / VDC Stability', bus: 'Chassis', part: '34710AL020', signals: ['Steering Angle', 'AWD Stability'] }
+        ],
+        trendNote: 'Baseline profile ready — first real drive will lock in TR580 CVT thermal and TPMS baselines.'
+      },
+      crv: {
+        id: 'crv', name: '2015 Honda CR-V EX-L', vin: '2HKRM4H75FH000404',
+        engine: '2.4L K24W9 Earth Dreams • CVT', disp: 2.4, loss: 16, redline: 6800, weight: 3545, hybrid: false,
+        sourceLabel: 'Simulated Fleet Preview Profile',
+        frames: buildStreetSample('crv'),
+        ecus: [
+          { hdr: '7E0', name: 'Engine (K24W9 ECM)', bus: 'Powertrain', part: '37820-5LA-A54', signals: ['Direct Injection Fuel Rail', 'Coolant Temp', 'Fuel Trims'] },
+          { hdr: '7E1', name: 'Honda CVT (TCM)', bus: 'Powertrain', part: '28100-5LJ-A03', signals: ['CVT Fluid Temp', 'Pulley Ratio'] },
+          { hdr: '7E7', name: 'ABS / VSA Module', bus: 'Chassis', part: '57110-T1W-A12', signals: ['4-Wheel Speeds', 'VSA Status'] },
+          { hdr: '7C6', name: 'Gauge / Body Control', bus: 'Body', part: '78100-T1W-A11', signals: ['Odometer', 'Body Indicators'] }
+        ],
+        trendNote: 'Baseline profile ready — first real drive will calibrate Honda CVT & direct-injection fuel baselines.'
+      }
+    };
+
+    const appState = {
+      carId: 'elantra',
+      view: 'home',
+      units: 'imperial',
+      idx: 0,
+      paused: false,
+      speed: 2,
+      timer: null,
+      activeChannels: new Set(['rpm', 'mph', 'thr']),
+      history: [],
+      chart: null
+    };
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      clearTimeout(showToast._t);
+      showToast._t = setTimeout(() => el.classList.add('hidden'), 2800);
+    }
+
+    function fmtTemp(f) {
+      if (f == null) return '--';
+      return appState.units === 'imperial' ? `${Number(f).toFixed(0)} °F` : `${((Number(f) - 32) * 5 / 9).toFixed(0)} °C`;
+    }
+    function fmtSpeed(mph) {
+      if (mph == null) return 0;
+      return appState.units === 'imperial' ? Math.round(mph) : Math.round(mph * 1.60934);
+    }
+
+    function computePower(pt, car) {
+      if (!pt.rpm || pt.rpm <= 350) return { hp: 0, tq: 0, ve: 0 };
+      const loss = car.loss / 100;
+      const mafHp = (pt.maf != null && pt.maf > 0.5) ? pt.maf * 1.25 : 0;
+      const loadHp = ((pt.load / 100) * (car.disp * 78) * pt.rpm) / 5252;
+      const hp = Math.max(0, (mafHp > 0 ? mafHp : loadHp) * (1 - loss));
+      const tq = Math.max(0, (hp * 5252) / pt.rpm);
+      let ve = null;
+      if (pt.rpm > 800 && pt.maf != null && pt.maf > 0.5) {
+        const iatK = ((pt.iat - 32) * 5 / 9) + 273.15;
+        const airDens = ((pt.map || 101) * 28.97) / (8.314 * iatK);
+        const theo = (pt.rpm / 120) * car.disp * airDens;
+        ve = theo > 0 ? Math.min(108, Math.max(12, (pt.maf / theo) * 100)) : null;
+      }
+      return { hp: Math.round(hp), tq: Math.round(tq), ve: ve != null ? Math.round(ve) : null };
+    }
+
+    function switchView(v) {
+      appState.view = v;
+      document.querySelectorAll('.view-panel').forEach(p => p.classList.toggle('hidden', p.id !== `view-${v}`));
+      document.querySelectorAll('.nav-btn').forEach(b => b.classList.toggle('active', b.dataset.view === v));
+      if (v === 'live' && appState.chart) appState.chart.resize();
+    }
+
+    function selectCar(carId) {
+      appState.carId = carId;
+      appState.idx = 0;
+      appState.history = [];
+      document.querySelectorAll('.car-pill').forEach(b => b.classList.toggle('active', b.dataset.car === carId));
+      const car = FLEET[carId];
+      document.getElementById('scrubber').max = String(car.frames.length - 1);
+      document.getElementById('scrubber').value = '0';
+      document.getElementById('headerSub').textContent = `${car.name} • ${car.sourceLabel}`;
+      document.getElementById('replayDataSource').textContent = car.sourceLabel;
+      document.getElementById('homeCarName').textContent = car.name;
+      document.getElementById('homeVinLine').textContent = `Sample VIN: ${car.vin} • ${car.engine}`;
+      document.getElementById('homeEcuCount').textContent = String(car.ecus.length);
+      document.getElementById('topoCountBadge').textContent = `${car.ecus.length} ECUs Online`;
+      document.getElementById('hvBmsCard').classList.toggle('hidden', !car.hybrid);
+      document.getElementById('topoInspector').classList.add('hidden');
+      renderTopology();
+      renderHealthSummary();
+      renderFleetCards();
+      renderFrame(0);
+    }
+
+    function renderTopology() {
+      const car = FLEET[appState.carId];
+      const byBus = {};
+      car.ecus.forEach(e => { (byBus[e.bus] = byBus[e.bus] || []).push(e); });
+      const box = document.getElementById('topoTreeContainer');
+      box.innerHTML = Object.entries(byBus).map(([bus, ecus]) => `
+        <div class="border-l-2 border-cyan-500/40 pl-3.5 space-y-2">
+          <div class="text-[11px] font-bold uppercase tracking-wider text-cyan-400">${bus} Bus (${ecus.length})</div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+            ${ecus.map(e => `
+              <button type="button" data-ecu="${e.hdr}" class="ecu-card text-left rounded-xl bg-slate-900/90 hover:bg-slate-800/90 border border-emerald-500/35 hover:border-cyan-400 p-3.5 transition space-y-1">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="font-mono text-xs font-bold text-white"><span class="inline-block w-2 h-2 rounded-full bg-emerald-400 mr-1.5"></span>${e.hdr}</span>
+                  <span class="text-[10px] font-semibold text-emerald-300">ONLINE OK ›</span>
+                </div>
+                <div class="text-sm font-bold text-white">${e.name}</div>
+                <div class="text-[11px] font-mono text-slate-400">Part: ${e.part} • ${e.signals.length} signals</div>
+              </button>
+            `).join('')}
+          </div>
+        </div>
+      `).join('');
+
+      box.querySelectorAll('.ecu-card').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const ecu = car.ecus.find(x => x.hdr === btn.dataset.ecu);
+          if (!ecu) return;
+          const insp = document.getElementById('topoInspector');
+          insp.classList.remove('hidden');
+          document.getElementById('inspHdrBus').textContent = `${ecu.hdr} • ${ecu.bus} Bus`;
+          document.getElementById('inspName').textContent = ecu.name;
+          document.getElementById('inspPart').textContent = `OEM Part / SW: ${ecu.part}`;
+          const resBox = document.getElementById('inspUdsResult');
+          resBox.classList.add('hidden');
+          document.getElementById('inspSignalsGrid').innerHTML = ecu.signals.map(s => `
+            <div class="rounded-xl bg-slate-950/80 border border-slate-800 p-2.5">
+              <div class="text-[10px] text-slate-400 uppercase">Decoded UDS Signal</div>
+              <div class="text-xs font-semibold text-cyan-200 mt-0.5">${s}</div>
+            </div>
+          `).join('');
+          insp.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        });
+      });
+    }
+
+    function calcDriveStats(car) {
+      const f = car.frames;
+      const stat = (k) => {
+        const vals = f.map(x => x[k]).filter(v => typeof v === 'number');
+        if (!vals.length) return null;
+        return { min: Math.min(...vals), max: Math.max(...vals), avg: vals.reduce((a, b) => a + b, 0) / vals.length };
+      };
+      return {
+        v: stat('v'), cool: stat('cool'), oil: stat('oil'), ltft: stat('ltft'), stft: stat('stft'),
+        rail: stat('rail'), soc: stat('soc'), hvV: stat('hvV'), hvD: stat('hvD'), atf: stat('atf'), cat: stat('cat')
+      };
+    }
+
+    function renderHealthSummary() {
+      const car = FLEET[appState.carId];
+      const s = calcDriveStats(car);
+      const isWatch = s.ltft && Math.abs(s.ltft.avg) >= 6.0;
+      const titleEl = document.getElementById('diagVerdictTitle');
+      titleEl.textContent = isWatch ? 'Watch — Mild Fuel Trim Trend Flagged' : 'Healthy — All Systems Normal';
+      titleEl.className = `text-lg sm:text-xl font-extrabold mt-0.5 ${isWatch ? 'text-amber-300' : 'text-emerald-400'}`;
+      document.getElementById('diagSensorCount').textContent = car.id === 'elantra' ? '47' : (car.id === 'e350' ? '29' : '24');
+
+      const items = [];
+      if (isWatch) {
+        items.push(`<div class="rounded-xl bg-amber-500/15 border border-amber-500/40 p-3.5 text-amber-200"><strong>⚡ Fuel Trim Watch (LTFT):</strong> Averaging <strong>+${s.ltft.avg.toFixed(1)}%</strong> (${s.ltft.min.toFixed(1)}% to +${s.ltft.max.toFixed(1)}%). Still well below Check Engine threshold (+15–20%); drops under heavy load (fuel pump healthy at ${Math.round(s.rail?.avg || 2180)} psi).</div>`);
+      } else if (s.ltft) {
+        items.push(`<div class="rounded-xl bg-emerald-500/10 border border-emerald-500/30 p-3.5 text-emerald-200"><strong>✓ Fuel Mixture:</strong> Long-Term Fuel Trim avg <strong>${s.ltft.avg >= 0 ? '+' : ''}${s.ltft.avg.toFixed(1)}%</strong> — right on stoichiometric target (spec ±8%).</div>`);
+      }
+      items.push(`<div class="rounded-xl bg-emerald-500/10 border border-emerald-500/30 p-3.5 text-emerald-200"><strong>✓ Fault Codes &amp; Misfires:</strong> 0 active, pending, or permanent fault codes; Mode 06 ignition monitors clean.</div>`);
+      if (s.v) items.push(`<div class="rounded-xl bg-emerald-500/10 border border-emerald-500/30 p-3.5 text-emerald-200"><strong>✓ 12V Charging System:</strong> ${s.v.min.toFixed(2)} – ${s.v.max.toFixed(2)} V (avg ${s.v.avg.toFixed(2)} V) — healthy charging rail.</div>`);
+      if (s.cool) items.push(`<div class="rounded-xl bg-emerald-500/10 border border-emerald-500/30 p-3.5 text-emerald-200"><strong>✓ Thermal Management:</strong> Coolant peak ${fmtTemp(s.cool.max)}${s.oil ? ` • Engine Oil peak ${fmtTemp(s.oil.max)}` : ''}${s.atf ? ` • Transmission ATF ${fmtTemp(s.atf.min)} → ${fmtTemp(s.atf.max)}` : ''}.</div>`);
+      if (s.soc) items.push(`<div class="rounded-xl bg-emerald-500/10 border border-emerald-500/30 p-3.5 text-emerald-200"><strong>✓ Hybrid High-Voltage Pack:</strong> ${s.soc.min.toFixed(0)}–${s.soc.max.toFixed(0)}% SOC • ${s.hvV.min.toFixed(0)}–${s.hvV.max.toFixed(0)} V • avg ${Math.round(s.hvD.avg)} mV cell delta (healthy &lt;= 40 mV) • Isolation 1,250 kΩ.</div>`);
+      items.push(`<div class="rounded-xl bg-slate-900/90 border border-slate-800 p-3.5 text-slate-300"><strong>Trend vs. Previous Drive:</strong> ${car.trendNote}</div>`);
+      document.getElementById('diagFindingsList').innerHTML = items.join('');
+
+      const monitors = ['Misfire', 'Fuel System', 'Components', 'Catalyst', 'EVAP', 'O2 Sensor', 'O2 Heater', 'EGR / VVT'];
+      document.getElementById('diagRawMonitors').innerHTML = monitors.map(m => `
+        <div class="rounded-xl bg-slate-900/90 border border-emerald-500/35 p-2.5 flex items-center justify-between">
+          <span class="text-slate-200">${m}</span>
+          <span class="font-mono font-bold text-[10px] text-emerald-300">READY</span>
+        </div>
+      `).join('');
+    }
+
+    function renderFleetCards() {
+      document.getElementById('fleetCardsGrid').innerHTML = Object.values(FLEET).map(c => `
+        <button type="button" data-pick-car="${c.id}" class="fleet-pick text-left rounded-2xl p-4 border transition space-y-1.5 ${c.id === appState.carId ? 'bg-cyan-500/15 border-cyan-400' : 'bg-slate-900/80 border-slate-800 hover:border-slate-600'}">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs font-bold text-white">${c.name}</span>
+          </div>
+          <div class="text-[11px] text-slate-400">${c.engine}</div>
+          <div class="text-[10px] font-mono text-cyan-300">${c.ecus.length} ECUs • ${c.weight.toLocaleString()} lbs • Redline ${c.redline}</div>
+          <div class="text-[10px] text-emerald-300">${c.sourceLabel}</div>
+        </button>
+      `).join('');
+      document.querySelectorAll('.fleet-pick').forEach(b => b.addEventListener('click', () => {
+        selectCar(b.dataset.pickCar);
+        switchView('home');
+        showToast(`Switched showcase to ${FLEET[b.dataset.pickCar].name}`);
+      }));
+    }
+
+    function initChart() {
+      const ctx = document.getElementById('liveChart').getContext('2d');
+      appState.chart = new Chart(ctx, {
+        type: 'line',
+        data: {
+          labels: [],
+          datasets: [
+            { key: 'rpm', label: 'RPM / 100', data: [], borderColor: '#22d3ee', backgroundColor: 'rgba(34,211,238,0.1)', borderWidth: 2, tension: 0.3, pointRadius: 0 },
+            { key: 'mph', label: 'Speed', data: [], borderColor: '#10b981', backgroundColor: 'rgba(16,185,129,0.1)', borderWidth: 2, tension: 0.3, pointRadius: 0 },
+            { key: 'thr', label: 'Throttle %', data: [], borderColor: '#f59e0b', backgroundColor: 'rgba(245,158,11,0.1)', borderWidth: 2, tension: 0.3, pointRadius: 0 },
+            { key: 'load', label: 'Load %', data: [], borderColor: '#818cf8', backgroundColor: 'rgba(129,140,248,0.1)', borderWidth: 2, tension: 0.3, pointRadius: 0, hidden: true },
+            { key: 'cool', label: 'Coolant', data: [], borderColor: '#fb7185', backgroundColor: 'rgba(251,113,133,0.1)', borderWidth: 2, tension: 0.3, pointRadius: 0, hidden: true }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          animation: false,
+          plugins: { legend: { labels: { color: '#cbd5e1', boxWidth: 12, font: { size: 11 } } } },
+          scales: {
+            x: { ticks: { color: '#64748b', maxTicksLimit: 8 }, grid: { color: 'rgba(30,41,59,0.5)' } },
+            y: { ticks: { color: '#64748b' }, grid: { color: 'rgba(30,41,59,0.5)' }, beginAtZero: true }
+          }
+        }
+      });
+    }
+
+    function renderFrame(index) {
+      const car = FLEET[appState.carId];
+      const safeIdx = Math.max(0, Math.min(car.frames.length - 1, index));
+      appState.idx = safeIdx;
+      const pt = car.frames[safeIdx];
+      const stats = calcDriveStats(car);
+
+      document.getElementById('scrubber').value = String(safeIdx);
+      document.getElementById('replayBadge').textContent = `${car.name.split(' ').slice(1, 3).join(' ')} • Frame ${safeIdx + 1} / ${car.frames.length}`;
+
+      // Home 12V & HV BMS
+      document.getElementById('homeVoltBig').textContent = `${pt.v.toFixed(2)} V`;
+      document.getElementById('homeVoltMin').textContent = `${stats.v.min.toFixed(2)} V`;
+      document.getElementById('homeVoltMax').textContent = `${stats.v.max.toFixed(2)} V`;
+      if (car.hybrid && pt.soc != null) {
+        document.getElementById('hvSocPill').textContent = `${pt.soc.toFixed(1)}% SOC`;
+        document.getElementById('hvPackV').textContent = `${pt.hvV.toFixed(1)} V`;
+        document.getElementById('hvPackA').textContent = `${pt.hvA >= 0 ? '+' : ''}${pt.hvA.toFixed(1)} A`;
+        document.getElementById('hvDeltaMv').textContent = `${pt.hvD} mV`;
+        document.getElementById('hvIsoMotor').textContent = pt.rpm < 100 ? '1,250 kΩ • EV' : '1,250 kΩ • Hybrid';
+      }
+
+      // Live Gauges
+      const rpmPct = Math.min(1, pt.rpm / car.redline);
+      document.getElementById('rpmVal').textContent = String(pt.rpm);
+      document.getElementById('rpmArc').style.strokeDashoffset = (239 * (1 - rpmPct)).toFixed(1);
+      document.getElementById('rpmArc').style.stroke = rpmPct > 0.85 ? '#f43f5e' : '#22d3ee';
+      document.getElementById('evModeBadge').textContent = (car.hybrid && pt.rpm < 100) ? 'EV Electric Drive Active' : `ICE Running • Load ${Math.round(pt.load)}%`;
+      document.getElementById('evModeBadge').className = `text-[11px] font-semibold mt-0.5 ${(car.hybrid && pt.rpm < 100) ? 'text-emerald-400' : 'text-cyan-300'}`;
+
+      const spdDisp = fmtSpeed(pt.mph);
+      const maxSpd = appState.units === 'imperial' ? 120 : 200;
+      document.getElementById('spdVal').textContent = String(spdDisp);
+      document.getElementById('spdUnitLbl').textContent = appState.units === 'imperial' ? 'MPH' : 'km/h';
+      document.getElementById('spdArc').style.strokeDashoffset = (239 * (1 - Math.min(1, spdDisp / maxSpd))).toFixed(1);
+      const estGear = pt.mph < 2 ? 'P / Idle' : (pt.mph < 14 ? '1st' : (pt.mph < 26 ? '2nd' : (pt.mph < 38 ? '3rd' : (pt.mph < 50 ? '4th' : (pt.mph < 62 ? '5th' : '6th')))));
+      document.getElementById('gearLbl').textContent = `Gear: ${estGear}`;
+
+      // Power / Torque / VE
+      const pwr = computePower(pt, car);
+      document.getElementById('hpVal').textContent = String(pwr.hp);
+      document.getElementById('tqVal').textContent = String(pwr.tq);
+      document.getElementById('veBadge').textContent = pwr.ve != null ? `VE: ${pwr.ve}%` : 'VE: --%';
+      document.getElementById('thrPct').textContent = `${Math.round(pt.thr)}%`;
+      document.getElementById('thrBar').style.width = `${Math.min(100, Math.round(pt.thr))}%`;
+      document.getElementById('loadPct').textContent = `${Math.round(pt.load)}%`;
+      document.getElementById('loadBar').style.width = `${Math.min(100, Math.round(pt.load))}%`;
+
+      // Secondary Sensor Cards
+      const cards = [
+        ['Coolant Temp', fmtTemp(pt.cool), 'Spec: 160–218°F'],
+        ['Engine Oil Temp', pt.oil != null ? fmtTemp(pt.oil) : '--', 'Spec: 140–245°F'],
+        ['Short-Term Fuel Trim', `${pt.stft >= 0 ? '+' : ''}${pt.stft.toFixed(1)}%`, 'Spec: ±10%'],
+        ['Long-Term Fuel Trim', `${pt.ltft >= 0 ? '+' : ''}${pt.ltft.toFixed(1)}%`, 'Spec: ±8%'],
+        ['12V Bus Voltage', `${pt.v.toFixed(2)} V`, 'Spec: 12.4–14.8V'],
+        ['Manifold (MAP)', `${pt.map} kPa`, 'Intake pressure'],
+        ['Intake Air Temp', fmtTemp(pt.iat), 'Ambient intake'],
+        ['Catalyst Temp', pt.cat ? fmtTemp(pt.cat) : '--', 'Spec: 400–1,600°F']
+      ];
+      if (pt.rail != null) cards.push(['Fuel Rail Pressure', `${pt.rail.toLocaleString()} psi`, 'GDI high pressure']);
+      if (pt.atf != null) cards.push(['Transmission ATF', fmtTemp(pt.atf), 'Spec: 95–205°F']);
+      if (pt.tpms) cards.push(['TPMS (FL/FR/RL/RR)', `${pt.tpms[0]}/${pt.tpms[1]}/${pt.tpms[2]}/${pt.tpms[3]} psi`, 'Spec: 30–38 psi']);
+      if (pt.soc != null) cards.push(['HV Battery SOC', `${pt.soc.toFixed(1)}%`, `Delta ${pt.hvD} mV`]);
+
+      document.getElementById('liveSensorGrid').innerHTML = cards.map(([lbl, val, sub]) => `
+        <div class="rounded-xl bg-[#111827] border border-slate-800 p-3.5">
+          <div class="text-[11px] text-slate-400">${lbl}</div>
+          <div class="text-lg font-extrabold font-mono text-white mt-0.5">${val}</div>
+          <div class="text-[10px] text-slate-500 mt-0.5">${sub}</div>
+        </div>
+      `).join('');
+
+      // Update Live Chart Rolling Window
+      appState.history.push({ lbl: `#${safeIdx + 1}`, rpm: +(pt.rpm / 100).toFixed(1), mph: spdDisp, thr: pt.thr, load: pt.load, cool: appState.units === 'imperial' ? pt.cool : +((pt.cool - 32) * 5 / 9).toFixed(1) });
+      if (appState.history.length > 35) appState.history.shift();
+      if (appState.chart) {
+        appState.chart.data.labels = appState.history.map(h => h.lbl);
+        appState.chart.data.datasets.forEach(ds => {
+          ds.data = appState.history.map(h => h[ds.key]);
+          ds.hidden = !appState.activeChannels.has(ds.key);
+        });
+        appState.chart.update();
+      }
+    }
+
+    // Pure-JS Offline PDF Health Report Generator (Real downloadable PDF!)
+    function exportShowcasePdf() {
+      const car = FLEET[appState.carId];
+      const s = calcDriveStats(car);
+      const W = 612, H = 792, M = 38;
+      const ops = [];
+      const esc = (str) => String(str ?? '').replace(/[^\x20-\x7E]/g, ' ').replace(/\\/g, '\\\\').replace(/\(/g, '\\(').replace(/\)/g, '\\)');
+      const rgb = (r, g, b) => `${(r/255).toFixed(3)} ${(g/255).toFixed(3)} ${(b/255).toFixed(3)}`;
+      const fillRect = (x, y, w, h, r, g, b) => ops.push(`q ${rgb(r,g,b)} rg ${x.toFixed(1)} ${(H-y-h).toFixed(1)} ${w.toFixed(1)} ${h.toFixed(1)} re f Q`);
+      const strokeRect = (x, y, w, h, r, g, b) => ops.push(`q 0.8 w ${rgb(r,g,b)} RG ${x.toFixed(1)} ${(H-y-h).toFixed(1)} ${w.toFixed(1)} ${h.toFixed(1)} re S Q`);
+      const txt = (str, x, y, sz = 9, bold = false, r = 15, g = 23, b = 42) => ops.push(`BT ${bold?'/F2':'/F1'} ${sz} Tf ${rgb(r,g,b)} rg 1 0 0 1 ${x.toFixed(1)} ${(H-y).toFixed(1)} Tm (${esc(str)}) Tj ET`);
+
+      const isWatch = s.ltft && Math.abs(s.ltft.avg) >= 6.0;
+      fillRect(0, 0, W, 88, 11, 18, 32);
+      fillRect(0, 88, W, 3, 6, 182, 212);
+      txt('OBD2 PRO LINK  |  VEHICLE DIAGNOSTIC HEALTH REPORT (SHOWCASE)', M, 26, 8.5, true, 6, 182, 212);
+      txt(car.name, M, 50, 15.5, true, 255, 255, 255);
+      txt(`Sample VIN: ${car.vin}  |  ${car.engine}  |  ${new Date().toLocaleDateString()}`, M, 70, 8.5, false, 148, 163, 184);
+      fillRect(W - M - 122, 28, 122, 26, isWatch ? 217 : 16, isWatch ? 119 : 185, isWatch ? 6 : 129);
+      txt(isWatch ? 'WATCH - 1 ITEM' : 'HEALTHY - ALL OK', W - M - 112, 45, 9, true, 255, 255, 255);
+
+      let y = 112;
+      txt('1. Executive Summary & Measured Sensor Ranges', M, y, 11, true, 15, 23, 42);
+      y += 18;
+      const rows = [
+        ['Active Fault Codes (DTCs)', '0 Active (MIL OFF)', '0 Faults', 'OK'],
+        ['Smog / I/M Readiness', '8 / 8 Monitors Ready', 'All READY', 'OK'],
+        ['12V Bus / Charging Voltage', `${s.v.min.toFixed(2)} - ${s.v.max.toFixed(2)} V (avg ${s.v.avg.toFixed(2)})`, '12.4 - 14.8 V', 'OK'],
+        ['Engine Coolant Temp', `${s.cool.min.toFixed(1)} - ${s.cool.max.toFixed(1)} F`, '160 - 218 F warm', 'OK'],
+        ['Long-Term Fuel Trim (B1)', `${s.ltft.min.toFixed(1)} to ${s.ltft.max.toFixed(1)}% (avg ${s.ltft.avg>=0?'+':''}${s.ltft.avg.toFixed(1)}%)`, '-8.0% to +8.0%', isWatch ? 'WATCH' : 'OK']
+      ];
+      if (s.oil) rows.push(['Engine Oil Temp', `${s.oil.min.toFixed(1)} - ${s.oil.max.toFixed(1)} F`, '140 - 245 F warm', 'OK']);
+      if (s.rail) rows.push(['Fuel Rail Pressure (GDI)', `${Math.round(s.rail.min)} - ${Math.round(s.rail.max)} psi`, '50 - 2,600 psi', 'OK']);
+      if (s.atf) rows.push(['Transmission Fluid Temp', `${s.atf.min.toFixed(1)} - ${s.atf.max.toFixed(1)} F`, '95 - 205 F', 'OK']);
+      if (s.soc) rows.push(['Hybrid HV Battery Pack', `${s.soc.min.toFixed(0)}-${s.soc.max.toFixed(0)}% SOC | Max Delta ${Math.round(s.hvD.max)} mV`, '<= 40 mV delta', 'OK']);
+
+      fillRect(M, y, W - M * 2, 18, 241, 245, 249);
+      txt('SENSOR', M + 6, y + 12, 8, true, 51, 65, 85);
+      txt('MEASURED / RECORDED', M + 185, y + 12, 8, true, 51, 65, 85);
+      txt('HEALTHY RANGE', M + 365, y + 12, 8, true, 51, 65, 85);
+      txt('STATUS', M + 485, y + 12, 8, true, 51, 65, 85);
+      y += 22;
+
+      rows.forEach((r, i) => {
+        if (i % 2 === 1) fillRect(M, y - 3, W - M * 2, 17, 248, 250, 252);
+        txt(r[0], M + 6, y + 9, 8.5, false, 15, 23, 42);
+        txt(r[1], M + 185, y + 9, 8.5, true, 15, 23, 42);
+        txt(r[2], M + 365, y + 9, 8, false, 71, 85, 105);
+        txt(r[3], M + 485, y + 9, 8.5, true, r[3]==='OK'?21:180, r[3]==='OK'?128:83, r[3]==='OK'?61:9);
+        y += 17;
+      });
+
+      y += 18;
+      txt(`2. Online CAN Network ECUs (${car.ecus.length} Modules)`, M, y, 11, true, 15, 23, 42);
+      y += 18;
+      car.ecus.forEach((e, i) => {
+        if (i % 2 === 1) fillRect(M, y - 3, W - M * 2, 16, 248, 250, 252);
+        txt(`${e.hdr}  ${e.name}`, M + 6, y + 9, 8.5, true, 15, 23, 42);
+        txt(e.bus, M + 250, y + 9, 8, false, 71, 85, 105);
+        txt('ONLINE OK', M + 340, y + 9, 8, true, 21, 128, 61);
+        txt(`Part: ${e.part}`, M + 425, y + 9, 8, false, 71, 85, 105);
+        y += 16;
+      });
+
+      txt('Generated offline in-browser by OBD2 Pro Link Showcase', M, H - 22, 7.5, false, 100, 116, 139);
+      const stream = ops.join('\n');
+      const objs = [
+        '1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n',
+        '2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n',
+        `3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${W} ${H}] /Resources << /Font << /F1 4 0 R /F2 5 0 R >> >> /Contents 6 0 R >>\nendobj\n`,
+        '4 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>\nendobj\n',
+        '5 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>\nendobj\n',
+        `6 0 obj\n<< /Length ${stream.length} >>\nstream\n${stream}\nendstream\nendobj\n`
+      ];
+      let pdf = '%PDF-1.4\n';
+      const offsets = [0];
+      for (const o of objs) { offsets.push(pdf.length); pdf += o; }
+      const xref = pdf.length;
+      pdf += `xref\n0 ${objs.length + 1}\n0000000000 65535 f \n`;
+      for (let i = 1; i <= objs.length; i++) pdf += String(offsets[i]).padStart(10, '0') + ' 00000 n \n';
+      pdf += `trailer\n<< /Size ${objs.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
+      const bytes = new Uint8Array(pdf.length);
+      for (let i = 0; i < pdf.length; i++) bytes[i] = pdf.charCodeAt(i) & 0xFF;
+      const blob = new Blob([bytes], { type: 'application/pdf' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `OBD2_Pro_Link_${car.id}_Health_Report.pdf`;
+      a.click();
+      showToast(`Downloaded ${car.name} PDF Health Report!`);
+    }
+
+    function restartPlayback() {
+      if (appState.timer) clearInterval(appState.timer);
+      const ms = appState.speed === 5 ? 180 : (appState.speed === 2 ? 450 : 900);
+      appState.timer = setInterval(() => {
+        if (appState.paused) return;
+        const car = FLEET[appState.carId];
+        renderFrame((appState.idx + 1) % car.frames.length);
+      }, ms);
+    }
+
+    // Wire up all controls
+    document.querySelectorAll('.nav-btn').forEach(b => b.addEventListener('click', () => switchView(b.dataset.view)));
+    document.querySelectorAll('.quick-tile').forEach(b => b.addEventListener('click', () => switchView(b.dataset.jump)));
+    document.querySelectorAll('.car-pill').forEach(b => b.addEventListener('click', () => selectCar(b.dataset.car)));
+
+    document.getElementById('unitToggleBtn').addEventListener('click', () => {
+      appState.units = appState.units === 'imperial' ? 'metric' : 'imperial';
+      document.getElementById('unitToggleBtn').textContent = appState.units === 'imperial' ? 'MPH / °F' : 'km/h / °C';
+      renderHealthSummary();
+      renderFrame(appState.idx);
+    });
+
+    document.getElementById('playPauseBtn').addEventListener('click', () => {
+      appState.paused = !appState.paused;
+      document.getElementById('playPauseBtn').textContent = appState.paused ? 'Play' : 'Pause';
+    });
+
+    document.getElementById('speedBtn').addEventListener('click', () => {
+      appState.speed = appState.speed === 1 ? 2 : (appState.speed === 2 ? 5 : 1);
+      document.getElementById('speedBtn').textContent = `${appState.speed}x`;
+      restartPlayback();
+    });
+
+    document.getElementById('scrubber').addEventListener('input', (e) => {
+      renderFrame(parseInt(e.target.value, 10) || 0);
+    });
+
+    document.querySelectorAll('.ch-btn').forEach(b => b.addEventListener('click', () => {
+      const ch = b.dataset.ch;
+      if (appState.activeChannels.has(ch)) {
+        if (appState.activeChannels.size > 1) { appState.activeChannels.delete(ch); b.classList.remove('active'); }
+      } else {
+        appState.activeChannels.add(ch); b.classList.add('active');
+      }
+      renderFrame(appState.idx);
+    }));
+
+    document.getElementById('inspCloseBtn').addEventListener('click', () => document.getElementById('topoInspector').classList.add('hidden'));
+    document.getElementById('inspUdsCheckBtn').addEventListener('click', () => {
+      const box = document.getElementById('inspUdsResult');
+      box.classList.remove('hidden');
+      box.textContent = '✓ UDS 19 02 0D Scan Complete: 0 active, pending, or confirmed fault codes in this module.';
+      showToast('UDS active fault check passed (0 faults)');
+    });
+
+    document.getElementById('topExportPdfBtn').addEventListener('click', exportShowcasePdf);
+    document.getElementById('homePdfBtn').addEventListener('click', exportShowcasePdf);
+    document.getElementById('diagExportPdfBtn').addEventListener('click', exportShowcasePdf);
+
+    // Boot showcase immediately
+    initChart();
+    selectCar('elantra');
+    restartPlayback();
+  </script>
+</body>
+</html>
