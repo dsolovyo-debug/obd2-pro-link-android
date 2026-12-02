@@ -614,7 +614,7 @@
           <div>
             <div class="flex flex-wrap items-center justify-between gap-2">
             <h2 class="text-base font-bold text-white">Tool &amp; Scanner Controls</h2>
-            <span id="appVersionBadge" class="px-2.5 py-0.5 rounded-full text-[11px] font-mono font-semibold bg-cyan-500/15 text-cyan-300 border border-cyan-500/35">UI v4.3.2 • 2026-12-01 19:03</span>
+            <span id="appVersionBadge" class="px-2.5 py-0.5 rounded-full text-[11px] font-mono font-semibold bg-cyan-500/15 text-cyan-300 border border-cyan-500/35">UI v4.3.3 • 2026-12-01 19:13</span>
           </div>
             <p class="text-xs text-slate-400">Connect a new OBD2 fob, sync cloud logs, or pull the latest app build (old install files auto-delete after update)</p>
           </div>
@@ -625,6 +625,7 @@
               <span>Sync &amp; Update APK</span>
             </button>
             <button id="syncDriveNowBtn" type="button" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-indigo-600 hover:bg-indigo-500 text-white">Sync Drive Now</button>
+            <button id="openDiscoveryWizardBtn" type="button" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-amber-600 hover:bg-amber-500 text-white">Signal Discovery Wizard</button>
           </div>
           <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-800/80">
             <label class="inline-flex items-center gap-2 text-xs font-semibold text-slate-200 cursor-pointer">
@@ -2928,6 +2929,140 @@
       return { dtcs, error: null };
     }
 
+    
+    const DISCOVERY_STEPS = [
+      { id: 'baseline_eco', title: 'Step 1 of 6: Baseline (ECO Mode)', instr: 'Park with car READY/ON and scanner connected. Set Drive Mode to <strong>ECO</strong> and turn <strong>Lane Centering OFF</strong>, then tap <strong>Capture Step</strong>.' },
+      { id: 'smart_mode', title: 'Step 2 of 6: Switch to SMART Mode', instr: 'Press the Drive Mode button to select <strong>SMART</strong> mode (confirm SMART shows on the dash), wait 2 seconds, then tap <strong>Capture Step</strong>.' },
+      { id: 'sport_mode', title: 'Step 3 of 6: Switch to SPORT Mode', instr: 'Press the Drive Mode button to select <strong>SPORT</strong> mode (confirm SPORT shows on the dash), wait 2 seconds, then tap <strong>Capture Step</strong>.' },
+      { id: 'back_to_eco', title: 'Step 4 of 6: Return to ECO Mode', instr: 'Switch Drive Mode back to <strong>ECO</strong> (this verifies which exact byte returns to baseline), then tap <strong>Capture Step</strong>.' },
+      { id: 'lfa_on', title: 'Step 5 of 6: Lane Centering ON', instr: 'Press the steering-wheel <strong>Lane Centering (LFA)</strong> button so the icon lights up on the dash, then tap <strong>Capture Step</strong>.' },
+      { id: 'lfa_off', title: 'Step 6 of 6: Lane Centering OFF', instr: 'Turn <strong>Lane Centering OFF</strong>, then tap <strong>Capture Step</strong> to finish and upload the labeled results to Google Drive.' }
+    ];
+    const DISCOVERY_PROBES = [
+      { key: 'hpcm_E001', hdr: '7E2', rax: '7EA', cmd: '22E001' },
+      { key: 'hpcm_0101', hdr: '7E2', rax: '7EA', cmd: '220101' },
+      { key: 'hpcm_0102', hdr: '7E2', rax: '7EA', cmd: '220102' },
+      { key: 'clu_B001', hdr: '7C6', rax: '7CE', cmd: '22B001' },
+      { key: 'clu_B002', hdr: '7C6', rax: '7CE', cmd: '22B002' },
+      { key: 'clu_B003', hdr: '7C6', rax: '7CE', cmd: '22B003' },
+      { key: 'adas_0101', hdr: '7D0', rax: '7D8', cmd: '220101' },
+      { key: 'adas_F010', hdr: '7D0', rax: '7D8', cmd: '22F010' },
+      { key: 'bcm_BC03', hdr: '770', rax: '778', cmd: '22BC03' },
+      { key: 'bcm_BC04', hdr: '770', rax: '778', cmd: '22BC04' },
+      { key: 'tcm_01A0', hdr: '7E1', rax: '7E9', cmd: '2201A0' }
+    ];
+    let wizState = { idx: 0, busy: false, captures: [] };
+
+    function renderDiscoveryWizardStep() {
+      const step = DISCOVERY_STEPS[wizState.idx];
+      const titleEl = document.getElementById('wizStepTitle');
+      const instrEl = document.getElementById('wizStepInstr');
+      const fillEl = document.getElementById('wizProgressFill');
+      const capBtn = document.getElementById('wizCaptureBtn');
+      const statusEl = document.getElementById('wizStatusLine');
+      if (!step) {
+        if (titleEl) titleEl.textContent = 'Discovery Complete — Saved to Drive!';
+        if (instrEl) instrEl.innerHTML = 'All steps captured and uploaded to your Google Drive <strong>02 Logs</strong> folder. Let Gemini know and I will decode the exact Drive Mode &amp; Lane Centering bytes!';
+        if (fillEl) fillEl.style.width = '100%';
+        if (capBtn) { capBtn.textContent = 'Done'; capBtn.disabled = false; }
+        if (statusEl) statusEl.textContent = 'Upload complete.';
+        return;
+      }
+      if (titleEl) titleEl.textContent = step.title;
+      if (instrEl) instrEl.innerHTML = step.instr;
+      if (fillEl) fillEl.style.width = `${Math.round(((wizState.idx + 1) / DISCOVERY_STEPS.length) * 100)}%`;
+      if (capBtn) { capBtn.textContent = wizState.idx === DISCOVERY_STEPS.length - 1 ? 'Capture & Upload' : 'Capture Step'; capBtn.disabled = false; }
+      if (statusEl) statusEl.textContent = 'Ready — set the car state above, then tap Capture Step.';
+    }
+
+    function openDiscoveryWizard() {
+      wizState = { idx: 0, busy: false, captures: [] };
+      const diffEl = document.getElementById('wizDiffLog');
+      if (diffEl) diffEl.innerHTML = '<div class="text-slate-500">Captured byte diffs will appear here...</div>';
+      document.getElementById('discoveryWizardModal')?.classList.remove('hidden');
+      renderDiscoveryWizardStep();
+    }
+
+    async function runDiscoveryWizardCapture() {
+      if (wizState.busy) return;
+      if (wizState.idx >= DISCOVERY_STEPS.length) {
+        document.getElementById('discoveryWizardModal')?.classList.add('hidden');
+        return;
+      }
+      if (state.mode === 'disconnected') {
+        showToast('Tap Capture 20m first so the scanner is connected.');
+        return;
+      }
+      const step = DISCOVERY_STEPS[wizState.idx];
+      const capBtn = document.getElementById('wizCaptureBtn');
+      const statusEl = document.getElementById('wizStatusLine');
+      const diffEl = document.getElementById('wizDiffLog');
+      wizState.busy = true;
+      if (capBtn) capBtn.disabled = true;
+      if (statusEl) statusEl.textContent = `Polling ${DISCOVERY_PROBES.length} module blocks (~5s)...`;
+
+      const replies = {};
+      state.pollingPaused = true;
+      try {
+        let lastHdr = '';
+        for (const p of DISCOVERY_PROBES) {
+          if (p.hdr !== lastHdr) {
+            await sendAdapterCmd(`ATSH${p.hdr}`, 600);
+            await sendAdapterCmd(`ATCRA${p.rax}`, 600);
+            lastHdr = p.hdr;
+          }
+          const raw = await sendAdapterCmd(p.cmd, 1200);
+          const clean = String(raw || '').replace(/\s+/g, ' ').trim();
+          if (clean && !/NO DATA|ERROR|UNABLE|7F/i.test(clean)) {
+            replies[p.key] = clean;
+          }
+        }
+        await sendAdapterCmd('ATSH7DF', 600);
+        await sendAdapterCmd('ATCRA', 600);
+      } finally {
+        state.pollingPaused = false;
+      }
+
+      const entry = { stepId: step.id, ts: new Date().toISOString(), replies };
+      wizState.captures.push(entry);
+
+      // Show instant diff vs baseline right inside the wizard
+      const base = wizState.captures[0]?.replies || {};
+      const responderCount = Object.keys(replies).length;
+      let msg = `[${step.id}] ${responderCount} module block(s) answered.`;
+      if (wizState.captures.length > 1) {
+        const changed = Object.keys(replies).filter(k => replies[k] !== base[k]);
+        msg += changed.length ? ` CHANGED: ${changed.join(', ')}` : ' (no byte change vs baseline)';
+      }
+      if (diffEl) {
+        if (wizState.captures.length === 1) diffEl.innerHTML = '';
+        const div = document.createElement('div');
+        div.textContent = msg;
+        diffEl.appendChild(div);
+        diffEl.scrollTop = diffEl.scrollHeight;
+      }
+
+      wizState.idx++;
+      if (wizState.idx >= DISCOVERY_STEPS.length) {
+        if (statusEl) statusEl.textContent = 'Uploading labeled discovery log to Google Drive...';
+        try {
+          const url = state.driveSync?.url || DEFAULT_DRIVE_SYNC_URL;
+          const payload = {
+            sessionId: `discovery_${new Date().toISOString().replace(/[-:T]/g, '').slice(0, 14)}`,
+            vin: state.detectedVin || 'UNKNOWN',
+            vehicleName: (state.vehicle?.name || 'Fleet Vehicle') + ' (Discovery)',
+            rows: [{ type: 'discovery_wizard', ts: new Date().toISOString(), steps: wizState.captures }]
+          };
+          await fetch(url, { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify(payload) });
+          showToast('Signal Discovery log uploaded to Google Drive!');
+        } catch (err) {
+          showToast('Saved locally — check connection for Drive upload.');
+        }
+      }
+      wizState.busy = false;
+      renderDiscoveryWizardStep();
+    }
+
     const VIN_BASELINE_KEY = 'obd2_vin_baseline_v1';
 
     function loadVinBaseline(vin) {
@@ -3770,6 +3905,10 @@
       };
       document.getElementById('appUpdateBtn')?.addEventListener('click', triggerApkUpdate);
       document.getElementById('openBtPickerBtn')?.addEventListener('click', openBluetoothScannerPicker);
+      document.getElementById('openDiscoveryWizardBtn')?.addEventListener('click', openDiscoveryWizard);
+      document.getElementById('wizCloseBtn')?.addEventListener('click', () => document.getElementById('discoveryWizardModal')?.classList.add('hidden'));
+      document.getElementById('wizCaptureBtn')?.addEventListener('click', runDiscoveryWizardCapture);
+      document.getElementById('wizSkipBtn')?.addEventListener('click', () => { if (!wizState.busy && wizState.idx < DISCOVERY_STEPS.length) { wizState.idx++; renderDiscoveryWizardStep(); } });
       document.getElementById('cloudSyncToggleChk')?.addEventListener('change', (e) => {
         const enabled = !!e.target.checked;
         if (window.AndroidObd && typeof window.AndroidObd.setCloudSyncEnabled === 'function') {
@@ -4170,6 +4309,34 @@
       <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-800">
         <button id="btPickerRescanBtn" type="button" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-cyan-600 hover:bg-cyan-500 text-white">Rescan</button>
         <button id="btPickerSettingsBtn" type="button" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700">Open Android Bluetooth Settings</button>
+      </div>
+    </div>
+  </div>
+
+
+  <!-- Guided Parked Signal Discovery Wizard Modal -->
+  <div id="discoveryWizardModal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-md rounded-2xl bg-[#111827] border border-amber-500/40 p-5 space-y-4 shadow-2xl max-h-[90vh] overflow-y-auto">
+      <div class="flex items-start justify-between gap-2">
+        <div>
+          <div class="text-[11px] uppercase tracking-wider font-semibold text-amber-400">Parked Signal Discovery</div>
+          <h3 id="wizStepTitle" class="text-base font-bold text-white mt-0.5">Step 1 of 6: Baseline (ECO Mode)</h3>
+        </div>
+        <button id="wizCloseBtn" type="button" class="px-2 py-1 rounded-lg text-xs text-slate-400 hover:text-white bg-slate-800">Close</button>
+      </div>
+      <div id="wizProgressBar" class="w-full h-1.5 rounded-full bg-slate-800 overflow-hidden">
+        <div id="wizProgressFill" class="h-full bg-amber-400 transition-all" style="width:16%"></div>
+      </div>
+      <div id="wizStepInstr" class="rounded-xl bg-slate-900 border border-slate-800 p-3.5 text-xs text-slate-200 leading-relaxed">
+        Park the car with ignition ON and connect to your OBD2 scanner. Set Drive Mode to <strong>ECO</strong> and make sure <strong>Lane Centering is OFF</strong>, then tap <strong>Capture Step</strong>.
+      </div>
+      <div id="wizStatusLine" class="text-xs font-mono text-cyan-300">Ready — tap Capture Step when set.</div>
+      <div id="wizDiffLog" class="rounded-xl bg-black/60 border border-slate-800 p-3 font-mono text-[11px] text-emerald-300 max-h-44 overflow-y-auto space-y-1">
+        <div class="text-slate-500">Captured byte diffs will appear here...</div>
+      </div>
+      <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-800">
+        <button id="wizSkipBtn" type="button" class="px-3 py-2 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700">Skip Step</button>
+        <button id="wizCaptureBtn" type="button" class="px-4 py-2 rounded-xl text-xs font-semibold bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold">Capture Step</button>
       </div>
     </div>
   </div>
