@@ -614,7 +614,7 @@
           <div>
             <div class="flex flex-wrap items-center justify-between gap-2">
             <h2 class="text-base font-bold text-white">Tool &amp; Scanner Controls</h2>
-            <span id="appVersionBadge" class="px-2.5 py-0.5 rounded-full text-[11px] font-mono font-semibold bg-cyan-500/15 text-cyan-300 border border-cyan-500/35">UI v4.3.4 • 2026-12-01 20:45</span>
+            <span id="appVersionBadge" class="px-2.5 py-0.5 rounded-full text-[11px] font-mono font-semibold bg-cyan-500/15 text-cyan-300 border border-cyan-500/35">UI v4.3.5 • 2026-12-01 21:14</span>
           </div>
             <p class="text-xs text-slate-400">Connect a new OBD2 fob, sync cloud logs, or pull the latest app build (old install files auto-delete after update)</p>
           </div>
@@ -1349,10 +1349,16 @@
       const strLast = {};
       const frames = replay ? replay.frames : [];
       for (const f of frames) {
+        const iceRunning = (typeof f.rpm === 'number') ? f.rpm > 400 : true;
+        const underFuel = iceRunning && (typeof f.load !== 'number' || f.load > 5);
         for (const [k, v] of Object.entries(f)) {
           if (k === 'ts' || k === 'type') continue;
-          if (typeof v === 'number') addVal(k, v);
-          else if (typeof v === 'boolean') boolFlags[k] = boolFlags[k] || v;
+          if (typeof v === 'number') {
+            if (k === 'timingDeg' && !iceRunning) continue;
+            if (k === 'o2Lambda' && (!underFuel || v >= 1.98)) continue;
+            if (k === 'volts' && v < 6.0) continue;
+            addVal(k, v);
+          } else if (typeof v === 'boolean') boolFlags[k] = boolFlags[k] || v;
           else if (k === 'uds' && v && typeof v === 'object') {
             for (const [uk, uv] of Object.entries(v)) strLast[uk] = String(uv);
           }
@@ -1429,7 +1435,7 @@
             ['throttle', 'Throttle Position', '%', 0, '0 - 100% (Dynamic)', () => 'INFO'],
             ['pedalD', 'Accelerator Pedal D', '%', 0, '0 - 100% (Dynamic)', () => 'INFO'],
             ['actualTqPct', 'Actual Engine Torque', '%', 0, '-20 to +100%', () => 'INFO'],
-            ['timingDeg', 'Ignition Timing Advance', ' deg', 1, '-10 to +45 deg', (s) => rangeEval(s, -15, 50)],
+            ['timingDeg', 'Ignition Timing (ICE On)', ' deg', 1, '-25 to +45 deg (hybrid)', (s) => rangeEval(s, -30, 50, null, null, true)],
             ['intakeF', 'Intake Air Temp (IAT)', ' F', 1, 'Ambient to +60 F', () => 'INFO'],
             ['ambientF', 'Ambient Outside Temp', ' F', 1, 'Informational', () => 'INFO'],
             ['baroKpa', 'Barometric Pressure', ' kPa', 0, '95 - 105 kPa (sea lvl)', (s) => rangeEval(s, 80, 108)],
@@ -1447,7 +1453,7 @@
             ['fuelRailPsi', 'Fuel Rail Pressure', ' psi', 0, '50 - 2,600 psi (GDI)', (s) => rangeEval(s, 40, 2900)],
             ['maf', 'Mass Air Flow (MAF)', ' g/s', 1, '2 - 140 g/s (load)', () => 'INFO'],
             ['mapKpa', 'Manifold Pressure (MAP)', ' kPa', 0, '20 - 105 kPa (NA)', (s) => rangeEval(s, 15, 115)],
-            ['o2Lambda', 'Wideband O2 Lambda', '', 3, '0.95 - 1.05 stoich', (s) => rangeEval(s, 0.85, 1.15, null, null, true)],
+            ['o2Lambda', 'Wideband O2 Lambda (ICE)', '', 3, '0.95 - 1.05 stoich', (s) => rangeEval(s, 0.88, 1.12, null, null, true)],
             ['o2CurrentMa', 'Wideband O2 Current', ' mA', 2, '-0.5 to +0.5 mA avg', () => 'INFO'],
             ['fuelRateGs', 'Engine Fuel Rate', ' g/s', 2, 'Informational', () => 'INFO'],
             ['fuelLevelPct', 'Fuel Tank Level', '%', 1, '> 15% recommended', (s) => s.last < 12 ? 'WATCH' : 'OK'],
@@ -1466,7 +1472,7 @@
         {
           title: 'Electrical & 12V Battery System',
           specs: [
-            ['volts', '12V Bus / Charging Voltage', ' V', 2, '12.4 - 14.8 V running', (s) => rangeEval(s, 12.1, 15.1, 15.6, 11.5)],
+            ['volts', '12V Bus / Charging Voltage', ' V', 2, '12.4 - 14.8 V running', (s) => { const avg = s.sum / s.n; if (s.min < 11.3 || s.max > 15.6) return 'ALERT'; if (avg < 12.4 || avg > 15.1 || s.min < 11.7) return 'WATCH'; return 'OK'; }],
             ['batt12vSohPct', '12V Battery State of Health', '%', 0, '>= 75% Healthy', (s) => s.last < 55 ? 'ALERT' : (s.last < 75 ? 'WATCH' : 'OK')],
             ['batt12vSocPct', '12V Battery State of Charge', '%', 0, '>= 70% Healthy', (s) => s.last < 50 ? 'ALERT' : (s.last < 70 ? 'WATCH' : 'OK')],
             ['batt12vIbsV', '12V IBS Sensor Voltage', ' V', 2, '12.4 - 14.8 V', (s) => rangeEval(s, 12.1, 15.1)],
@@ -1549,7 +1555,9 @@
           // Skip bogus -40F / >300F temp noise from unverified secondary channels
           if (key === 'atfTempF' && st.max < -20) continue;
           const status = evalFn(st);
-          const valStr = fmtStat(st, unit, dec);
+          const valStr = (key === 'odometerMi' && st.n > 1 && st.max > st.min)
+            ? `${st.min.toFixed(1)} -> ${st.max.toFixed(1)} mi (+${(st.max - st.min).toFixed(1)})`
+            : fmtStat(st, unit, dec);
           rows.push({ label, valStr, specText, status });
           totalSensorsRecorded++;
           if (status === 'ALERT') alerts.push(`${label}: ${valStr} (spec: ${specText})`);
