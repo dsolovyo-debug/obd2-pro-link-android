@@ -437,10 +437,10 @@ object ObdDecoders {
             }
             "legacy:221022" -> {
                 if (bytes.size >= 4) {
-                    val fl = Math.round(bytes[0] * 0.4 * 10.0) / 10.0
-                    val fr = Math.round(bytes[1] * 0.4 * 10.0) / 10.0
-                    val rl = Math.round(bytes[2] * 0.4 * 10.0) / 10.0
-                    val rr = Math.round(bytes[3] * 0.4 * 10.0) / 10.0
+                    val fl = Math.round(bytes[0] * 0.2 * 10.0) / 10.0
+                    val fr = Math.round(bytes[1] * 0.2 * 10.0) / 10.0
+                    val rl = Math.round(bytes[2] * 0.2 * 10.0) / 10.0
+                    val rr = Math.round(bytes[3] * 0.2 * 10.0) / 10.0
                     out.put("tpmsFlPsi", fl); out.put("tpmsFrPsi", fr)
                     out.put("tpmsRlPsi", rl); out.put("tpmsRrPsi", rr)
                     out.put("summary", "FL $fl / FR $fr / RL $rl / RR $rr psi")

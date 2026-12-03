@@ -1038,7 +1038,7 @@ class ObdCaptureService : Service() {
                 if (!ble.scanAndConnect(7000L)) {
                     sniffStatus = "Vgate not found — plug into Y-splitter and retry"
                     sniffRunning = false
-                    stopForegroundCompat()
+                    stopForeground(STOP_FOREGROUND_REMOVE)
                     stopSelf()
                     return
                 }
@@ -1156,7 +1156,7 @@ class ObdCaptureService : Service() {
             isBleConnected = false
             wakeLock?.let { if (it.isHeld) runCatching { it.release() } }
             wakeLock = null
-            stopForegroundCompat()
+            stopForeground(STOP_FOREGROUND_REMOVE)
             stopSelf()
         }
     }
