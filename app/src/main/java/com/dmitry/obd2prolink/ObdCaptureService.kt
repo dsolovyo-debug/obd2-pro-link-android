@@ -1114,7 +1114,7 @@ class ObdCaptureService : Service() {
         }
     }
 
-    private fun flushSniffBatch(sessionId: String, note: String) {
+    private suspend fun flushSniffBatch(sessionId: String, note: String) {
         val batch = mutableListOf<JSONObject>()
         synchronized(sniffPendingRows) {
             if (sniffPendingRows.isEmpty()) return
