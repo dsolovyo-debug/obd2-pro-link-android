@@ -56,6 +56,12 @@
       body { background: #fff !important; color: #000 !important; padding: 0 !important; }
       .rounded-2xl, .rounded-xl { border: 1px solid #cbd5e1 !important; background: #fff !important; color: #000 !important; }
     }
+  
+    #desktopTopNav .bottom-nav-btn.active {
+      background: rgba(6, 182, 212, 0.18);
+      color: #67e8f9;
+      border: 1px solid rgba(34, 211, 238, 0.4);
+    }
   </style>
 </head>
 <body class="min-h-screen flex flex-col bg-[#080c15] text-slate-100 antialiased">
@@ -65,7 +71,7 @@
     <div class="max-w-7xl mx-auto px-3 sm:px-5 py-2 space-y-1.5">
       <!-- Row 1: Full Brand Title + Primary Connect Action (Never Clips!) -->
       <div class="flex items-center justify-between gap-2">
-        <div class="flex items-center gap-2 min-w-0">
+        <div data-view="home" class="bottom-nav-btn cursor-pointer flex items-center gap-2 min-w-0" title="Back to Home">
           <div class="w-8 h-8 rounded-xl bg-gradient-to-br from-cyan-500 to-blue-600 flex items-center justify-center shrink-0 shadow-lg shadow-cyan-500/20">
             <svg class="w-4 h-4 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
           </div>
@@ -100,6 +106,15 @@
           </button>
         </div>
       </div>
+
+      <!-- Row 3: Desktop / Tablet Persistent Navigation Bar -->
+      <nav id="desktopTopNav" class="hidden md:flex items-center gap-1.5 pt-1.5 border-t border-slate-800/80">
+        <button type="button" data-view="home" class="bottom-nav-btn active px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-300 hover:text-white hover:bg-slate-800/70 transition">Home</button>
+        <button type="button" data-view="topology" class="bottom-nav-btn px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-300 hover:text-white hover:bg-slate-800/70 transition">ECU Topology</button>
+        <button type="button" data-view="live" class="bottom-nav-btn px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-300 hover:text-white hover:bg-slate-800/70 transition">Live &amp; Dyno</button>
+        <button type="button" data-view="diag" class="bottom-nav-btn px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-300 hover:text-white hover:bg-slate-800/70 transition">Health Summary</button>
+        <button type="button" data-view="fleet" class="bottom-nav-btn px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-300 hover:text-white hover:bg-slate-800/70 transition">Fleet &amp; Settings</button>
+      </nav>
     </div>
   </header>
 
@@ -614,7 +629,7 @@
           <div>
             <div class="flex flex-wrap items-center justify-between gap-2">
             <h2 class="text-base font-bold text-white">Tool &amp; Scanner Controls</h2>
-            <span id="appVersionBadge" class="px-2.5 py-0.5 rounded-full text-[11px] font-mono font-semibold bg-cyan-500/15 text-cyan-300 border border-cyan-500/35">Showcase v4.3.5 • Public Preview</span>
+            <span id="appVersionBadge" class="px-2.5 py-0.5 rounded-full text-[11px] font-mono font-semibold bg-cyan-500/15 text-cyan-300 border border-cyan-500/35">Showcase v4.4.1 • Public Preview</span>
           </div>
             <p class="text-xs text-slate-400">Connect a new OBD2 fob, sync cloud logs, or pull the latest app build (old install files auto-delete after update)</p>
           </div>
@@ -872,9 +887,128 @@
       { id: 'elantra', name: '2024 Hyundai Elantra Hybrid Limited', weight: 3050, loss: 12, redline: 6200, disp: 1.6, fuel: 'Gasoline Hybrid', vinPrefix: 'KMH' },
       { id: 'legacy', name: '2015 Subaru Legacy 2.5i Limited', weight: 3450, loss: 18, redline: 6300, disp: 2.5, fuel: 'Gasoline', vinPrefix: '4S3' },
       { id: 'e350', name: '2016 Mercedes-Benz E350 4Matic (W212)', weight: 4100, loss: 18, redline: 6600, disp: 3.5, fuel: 'Gasoline', vinPrefix: 'WDD' },
-      { id: 'crv', name: '2015 Honda CR-V (2.4L i-VTEC CVT)', weight: 3550, loss: 16, redline: 6800, disp: 2.4, fuel: 'Gasoline', vinPrefix: '2HK' },
+      { id: 'crv', name: '2015 Honda CR-V (2.4L i-VTEC CVT)', weight: 3550, loss: 16, redline: 6800, disp: 2.4, fuel: 'Gasoline', vinPrefix: '2HKRM', vinPrefixes: ['2HKRM', '5J6RM', 'JHLRM'] },
+      { id: 'crv2017', name: '2017 Honda CR-V (1.5T / 2.4L CVT)', weight: 3455, loss: 16, redline: 6500, disp: 1.5, fuel: 'Gasoline Turbo', vinPrefix: '2HKRW', vinPrefixes: ['2HKRW', '5J6RW', '7FARW', 'JHLRW'] },
       { id: 'custom', name: 'Custom Vehicle Profile', weight: 3500, loss: 15, redline: 6500, disp: 2.0, fuel: 'Gasoline', vinPrefix: '' }
     ];
+
+    
+    
+    const VIN_CACHE_KEY = 'obd2_vin_decode_cache_v1';
+    function decodeVinOffline(vin) {
+      const v = (vin || '').toUpperCase().trim();
+      if (v.length < 10) return null;
+      const yrMap = { A:2010, B:2011, C:2012, D:2013, E:2014, F:2015, G:2016, H:2017, J:2018, K:2019, L:2020, M:2021, N:2022, P:2023, R:2024, S:2025, T:2026, V:2027 };
+      const yr = yrMap[v[9]] || '';
+      const wmi = v.slice(0, 3);
+      const makeMap = {
+        '1HG':'Honda','2HG':'Honda','2HK':'Honda','5J6':'Honda','7FA':'Honda','JHM':'Honda','JHL':'Honda','5FN':'Honda',
+        'KMH':'Hyundai','5NP':'Hyundai','KM8':'Hyundai','KNA':'Kia','KND':'Kia','5XY':'Kia',
+        '4T1':'Toyota','4T3':'Toyota','5TD':'Toyota','JTD':'Toyota','JTE':'Toyota','JTM':'Toyota','2T1':'Toyota','2T3':'Toyota',
+        '4S3':'Subaru','4S4':'Subaru','JF1':'Subaru','JF2':'Subaru',
+        'WDD':'Mercedes-Benz','WDB':'Mercedes-Benz','W1K':'Mercedes-Benz','W1N':'Mercedes-Benz','4JG':'Mercedes-Benz','55S':'Mercedes-Benz',
+        'WBA':'BMW','WBS':'BMW','5UX':'BMW','1FA':'Ford','1FM':'Ford','1FT':'Ford','2FM':'Ford','3FA':'Ford',
+        '1G1':'Chevrolet','1GC':'Chevrolet','1GN':'Chevrolet','1GT':'GMC','1C4':'Jeep','1N4':'Nissan','5N1':'Nissan','JM1':'Mazda','JM3':'Mazda',
+        '1VW':'Volkswagen','3VW':'Volkswagen','WVW':'Volkswagen','WAU':'Audi','5YJ':'Tesla','7SA':'Tesla','YV1':'Volvo','YV4':'Volvo'
+      };
+      const make = makeMap[wmi] || '';
+      const name = [yr, make].filter(Boolean).join(' ') || `Vehicle (${v.slice(0, 8)})`;
+      return { id: 'custom', name, weight: 3500, loss: 15, redline: 6500, disp: 2.0, fuel: 'Gasoline', vinPrefix: v.slice(0, 8), autoDecoded: true };
+    }
+
+    function applyAutoVehicleForVin(vin, nativeName) {
+      const v = (vin || '').toUpperCase().trim();
+      if (!v || v.length < 8) return;
+      const matched = matchFleetPresetByVin(v);
+      if (matched) {
+        state.vehicle = { ...matched };
+        if (nativeName && !nativeName.startsWith('Vehicle (') && nativeName !== 'Fleet Vehicle') {
+          state.vehicle.name = nativeName;
+        }
+        return;
+      }
+      // Check localStorage NHTSA cache first
+      try {
+        const cache = JSON.parse(localStorage.getItem(VIN_CACHE_KEY) || '{}');
+        if (cache[v] && cache[v].name) {
+          state.vehicle = { ...cache[v] };
+          return;
+        }
+      } catch (e) {}
+      // Immediate offline fallback (never stay stuck on Elantra!)
+      const offline = decodeVinOffline(v);
+      if (offline) {
+        if (nativeName && !nativeName.startsWith('Vehicle (') && nativeName !== 'Fleet Vehicle') offline.name = nativeName;
+        state.vehicle = offline;
+      }
+      // Non-blocking NHTSA vPIC lookup for exact Year/Make/Model/Trim/Engine
+      if (v.length === 17 && !window._vinFetchPending?.[v]) {
+        window._vinFetchPending = window._vinFetchPending || {};
+        window._vinFetchPending[v] = true;
+        fetch(`https://vpic.nhtsa.dot.gov/api/vehicles/DecodeVinValues/${encodeURIComponent(v)}?format=json`)
+          .then(r => r.ok ? r.json() : null)
+          .then(data => {
+            const r = data && data.Results && data.Results[0];
+            if (!r || !r.Make) return;
+            const title = [r.ModelYear, r.Make, r.Model, r.Trim].filter(Boolean).join(' ').replace(/\s+/g, ' ').trim();
+            const disp = parseFloat(r.DisplacementL) || 2.0;
+            const fuel = (r.ElectrificationLevel && /hybrid/i.test(r.ElectrificationLevel)) ? 'Gasoline Hybrid' : (r.FuelTypePrimary || 'Gasoline');
+            const decoded = { id: 'custom', name: title, weight: 3500, loss: 15, redline: 6500, disp, fuel, vinPrefix: v.slice(0, 8), autoDecoded: true };
+            try {
+              const cache = JSON.parse(localStorage.getItem(VIN_CACHE_KEY) || '{}');
+              cache[v] = decoded;
+              localStorage.setItem(VIN_CACHE_KEY, JSON.stringify(cache));
+            } catch (e) {}
+            if (state.detectedVin === v && (!matchFleetPresetByVin(v) || state.vehicle.autoDecoded)) {
+              state.vehicle = { ...decoded };
+              if (typeof updateVehicleUiLabels === 'function') updateVehicleUiLabels();
+              else {
+                const lbl = document.getElementById('activeVehicleLabel');
+                if (lbl) lbl.textContent = state.vehicle.name;
+                const hm = document.getElementById('homeVehicleName');
+                if (hm) hm.textContent = state.vehicle.name;
+              }
+            }
+          }).catch(() => {});
+      }
+    }
+
+    function matchFleetPresetByVin(vin) {
+      const v = (vin || '').toUpperCase();
+      if (!v) return null;
+      let best = null, bestLen = 0;
+      for (const p of FLEET_PRESETS) {
+        const prefixes = Array.isArray(p.vinPrefixes) ? p.vinPrefixes : (p.vinPrefix ? [p.vinPrefix] : []);
+        for (const pre of prefixes) {
+          if (pre && v.startsWith(pre) && pre.length > bestLen) {
+            best = p;
+            bestLen = pre.length;
+          }
+        }
+      }
+      return best;
+    }
+
+    async function setAdapterCanHeader(hdr, timeoutMs = 800) {
+      const u = (hdr || '').toUpperCase();
+      if (u.startsWith('DA') && u.length === 4) {
+        await sendAdapterCmd('ATCP18', 500);
+        await sendAdapterCmd(`ATSH${u}F1`, timeoutMs);
+        await sendAdapterCmd(`ATCRA18DAF1${u.slice(2)}`, 600);
+      } else {
+        await sendAdapterCmd(`ATSH${u}`, timeoutMs);
+      }
+    }
+
+    async function resetAdapterCanHeader(is29Bit = false, timeoutMs = 800) {
+      if (is29Bit) {
+        await sendAdapterCmd('ATCP18', 500);
+        await sendAdapterCmd('ATSHDB33F1', timeoutMs);
+      } else {
+        await sendAdapterCmd('ATSH7DF', timeoutMs);
+      }
+      await sendAdapterCmd('ATCRA', 500);
+    }
 
     const VEHICLE_TOPOLOGY_PROFILES = {
       elantra: [
@@ -905,10 +1039,18 @@
         { hdr: '7E7', name: 'ESP / ABS Brake', group: 'Chassis' }
       ],
       crv: [
-        { hdr: '7E0', name: 'Engine (K24W9 ECM)', group: 'Powertrain' },
-        { hdr: '7E1', name: 'CVT Transmission (TCM)', group: 'Powertrain' },
-        { hdr: '7E7', name: 'ABS / VSA', group: 'Chassis' },
-        { hdr: '7C6', name: 'Gauge / Body Control', group: 'Body' }
+        { hdr: 'DA10', name: 'Engine (K24W9 ECM)', group: 'Powertrain' },
+        { hdr: 'DA1E', name: 'CVT Transmission (TCM)', group: 'Powertrain' },
+        { hdr: 'DA28', name: 'ABS / VSA Brake', group: 'Chassis' },
+        { hdr: 'DA60', name: 'Gauge / Cluster', group: 'Body' }
+      ],
+      crv2017: [
+        { hdr: 'DA0E', name: 'Engine (2.4L ECM)', group: 'Powertrain' },
+        { hdr: 'DA10', name: 'Engine (1.5T ECM)', group: 'Powertrain' },
+        { hdr: 'DA1E', name: 'CVT Transmission (TCM)', group: 'Powertrain' },
+        { hdr: 'DA28', name: 'VSA / ABS Brake', group: 'Chassis' },
+        { hdr: 'DA60', name: 'Gauge / Instrument Cluster', group: 'Body' },
+        { hdr: 'DA26', name: 'TPMS Module', group: 'Chassis' }
       ],
       generic: [
         { hdr: '7E0', name: 'Engine (ECM)', group: 'Powertrain' },
@@ -1839,7 +1981,7 @@
         for (const c of uniqueCmds) {
           const isMode01 = c.r.startsWith('01') || c.r.startsWith('09');
           if (!isMode01) {
-            await sendAdapterCmd(`ATSH${ecu.hdr}`, 800);
+            await setAdapterCanHeader(ecu.hdr, 800);
             if (c.x) await sendAdapterCmd(`ATCRA${c.x}`, 800);
           } else {
             await sendAdapterCmd('ATSH7DF', 800);
@@ -1959,7 +2101,7 @@
           outBox.innerHTML = '<div class="text-cyan-300">Reading active &amp; pending fault codes from ' + ecu.name + '...</div>';
           state.pollingPaused = true;
           try {
-            await sendAdapterCmd(`ATSH${ecu.hdr}`, 800);
+            await setAdapterCanHeader(ecu.hdr, 800);
             const r = await sendAdapterCmd('19020D', 2500);
             await sendAdapterCmd('ATSH7DF', 800);
             logTerminal(`[${ecu.hdr} 19020D] ${r}`, 'UDS');
@@ -2056,12 +2198,23 @@
         ]
       },
       crv: {
-        summary: '<strong>2015 Honda CR-V (2.4L K24W9 / CVT):</strong> 185 hp @ 6,400 RPM, 181 lb-ft @ 3,900 RPM, 6,800 RPM redline. SAE J1979 + Honda CAN UDS.',
+        summary: '<strong>2015 Honda CR-V (2.4L K24W9 / CVT):</strong> 185 hp @ 6,400 RPM, 181 lb-ft @ 3,900 RPM, 6,800 RPM redline. SAE J1979 + Honda 29-bit CAN UDS.',
         pids: [
-          { name: 'ECM Supported PIDs (Mode 01)', module: 'ECM (7E0)', hdr: '7E0', rax: '7E8', cmd: '0100' },
-          { name: 'CVT Transmission Status / Temp', module: 'TCM (7E1)', hdr: '7E1', rax: '7E9', cmd: '220100' },
-          { name: 'Short/Long Term Fuel Trim (DI)', module: 'ECM (7E0)', hdr: '7E0', rax: '7E8', cmd: '0106' },
-          { name: 'Vehicle Identification (VIN)', module: 'ECM (7E0)', hdr: '7E0', rax: '7E8', cmd: '0902' }
+          { name: 'Generator Load & A/C Clutch', module: 'ECM (DA10)', hdr: 'DA10', rax: '18DAF110', cmd: '222610' },
+          { name: 'CVT Fluid Temperature', module: 'TCM (DA1E)', hdr: 'DA1E', rax: '18DAF11E', cmd: '223083' },
+          { name: 'Per-Cylinder Misfire Counts', module: 'ECM (DA10)', hdr: 'DA10', rax: '18DAF110', cmd: '222663' },
+          { name: 'Cluster Odometer & Outside Temp', module: 'Gauge (DA60)', hdr: 'DA60', rax: '18DAF160', cmd: '227022' }
+        ]
+      },
+      crv2017: {
+        summary: '<strong>2017 Honda CR-V (5th Gen — 1.5L Turbo L15BE / 2.4L K24W9, CVT):</strong> 190 hp (1.5T) / 184 hp (2.4L), 29-bit Honda CAN UDS (ECM DA10, CVT DA1E, VSA DA28, Gauge DA60) + Direct Injection Fuel Rail (0123).',
+        pids: [
+          { name: 'Generator Load & A/C Clutch', module: 'ECM (DA10)', hdr: 'DA10', rax: '18DAF110', cmd: '222610' },
+          { name: 'Knock Control & VTC Duty %', module: 'ECM (DA10)', hdr: 'DA10', rax: '18DAF110', cmd: '222662' },
+          { name: 'Per-Cylinder Misfire Counts (C1–C4)', module: 'ECM (DA10)', hdr: 'DA10', rax: '18DAF110', cmd: '222663' },
+          { name: 'CVT Fluid Temperature & Gear', module: 'TCM (DA1E)', hdr: 'DA1E', rax: '18DAF11E', cmd: '223083' },
+          { name: 'Brake Hydraulic Pressure', module: 'VSA/ABS (DA28)', hdr: 'DA28', rax: '18DAF128', cmd: '224005' },
+          { name: 'Cluster Odometer, Outside Temp & Fuel (L)', module: 'Gauge (DA60)', hdr: 'DA60', rax: '18DAF160', cmd: '227022' }
         ]
       }
     };
@@ -3304,7 +3457,7 @@
       if (!filterBox || !banner || !grid) return;
       const tabs = [
         { id: 'elantra', label: 'Elantra Hybrid' }, { id: 'legacy', label: 'Subaru Legacy' },
-        { id: 'e350', label: 'Mercedes E350' }, { id: 'crv', label: 'Honda CR-V' }
+        { id: 'e350', label: 'Mercedes E350' }, { id: 'crv', label: '2015 CR-V' }, { id: 'crv2017', label: '2017 CR-V' }
       ];
       filterBox.innerHTML = tabs.map(t => `<button type="button" data-mod-car="${t.id}" class="mod-car-btn px-2.5 py-1 rounded-lg text-xs font-medium border ${t.id === key ? 'bg-cyan-500/20 text-cyan-300 border-cyan-500/40' : 'bg-slate-800 text-slate-300 border-slate-700'}">${t.label}</button>`).join('');
       filterBox.querySelectorAll('.mod-car-btn').forEach(b => b.addEventListener('click', () => renderModulesTab(b.dataset.modCar)));
@@ -3554,7 +3707,7 @@
         state.detectedVin = vin;
         state.vehicleIdentified = true;
         document.getElementById('homeVinDisplay').textContent = `Auto-VIN: ${vin}`;
-        const matched = FLEET_PRESETS.find(p => p.vinPrefix && vin.startsWith(p.vinPrefix));
+        const matched = matchFleetPresetByVin(vin);
         if (matched) {
           state.vehicle = { ...matched };
           saveSpecsToStorage();
@@ -3818,7 +3971,7 @@
         }
 
         for (const ecu of state.topology) {
-          await sendAdapterCmd(`ATSH${ecu.hdr}`, 1000);
+          await setAdapterCanHeader(ecu.hdr, 1000);
           const sess = await sendAdapterCmd('1001', 1200);
           if (!/NO DATA|TIMEOUT|ERROR/i.test(sess)) {
             const partRaw = await sendAdapterCmd('22F187', 1200);
@@ -3842,7 +3995,7 @@
         saveLearnedTopology(state.detectedVin, state.topology);
         showToast('ECU Topology Scan complete, saved to vehicle profile & synced to Drive!');
       } finally {
-        await sendAdapterCmd('ATSH7DF', 1000);
+        await resetAdapterCanHeader(state.vehicle && (state.vehicle.id === 'crv' || state.vehicle.id === 'crv2017'), 1000);
         await sendAdapterCmd('ATCRA', 1000);
         await sendAdapterCmd('ATH0', 1000);
         state.pollingPaused = false;
@@ -4272,7 +4425,7 @@
             state.vehicleIdentified = true;
             const vinEl = document.getElementById('homeVinDisplay');
             if (vinEl) vinEl.textContent = `Auto-VIN: ${snap.vin}`;
-            const matched = FLEET_PRESETS.find(p => p.vinPrefix && snap.vin.startsWith(p.vinPrefix));
+            const matched = matchFleetPresetByVin(snap.vin);
             if (matched) state.vehicle = { ...matched };
             state.topology = getTopologyForVehicle(state.vehicle.id, snap.vin);
             renderVehicleSpecs();

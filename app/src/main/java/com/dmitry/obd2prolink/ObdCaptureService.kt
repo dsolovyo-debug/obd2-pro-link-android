@@ -209,12 +209,12 @@ class ObdCaptureService : Service() {
                 val load = ObdDecoders.decodeLoadPct(ble.sendCommand("0104", 1500))
                 val thr = ObdDecoders.decodeThrottlePct(ble.sendCommand("0111", 1500))
                 val pedalD = ObdDecoders.decodePct(ble.sendCommand("0149", 1200), "49")
-                val maf = if ((rpm ?: 0.0) > 400.0) ObdDecoders.decodeMafGs(ble.sendCommand("0110", 1500)) else null
+                val maf = if ((rpm ?: 0.0) > 400.0) pollFastMaf() else null
 
                 // 2-minute automatic Diagnostic Monitor Tier (DTCs + auto-Freeze Frame on fault + I/M Readiness + Mode 06 Misfires)
                 if (now - st.lastDiagPollMs >= 120_000L) {
                     st.lastDiagPollMs = now
-                    pollDiagnosticTier(st, dtcList)
+                    pollDiagnosticTier(st, dtcList, detectedVin)
                 }
                 // 30-second extended module sweep (Odometer, TPMS 4-wheel, DCT/ATF temps & pressures, HV BMS + SOH, Oil Temp)
                 if (now - st.last30sPollMs >= 30_000L) {
@@ -345,7 +345,25 @@ class ObdCaptureService : Service() {
         var maxMisfires = 0
     }
 
-    private suspend fun pollDiagnosticTier(st: CaptureState, dtcList: MutableList<String>) {
+    private suspend fun pollFastMaf(): Double? =
+        ObdDecoders.decodeMafGs(ble.sendCommand("0110", 1100))
+            ?: ObdDecoders.decodeMaf66Gs(ble.sendCommand("0166", 1100))
+
+    private fun isHonda29Bit(vin: String): Boolean {
+        val v = vin.uppercase()
+        return v.startsWith("2HK") || v.startsWith("5J6") || v.startsWith("7FA") || v.startsWith("1HG") || v.startsWith("JHM") || v.startsWith("JHL")
+    }
+
+    private fun hondaEcmByte(vin: String): String {
+        val v = vin.uppercase()
+        // 2017-2019 CR-V 2.4L (RW5/RW6) & 4th-gen K24 (RM3/RM4) respond on 18DAF10E; 1.5T (RW1/RW2) on 18DAF110
+        return if (v.startsWith("2HKRW5") || v.startsWith("5J6RW5") || v.startsWith("7FARW5") || v.startsWith("JHLRW5") ||
+            v.startsWith("2HKRW6") || v.startsWith("5J6RW6") || v.startsWith("7FARW6") || v.startsWith("JHLRW6") ||
+            v.startsWith("2HKRM") || v.startsWith("5J6RM") || v.startsWith("JHLRM")
+        ) "0E" else "10"
+    }
+
+    private suspend fun pollDiagnosticTier(st: CaptureState, dtcList: MutableList<String>, vin: String) {
         val sd03 = ble.sendCommand("03", 2000)
         val sd07 = ble.sendCommand("07", 2000)
         val sd0a = ble.sendCommand("0A", 2000)
@@ -354,9 +372,18 @@ class ObdCaptureService : Service() {
         curDtcs.addAll(ObdDecoders.decodeDtcs(sd07, "47"))
         curDtcs.addAll(ObdDecoders.decodeDtcs(sd0a, "4A"))
 
-        ble.sendCommand("ATSH7E0", 600); ble.sendCommand("ATCRA7E8", 600)
+        if (isHonda29Bit(vin)) {
+            val ecm = hondaEcmByte(vin)
+            ble.sendCommand("ATCP18", 500); ble.sendCommand("ATSHDA${ecm}F1", 600); ble.sendCommand("ATCRA18DAF1$ecm", 600)
+        } else {
+            ble.sendCommand("ATSH7E0", 600); ble.sendCommand("ATCRA7E8", 600)
+        }
         val imObj = ObdDecoders.decodeImReadiness(ble.sendCommand("0101", 1800))
-        ble.sendCommand("ATSH7DF", 600); ble.sendCommand("ATCRA", 600)
+        if (isHonda29Bit(vin)) {
+            ble.sendCommand("ATCP18", 500); ble.sendCommand("ATSHDB33F1", 600); ble.sendCommand("ATCRA", 600)
+        } else {
+            ble.sendCommand("ATSH7DF", 600); ble.sendCommand("ATCRA", 600)
+        }
 
         // Auto-capture Freeze Frame (Mode 02) ONLY when a fault code is present
         var ffObj: JSONObject? = null
@@ -387,6 +414,9 @@ class ObdCaptureService : Service() {
         val diagObj = JSONObject().apply {
             put("ts", SimpleDateFormat("HH:mm:ss", Locale.US).format(Date()))
             put("dtcs", JSONArray(curDtcs))
+            if (curDtcs.isNotEmpty()) {
+                ObdDecoders.decodeMilDistanceMi(ble.sendCommand("0121", 1200))?.let { put("milDistMi", it) }
+            }
             if (imObj != null) put("im", imObj)
             if (ffObj != null) put("freezeFrame", ffObj)
             if (m06Obj.length() > 0) put("mode06", m06Obj)
@@ -406,6 +436,8 @@ class ObdCaptureService : Service() {
         fleetRes.optJSONObject("dct")?.let { st.lastDct = it }
         fleetRes.optJSONObject("atf")?.let { st.lastAtf = it }
         if (fleetRes.has("oilTempF")) st.lastOilTempF = fleetRes.optDouble("oilTempF")
+        if (fleetRes.has("odometerMi") && st.lastOdoMiles == null) st.lastOdoMiles = fleetRes.optDouble("odometerMi")
+        if (fleetRes.has("ambientF") && st.lastAmbientF == null) st.lastAmbientF = fleetRes.optDouble("ambientF")
         fleetRes.optJSONObject("ibs12v")?.let { st.last12vIbs = it }
         fleetRes.optJSONObject("hvCooling")?.let { st.lastHvCooling = it }
         fleetRes.optJSONObject("chassis")?.let { st.lastChassis = it }
@@ -427,8 +459,12 @@ class ObdCaptureService : Service() {
     }
 
     private suspend fun pollMediumTier(st: CaptureState) {
-        st.lastCoolant = ObdDecoders.decodeCoolantF(ble.sendCommand("0105", 1500)) ?: st.lastCoolant
-        st.lastIntake = ObdDecoders.decodeIntakeF(ble.sendCommand("010F", 1500)) ?: st.lastIntake
+        st.lastCoolant = ObdDecoders.decodeCoolantF(ble.sendCommand("0105", 1500))
+            ?: ObdDecoders.decodeCoolant67F(ble.sendCommand("0167", 1200))
+            ?: st.lastCoolant
+        st.lastIntake = ObdDecoders.decodeIntakeF(ble.sendCommand("010F", 1500))
+            ?: ObdDecoders.decodeIntake68F(ble.sendCommand("0168", 1200))
+            ?: st.lastIntake
         st.lastStft = ObdDecoders.decodeFuelTrimPct(ble.sendCommand("0106", 1500), "06") ?: st.lastStft
         st.lastLtft = ObdDecoders.decodeFuelTrimPct(ble.sendCommand("0107", 1500), "07") ?: st.lastLtft
         st.lastVolt = ObdDecoders.decodeControlVoltage(ble.sendCommand("0142", 1500))
@@ -436,10 +472,15 @@ class ObdCaptureService : Service() {
             ?: st.lastVolt
         st.lastMapKpa = ObdDecoders.decodeMapKpa(ble.sendCommand("010B", 1200)) ?: st.lastMapKpa
         st.lastTiming = ObdDecoders.decodeTimingDeg(ble.sendCommand("010E", 1200)) ?: st.lastTiming
-        st.lastFuelRailPsi = ObdDecoders.decodeFuelRailPsi(ble.sendCommand("0159", 1200)) ?: st.lastFuelRailPsi
-        ObdDecoders.decodeO2LambdaAndMa(ble.sendCommand("0134", 1200))?.let {
-            st.lastO2Lambda = it.first
-            st.lastO2Ma = it.second
+        st.lastFuelRailPsi = ObdDecoders.decodeFuelRailPsi(ble.sendCommand("0159", 1200))
+            ?: ObdDecoders.decodeFuelRailGaugePsi(ble.sendCommand("0123", 1200))
+            ?: st.lastFuelRailPsi
+        val o2Res = ObdDecoders.decodeO2LambdaAndMa(ble.sendCommand("0134", 1200))
+        if (o2Res != null) {
+            st.lastO2Lambda = o2Res.first
+            st.lastO2Ma = o2Res.second
+        } else {
+            ObdDecoders.decodeO2Lambda24(ble.sendCommand("0124", 1200))?.let { st.lastO2Lambda = it }
         }
         st.lastActualTqPct = ObdDecoders.decodeActualTorquePct(ble.sendCommand("0162", 1200)) ?: st.lastActualTqPct
         st.lastFuelRateGs = ObdDecoders.decodeFuelRateGs(ble.sendCommand("019D", 1200)) ?: st.lastFuelRateGs
@@ -572,7 +613,7 @@ class ObdCaptureService : Service() {
             vin.startsWith("KMH") -> pollHyundaiUds(ble, udsOut, res)
             vin.startsWith("4S3") || vin.startsWith("JF") -> pollSubaruUds(ble, udsOut, res)
             vin.startsWith("WDD") || vin.startsWith("WDB") -> pollMercedesUds(ble, udsOut, res)
-            vin.startsWith("2HK") || vin.startsWith("5J6") || vin.startsWith("1HG") || vin.startsWith("JHM") -> pollHondaUds(ble, udsOut)
+            isHonda29Bit(vin) -> pollHondaUds(ble, vin, udsOut, res)
         }
         return res
     }
@@ -660,14 +701,58 @@ class ObdCaptureService : Service() {
         ble.sendCommand("ATSH7DF", 700); ble.sendCommand("ATCRA", 700)
     }
 
-    private suspend fun pollHondaUds(ble: VgateBleClient, udsOut: JSONObject) {
-        ble.sendCommand("ATSH7E1", 700); ble.sendCommand("ATCRA7E9", 700)
-        ObdDecoders.decodeFleetUdsModule("crv", "220100", ble.sendCommand("220100", 1600))?.let { udsOut.put("crv_220100", it) }
+    private suspend fun pollHondaUds(ble: VgateBleClient, vin: String, udsOut: JSONObject, res: JSONObject) {
+        val prefix = carKeyFromVin(vin)
+        ble.sendCommand("ATCP18", 500)
 
-        ble.sendCommand("ATSH7E7", 700); ble.sendCommand("ATCRA7EF", 700)
-        ObdDecoders.decodeFleetUdsModule("crv", "220100", ble.sendCommand("220100", 1600))?.let { udsOut.put("crv_abs_220100", it) }
+        // ECM (18DA0EF1 on 2.4L / 18DA10F1 on 1.5T): Generator, A/C Clutch, VTEC, Odometer, Knock/VTC, Misfires
+        val ecm = hondaEcmByte(vin)
+        ble.sendCommand("ATSHDA${ecm}F1", 700); ble.sendCommand("ATCRA18DAF1$ecm", 700)
+        ObdDecoders.decodeHondaCrvUds("222610", ble.sendCommand("222610", 1600))?.let { udsOut.put("${prefix}_222610", it) }
+        ObdDecoders.decodeHondaCrvUds("222612", ble.sendCommand("222612", 1600))?.let { udsOut.put("${prefix}_222612", it) }
+        ObdDecoders.decodeHondaCrvUds("222660", ble.sendCommand("222660", 1600))?.let {
+            udsOut.put("${prefix}_222660", it)
+            if (it.has("odometerMi")) res.put("odometerMi", it.optDouble("odometerMi"))
+        }
+        ObdDecoders.decodeHondaCrvUds("222662", ble.sendCommand("222662", 1600))?.let { udsOut.put("${prefix}_222662", it) }
+        ObdDecoders.decodeHondaCrvUds("222663", ble.sendCommand("222663", 1600))?.let { udsOut.put("${prefix}_222663", it) }
 
-        ble.sendCommand("ATSH7DF", 700); ble.sendCommand("ATCRA", 700)
+        // TCM / CVT (18DA1EF1 / 18DAF11E): CVT Fluid Temp & Gear
+        ble.sendCommand("ATSHDA1EF1", 700); ble.sendCommand("ATCRA18DAF11E", 700)
+        val cvtTemp = ObdDecoders.decodeHondaCrvUds("223083", ble.sendCommand("223083", 1600))
+        val cvtGear = ObdDecoders.decodeHondaCrvUds("223086", ble.sendCommand("223086", 1600))
+        if (cvtTemp != null || cvtGear != null) {
+            val atfObj = JSONObject()
+            cvtTemp?.let {
+                udsOut.put("${prefix}_223083", it)
+                if (it.has("atfTempF")) atfObj.put("atfTempF", it.optDouble("atfTempF"))
+            }
+            cvtGear?.let {
+                udsOut.put("${prefix}_223086", it)
+                if (it.has("engagedGear")) atfObj.put("engagedGear", it.optString("engagedGear"))
+                if (it.has("shifterPos")) atfObj.put("shifterPos", it.optString("shifterPos"))
+            }
+            if (atfObj.length() > 0) res.put("atf", atfObj)
+        }
+
+        // VSA / ABS (18DA28F1 / 18DAF128): Brake Hydraulic Pressure
+        ble.sendCommand("ATSHDA28F1", 700); ble.sendCommand("ATCRA18DAF128", 700)
+        ObdDecoders.decodeHondaCrvUds("224005", ble.sendCommand("224005", 1600))?.let { udsOut.put("${prefix}_224005", it) }
+
+        // Gauge Cluster (18DA60F1 / 18DAF160): Cluster Odometer (mi), Outside Air Temp, Fuel Level (L)
+        ble.sendCommand("ATSHDA60F1", 700); ble.sendCommand("ATCRA18DAF160", 700)
+        ObdDecoders.decodeHondaCrvUds("227022", ble.sendCommand("227022", 1600))?.let {
+            udsOut.put("${prefix}_227022", it)
+            if (it.has("odometerMi")) res.put("odometerMi", it.optDouble("odometerMi"))
+        }
+        ObdDecoders.decodeHondaCrvUds("227028", ble.sendCommand("227028", 1600))?.let {
+            udsOut.put("${prefix}_227028", it)
+            if (it.has("ambientF")) res.put("ambientF", it.optDouble("ambientF"))
+        }
+        ObdDecoders.decodeHondaCrvUds("227029", ble.sendCommand("227029", 1600))?.let { udsOut.put("${prefix}_227029", it) }
+
+        // Restore 29-bit functional OBD-II broadcast header
+        ble.sendCommand("ATCP18", 500); ble.sendCommand("ATSHDB33F1", 700); ble.sendCommand("ATCRA", 700)
     }
 
 
@@ -677,7 +762,8 @@ class ObdCaptureService : Service() {
             v.startsWith("KMH") -> "elantra"
             v.startsWith("4S3") || v.startsWith("JF") -> "legacy"
             v.startsWith("WDD") || v.startsWith("WDB") -> "e350"
-            v.startsWith("2HK") || v.startsWith("5J6") || v.startsWith("1HG") || v.startsWith("JHM") -> "crv"
+            v.startsWith("2HKRW") || v.startsWith("5J6RW") || v.startsWith("7FARW") || v.startsWith("JHLRW") -> "crv2017"
+            v.startsWith("2HK") || v.startsWith("5J6") || v.startsWith("7FA") || v.startsWith("1HG") || v.startsWith("JHM") || v.startsWith("JHL") -> "crv"
             else -> "generic"
         }
     }

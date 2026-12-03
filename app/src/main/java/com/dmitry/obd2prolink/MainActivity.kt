@@ -46,7 +46,7 @@ class MainActivity : AppCompatActivity() {
     ) { results ->
         val granted = results.values.count { it }
         Toast.makeText(this, "Granted $granted/${results.size} permissions", Toast.LENGTH_SHORT).show()
-        if (hasBluetoothPermissions()) BluetoothTriggerReceiver.syncBleWakeup(this)
+        if (hasBluetoothPermissions()) runCatching { BluetoothTriggerReceiver.syncBleWakeup(this) }
         if (pendingStartAfterPerms) {
             pendingStartAfterPerms = false
             if (hasBluetoothPermissions()) startCaptureService()
@@ -96,7 +96,7 @@ class MainActivity : AppCompatActivity() {
         webView.addJavascriptInterface(AndroidObdBridge(), "AndroidObd")
         loadUi()
         refreshUiInBackground()
-        if (!hasBluetoothPermissions()) requestRequiredPermissions() else BluetoothTriggerReceiver.syncBleWakeup(this)
+        if (!hasBluetoothPermissions()) requestRequiredPermissions() else runCatching { BluetoothTriggerReceiver.syncBleWakeup(this) }
 
         cleanupDownloadedUpdateApk()
         checkDriveHealthAndFlush()
@@ -121,9 +121,13 @@ class MainActivity : AppCompatActivity() {
     @Volatile private var pendingStartAfterPerms = false
 
     private fun hasBluetoothPermissions(): Boolean {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return true
-        return listOf(Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT).all {
-            ContextCompat.checkSelfPermission(this, it) == android.content.pm.PackageManager.PERMISSION_GRANTED
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            listOf(Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT).all {
+                ContextCompat.checkSelfPermission(this, it) == android.content.pm.PackageManager.PERMISSION_GRANTED
+            }
+        } else {
+            ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) ==
+                android.content.pm.PackageManager.PERMISSION_GRANTED
         }
     }
 
@@ -142,11 +146,13 @@ class MainActivity : AppCompatActivity() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             perms.add(Manifest.permission.BLUETOOTH_SCAN)
             perms.add(Manifest.permission.BLUETOOTH_CONNECT)
+        } else {
+            perms.add(Manifest.permission.ACCESS_FINE_LOCATION)
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             perms.add(Manifest.permission.POST_NOTIFICATIONS)
         }
-        if (perms.isNotEmpty()) permLauncher.launch(perms.toTypedArray())
+        if (perms.isNotEmpty()) runCatching { permLauncher.launch(perms.toTypedArray()) }
     }
 
     private fun openBatteryUnrestrictedSettings() {

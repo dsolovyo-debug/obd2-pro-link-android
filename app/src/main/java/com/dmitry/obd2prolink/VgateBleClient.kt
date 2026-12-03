@@ -32,7 +32,7 @@ class VgateBleClient(private val context: Context) {
 
     suspend fun scanAndConnect(timeoutMs: Long = 8000L, targetAddress: String? = null): Boolean {
         val btAdapter = adapter ?: return false
-        if (!btAdapter.isEnabled) return false
+        if (!runCatching { btAdapter.isEnabled }.getOrDefault(false)) return false
 
         if (!targetAddress.isNullOrBlank()) {
             val cleanMac = targetAddress.trim().uppercase()
@@ -55,7 +55,7 @@ class VgateBleClient(private val context: Context) {
         }
 
         // 2. Fallback to bonded Vgate / IOS-Vlink device if advertising was quiet
-        val bonded = btAdapter.bondedDevices?.firstOrNull { dev ->
+        val bonded = runCatching { btAdapter.bondedDevices }.getOrNull()?.firstOrNull { dev ->
             val n = dev.name.orEmpty()
             dev.address.uppercase() in savedMacs || isObdScannerName(n)
         }
@@ -68,13 +68,13 @@ class VgateBleClient(private val context: Context) {
 
     suspend fun scanNearbyBleDevices(timeoutMs: Long = 5000L): JSONArray {
         val btAdapter = adapter ?: return JSONArray()
-        if (!btAdapter.isEnabled) return JSONArray()
-        val scanner = btAdapter.bluetoothLeScanner ?: return JSONArray()
+        if (!runCatching { btAdapter.isEnabled }.getOrDefault(false)) return JSONArray()
+        val scanner = runCatching { btAdapter.bluetoothLeScanner }.getOrNull() ?: return JSONArray()
         val foundMap = LinkedHashMap<String, Triple<String, Int, Boolean>>()
         val savedMacs = AppConfig.getSavedScannerAddresses(context)
 
         // Pre-include bonded OBD devices so they show even if sleeping
-        btAdapter.bondedDevices?.forEach { dev ->
+        runCatching { btAdapter.bondedDevices }.getOrNull()?.forEach { dev ->
             val n = dev.name.orEmpty()
             if (isObdScannerName(n) || dev.address.uppercase() in savedMacs) {
                 foundMap[dev.address.uppercase()] = Triple(n.ifEmpty { dev.address }, -60, true)

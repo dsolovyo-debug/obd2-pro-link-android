@@ -37,17 +37,24 @@ class BluetoothTriggerReceiver : BroadcastReceiver() {
         }
 
         private fun hasScanPermission(context: Context): Boolean {
-            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return true
-            return ContextCompat.checkSelfPermission(context, Manifest.permission.BLUETOOTH_SCAN) ==
-                PackageManager.PERMISSION_GRANTED
+            return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                ContextCompat.checkSelfPermission(context, Manifest.permission.BLUETOOTH_SCAN) ==
+                    PackageManager.PERMISSION_GRANTED
+            } else {
+                ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) ==
+                    PackageManager.PERMISSION_GRANTED
+            }
         }
 
         @SuppressLint("MissingPermission")
         fun syncBleWakeup(context: Context) {
-            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
-            if (!hasScanPermission(context)) return
-            val bm = context.getSystemService(Context.BLUETOOTH_SERVICE) as? BluetoothManager ?: return
-            val scanner = bm.adapter?.bluetoothLeScanner ?: return
+            runCatching {
+                if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
+                if (!hasScanPermission(context)) return
+                val bm = context.getSystemService(Context.BLUETOOTH_SERVICE) as? BluetoothManager ?: return
+                val adapter = runCatching { bm.adapter }.getOrNull() ?: return
+                if (!runCatching { adapter.isEnabled }.getOrDefault(false)) return
+                val scanner = runCatching { adapter.bluetoothLeScanner }.getOrNull() ?: return
             val pi = buildScanPendingIntent(context)
 
             if (!AppConfig.isAutoStartEnabled(context)) {
@@ -78,8 +85,9 @@ class BluetoothTriggerReceiver : BroadcastReceiver() {
                 .setNumOfMatches(ScanSettings.MATCH_NUM_ONE_ADVERTISEMENT)
                 .build()
 
-            runCatching { scanner.stopScan(pi) }
-            runCatching { scanner.startScan(filters, settings, pi) }
+                runCatching { scanner.stopScan(pi) }
+                runCatching { scanner.startScan(filters, settings, pi) }
+            }
         }
     }
 

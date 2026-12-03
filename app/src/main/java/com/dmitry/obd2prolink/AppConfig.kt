@@ -61,7 +61,13 @@ object AppConfig {
             v.startsWith("KMHLN4DJ") -> "2024 Hyundai Elantra Hybrid Limited"
             v.startsWith("4S3BNAN") -> "2015 Subaru Legacy 2.5i Limited"
             v.startsWith("WDDHF8JB") -> "2016 Mercedes-Benz E350 4Matic"
+            v.startsWith("2HKRW1") || v.startsWith("5J6RW1") || v.startsWith("7FARW1") || v.startsWith("JHLRW1") -> "2017 Honda CR-V 1.5T FWD"
+            v.startsWith("2HKRW2") || v.startsWith("5J6RW2") || v.startsWith("7FARW2") || v.startsWith("JHLRW2") -> "2017 Honda CR-V 1.5T AWD"
+            v.startsWith("2HKRW5") || v.startsWith("5J6RW5") || v.startsWith("7FARW5") || v.startsWith("JHLRW5") -> "2017 Honda CR-V 2.4L FWD"
+            v.startsWith("2HKRW6") || v.startsWith("5J6RW6") || v.startsWith("7FARW6") || v.startsWith("JHLRW6") -> "2017 Honda CR-V 2.4L AWD"
+            v.startsWith("2HKRW") || v.startsWith("5J6RW") || v.startsWith("7FARW") || v.startsWith("JHLRW") -> "2017 Honda CR-V"
             v.startsWith("2HKRM") || v.startsWith("5J6RM") || v.startsWith("JHLRM") -> "2015 Honda CR-V"
+            v.length >= 10 -> decodeGenericVin(v)
             v.length >= 8 -> "Vehicle ($v)"
             else -> "Fleet Vehicle"
         }
@@ -90,4 +96,37 @@ object AppConfig {
         ctx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             .edit().putBoolean("cloud_sync_enabled", enabled).apply()
     }
+
+    private fun decodeGenericVin(v: String): String {
+        val yrMap = mapOf(
+            'A' to 2010, 'B' to 2011, 'C' to 2012, 'D' to 2013, 'E' to 2014,
+            'F' to 2015, 'G' to 2016, 'H' to 2017, 'J' to 2018, 'K' to 2019,
+            'L' to 2020, 'M' to 2021, 'N' to 2022, 'P' to 2023, 'R' to 2024,
+            'S' to 2025, 'T' to 2026, 'V' to 2027
+        )
+        val yr = yrMap[v[9]]?.toString() ?: ""
+        val wmi = v.substring(0, 3)
+        val make = when {
+            wmi in setOf("1HG", "2HG", "2HK", "5J6", "7FA", "JHM", "JHL", "19U", "5FN", "5FP") -> "Honda"
+            wmi in setOf("KMH", "5NP", "KM8") -> "Hyundai"
+            wmi in setOf("KNA", "KND", "5XY") -> "Kia"
+            wmi in setOf("4T1", "4T3", "5TD", "JTD", "JTE", "JTM", "2T1", "2T3", "JTJ") -> "Toyota"
+            wmi in setOf("4S3", "4S4", "JF1", "JF2") -> "Subaru"
+            wmi in setOf("WDD", "WDB", "W1K", "W1N", "4JG", "55S") -> "Mercedes-Benz"
+            wmi in setOf("WBA", "WBS", "5UX", "5YM") -> "BMW"
+            wmi in setOf("1FA", "1FM", "1FT", "2FM", "3FA") -> "Ford"
+            wmi in setOf("1G1", "1GC", "1GN", "2G1", "3GC") -> "Chevrolet"
+            wmi in setOf("1GT", "1GK") -> "GMC"
+            wmi in setOf("1C4", "1J4", "1C6", "2C3", "3C6") -> "Jeep/Stellantis"
+            wmi in setOf("1N4", "3N1", "5N1", "JN1", "JN8") -> "Nissan"
+            wmi in setOf("JM1", "JM3", "3MZ") -> "Mazda"
+            wmi in setOf("1VW", "3VW", "WVW", "WAU", "WA1") -> "VW/Audi"
+            wmi in setOf("5YJ", "7SA", "XP7") -> "Tesla"
+            wmi in setOf("YV1", "YV4") -> "Volvo"
+            else -> ""
+        }
+        val label = listOf(yr, make).filter { it.isNotEmpty() }.joinToString(" ")
+        return if (label.isNotEmpty()) "$label ($v)" else "Vehicle ($v)"
+    }
+
 }

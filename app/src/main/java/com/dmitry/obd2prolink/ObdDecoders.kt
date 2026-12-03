@@ -18,6 +18,9 @@ object ObdDecoders {
         if (tokens.isNotEmpty() && tokens.all { it.length >= 7 && Regex("^7[0-9A-F]{2}[12][0-9A-F]").containsMatchIn(it) }) {
             return tokens.joinToString("") { t -> if (t[3] == '1') t.substring(7) else t.substring(5) }
         }
+        if (tokens.isNotEmpty() && tokens.all { it.length >= 12 && Regex("^18DAF1[0-9A-F]{2}[12][0-9A-F]").containsMatchIn(it) }) {
+            return tokens.joinToString("") { t -> if (t[8] == '1') t.substring(12) else t.substring(10) }
+        }
         return cleanHex(up)
     }
 
@@ -581,4 +584,150 @@ object ObdDecoders {
         if (v2C in -30.0..85.0) out.put("hvacLegsF", Math.round((v2C * 9.0 / 5.0 + 32.0) * 10.0) / 10.0)
         return if (out.length() > 0) out else null
     }
+
+    fun decodeFuelRailGaugePsi(raw: String): Double? =
+        findPidBytes(raw, "41", "23", 2)?.let { ((it[0] * 256) + it[1]) * 10.0 * 0.145038 }
+
+    fun decodeO2Lambda24(raw: String): Double? =
+        findPidBytes(raw, "41", "24", 2)?.let { ((it[0] * 256) + it[1]) * 2.0 / 65536.0 }
+
+    private fun extractBits(bytes: IntArray, bix: Int, length: Int, signed: Boolean = false): Int? {
+        if (bix < 0 || length <= 0 || (bix + length) > bytes.size * 8) return null
+        var v = 0
+        for (k in 0 until length) {
+            val pos = bix + k
+            val bit = (bytes[pos / 8] shr (7 - (pos % 8))) and 1
+            v = (v shl 1) or bit
+        }
+        if (signed && (v and (1 shl (length - 1))) != 0) {
+            v -= (1 shl length)
+        }
+        return v
+    }
+
+    // Verified 2017+ Honda CR-V (5th gen RW1/RW2/RW5/RW6) & 29-bit Honda CAN UDS decoders (OBDb)
+    fun decodeHondaCrvUds(cmd: String, raw: String): JSONObject? {
+        val c = cmd.uppercase()
+        if (!c.startsWith("22") || c.length != 6) return null
+        val respPrefix = "62" + c.substring(2)
+        val b = extractPayloadBytes(raw, respPrefix) ?: return null
+        val o = JSONObject()
+        o.put("cmd", c)
+        o.put("byteCount", b.size)
+        when (c) {
+            "222610" -> {
+                val gen = extractBits(b, 184, 8)?.let { Math.round((it * 100.0 / 255.0) * 10.0) / 10.0 }
+                val ac = extractBits(b, 262, 1)
+                if (gen != null) o.put("generatorPct", gen)
+                if (ac != null) o.put("acClutchOn", ac == 1)
+                o.put("summary", "Alt ${gen ?: "--"}% • A/C ${if (ac == 1) "ON" else "OFF"}")
+            }
+            "222612" -> {
+                val psw = extractBits(b, 174, 1)
+                val sol = extractBits(b, 175, 1)
+                if (psw != null) o.put("vtecPressureSw", psw == 1)
+                if (sol != null) o.put("vtecSolenoid", sol == 1)
+                o.put("summary", "VTEC Sol ${if (sol == 1) "ON" else "OFF"} • PSW ${if (psw == 1) "ON" else "OFF"}")
+            }
+            "222660" -> {
+                val odoKm = extractBits(b, 344, 24)
+                val runS = extractBits(b, 368, 16)
+                if (odoKm != null && odoKm in 1..2000000) {
+                    val odoMi = Math.round(odoKm * 0.621371 * 10.0) / 10.0
+                    o.put("odometerKm", odoKm)
+                    o.put("odometerMi", odoMi)
+                }
+                if (runS != null) o.put("runtimeSec", runS)
+                o.put("summary", "Odo ${o.optDouble("odometerMi", -1.0).let { if (it > 0) "$it mi" else "--" }} • Run ${runS ?: "--"}s")
+            }
+            "222662" -> {
+                val kc = extractBits(b, 80, 8)?.let { Math.round((it * 2.0 / 255.0) * 100.0) / 100.0 }
+                val vtc = extractBits(b, 224, 8)?.let { Math.round((it * 100.0 / 255.0) * 10.0) / 10.0 }
+                if (kc != null) o.put("knockControl", kc)
+                if (vtc != null) o.put("vtcDutyPct", vtc)
+                o.put("summary", "Knock ${kc ?: "--"} • VTC ${vtc ?: "--"}%")
+            }
+            "222663" -> {
+                val m1 = extractBits(b, 272, 16) ?: 0
+                val m2 = extractBits(b, 288, 16) ?: 0
+                val m3 = extractBits(b, 304, 16) ?: 0
+                val m4 = extractBits(b, 320, 16) ?: 0
+                val tot = m1 + m2 + m3 + m4
+                o.put("cyl1", m1); o.put("cyl2", m2); o.put("cyl3", m3); o.put("cyl4", m4); o.put("total", tot)
+                o.put("summary", "Misfires C1:$m1 C2:$m2 C3:$m3 C4:$m4 (Tot $tot)")
+            }
+            "223083" -> {
+                val tC = extractBits(b, 112, 8)?.let { it - 40 }
+                if (tC != null && tC in -35..200) {
+                    val tF = Math.round(((tC * 9.0 / 5.0) + 32.0) * 10.0) / 10.0
+                    o.put("atfTempF", tF)
+                    o.put("summary", "CVT Fluid $tF°F")
+                } else return null
+            }
+            "223086" -> {
+                val g = extractBits(b, 160, 8) ?: return null
+                val label = when (g) {
+                    0 -> "P"; 14 -> "N"; 15 -> "R"
+                    in 1..9 -> "D$g"
+                    else -> "G$g"
+                }
+                o.put("engagedGear", label)
+                o.put("shifterPos", label)
+                o.put("summary", "Gear $label")
+            }
+            "224005" -> {
+                val rawBar = extractBits(b, 56, 16) ?: return null
+                val bar = (rawBar - 25).coerceIn(0, 200)
+                o.put("brakeBar", bar)
+                o.put("summary", "Brake Pressure $bar bar")
+            }
+            "227022" -> {
+                val odoMi = extractBits(b, 48, 24)
+                if (odoMi != null && odoMi in 1..999999) {
+                    o.put("odometerMi", odoMi.toDouble())
+                    o.put("summary", "Cluster Odo $odoMi mi")
+                } else return null
+            }
+            "227028" -> {
+                val aatF = extractBits(b, 132, 12, signed = true)
+                if (aatF != null && aatF in -40..140) {
+                    o.put("ambientF", aatF.toDouble())
+                    o.put("summary", "Outside Temp $aatF°F")
+                } else return null
+            }
+            "227029" -> {
+                val rawL = extractBits(b, 96, 16) ?: return null
+                val liters = Math.round((rawL / 100.0) * 100.0) / 100.0
+                if (liters in 0.0..80.0) {
+                    val gal = Math.round((liters * 0.264172) * 100.0) / 100.0
+                    o.put("fuelLiters", liters)
+                    o.put("fuelGal", gal)
+                    o.put("summary", "Fuel $gal gal ($liters L)")
+                } else return null
+            }
+            else -> return null
+        }
+        return o
+    }
+
+
+    // SAE J1979 extended PIDs used by 2017+ Honda CR-V & newer ECUs when 0105/010F/0110 are omitted
+    fun decodeMaf66Gs(raw: String): Double? =
+        findPidBytes(raw, "41", "66", 3)?.let {
+            if ((it[0] and 0x01) != 0) ((it[1] * 256) + it[2]) / 32.0 else null
+        }
+
+    fun decodeCoolant67F(raw: String): Double? =
+        findPidBytes(raw, "41", "67", 2)?.let {
+            if ((it[0] and 0x01) != 0) ((it[1] - 40) * 9.0 / 5.0) + 32.0 else null
+        }
+
+    fun decodeIntake68F(raw: String): Double? =
+        findPidBytes(raw, "41", "68", 2)?.let {
+            if ((it[0] and 0x01) != 0) ((it[1] - 40) * 9.0 / 5.0) + 32.0 else null
+        }
+
+    fun decodeMilDistanceMi(raw: String): Double? =
+        findPidBytes(raw, "41", "21", 2)?.let { Math.round(((it[0] * 256) + it[1]) * 0.621371 * 10.0) / 10.0 }
+
 }
