@@ -292,10 +292,17 @@
             <h2 class="text-base font-bold text-white">CAN Network ECU Topology Map</h2>
             <p class="text-xs text-slate-400">ICON T10 / Autel style full-system sweep: checks Mode 01 bitmasks (0100–01A0), Mode 09 VIN/CalID, UDS module presence, Part #, SW Version &amp; UDS DTCs (19 02 FF)</p>
           </div>
-          <button id="runTopologyScanBtn" type="button" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold bg-cyan-600 hover:bg-cyan-500 text-white shadow-sm shadow-cyan-500/25 transition">
-            <i data-lucide="radar" class="w-4 h-4"></i>
-            <span id="topologyBtnText">Run Full Auto-Scan</span>
-          </button>
+          <div class="flex flex-wrap items-center gap-1.5">
+            <div class="inline-flex rounded-xl bg-slate-900 border border-slate-700 p-0.5 text-[11px] font-semibold">
+              <button id="topoViewMapBtn" type="button" class="px-2.5 py-1 rounded-lg bg-cyan-600 text-white">Map</button>
+              <button id="topoViewListBtn" type="button" class="px-2.5 py-1 rounded-lg text-slate-300 hover:text-white">List</button>
+            </div>
+            <button id="topoClearAllBtn" type="button" class="px-3 py-2 rounded-xl text-xs font-semibold bg-rose-600/20 hover:bg-rose-600/30 text-rose-300 border border-rose-500/40 transition">Clear All Codes</button>
+            <button id="runTopologyScanBtn" type="button" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold bg-cyan-600 hover:bg-cyan-500 text-white shadow-sm shadow-cyan-500/25 transition">
+              <i data-lucide="radar" class="w-4 h-4"></i>
+              <span id="topologyBtnText">Run Full Auto-Scan</span>
+            </button>
+          </div>
         </div>
 
         <!-- Visual Topology Tree Grid -->
@@ -458,7 +465,8 @@
             <div id="diagVerdictTitle" class="text-lg font-bold text-white mt-0.5">Waiting for Vehicle Connection</div>
             <p id="diagVerdictSub" class="text-xs text-slate-400 mt-0.5">All fault codes, smog monitors, misfires, and vitals scan automatically in the background.</p>
           </div>
-          <div class="flex items-center gap-1.5 shrink-0">
+          <div class="flex flex-wrap items-center gap-1.5 shrink-0">
+            <button id="openBattTestBtn" type="button" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-300 border border-emerald-500/40">Battery &amp; Charging Test</button>
             <button id="diagPdfBtn" type="button" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700">Export PDF</button>
             <button id="clearDtcBtn" type="button" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-rose-600/20 hover:bg-rose-600/30 text-rose-300 border border-rose-500/40">Clear Codes (04)</button>
           </div>
@@ -510,6 +518,20 @@
         </div>
         <div id="diagTrendBox" class="space-y-2 text-xs text-slate-400">
           <div class="rounded-xl bg-slate-900/70 border border-slate-800 p-3.5">Baseline will save automatically on your next drive so future drives can flag shifts in battery voltage, fuel trims, coolant, HV cell balance, or misfires.</div>
+        </div>
+      </div>
+
+      <!-- Smart Per-Car Health History (Event-Triggered Issues + Monthly Baselines, Last 10) -->
+      <div class="rounded-2xl bg-[#111827] border border-slate-800 p-4 sm:p-5 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="text-base font-bold text-white">Vehicle Health History</h2>
+            <p class="text-xs text-slate-400">Permanent 5,000-mi milestones & issue events (kept forever) + rolling 1,000-mi checkpoints (last 5; falls back to 6-mo/monthly if no odometer)</p>
+          </div>
+          <span id="healthHistoryCountBadge" class="px-2 py-0.5 rounded-full text-[10px] font-mono bg-slate-800 text-slate-300 border border-slate-700">0 saved</span>
+        </div>
+        <div id="diagHealthHistoryList" class="space-y-2 text-xs text-slate-400">
+          <div class="rounded-xl bg-slate-900/70 border border-slate-800 p-3.5">Permanent milestones save every 5,000 mi and whenever an issue manifests or resolves; rolling checkpoints save every 1,000 mi.</div>
         </div>
       </div>
 
@@ -627,7 +649,7 @@
           <div>
             <div class="flex flex-wrap items-center justify-between gap-2">
             <h2 class="text-base font-bold text-white">Tool &amp; Scanner Controls</h2>
-            <span id="appVersionBadge" class="px-2.5 py-0.5 rounded-full text-[11px] font-mono font-semibold bg-cyan-500/15 text-cyan-300 border border-cyan-500/35">Showcase v4.5.0 • Public Preview</span>
+            <span id="appVersionBadge" class="px-2.5 py-0.5 rounded-full text-[11px] font-mono font-semibold bg-cyan-500/15 text-cyan-300 border border-cyan-500/35">Showcase v4.8.0 • Public Preview</span>
           </div>
             <p class="text-xs text-slate-400">Connect a new OBD2 fob, sync cloud logs, or pull the latest app build (old install files auto-delete after update)</p>
           </div>
@@ -639,6 +661,7 @@
             </button>
             <button id="syncDriveNowBtn" type="button" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-indigo-600 hover:bg-indigo-500 text-white">Sync Drive Now</button>
             <button id="openDiscoveryWizardBtn" type="button" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-amber-600 hover:bg-amber-500 text-white">Signal Discovery Wizard</button>
+            <button id="openT10SnifferBtn" type="button" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-purple-600 hover:bg-purple-500 text-white">ICON T10 Sniffer</button>
           </div>
           <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-800/80">
             <label class="inline-flex items-center gap-2 text-xs font-semibold text-slate-200 cursor-pointer">
@@ -819,6 +842,86 @@
   </div>
 
   <!-- Toast -->
+
+  <!-- ICON T10 Passive CAN Sniffer Modal (v4.8.0) -->
+  <div id="t10SnifferModal" class="fixed inset-0 z-50 hidden bg-black/75 backdrop-blur-sm flex items-center justify-center p-3">
+    <div class="w-full max-w-lg rounded-2xl bg-[#0f172a] border border-purple-500/40 shadow-2xl p-4 sm:p-5 space-y-3.5 max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between gap-2">
+        <div>
+          <h3 class="text-base font-bold text-white">ICON T10 Passive CAN Sniffer</h3>
+          <p class="text-[11px] text-purple-300">Listen-only mode — safe to run alongside your ICON T10 on a Y-splitter</p>
+        </div>
+        <button id="closeT10SnifferBtn" type="button" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold">Close</button>
+      </div>
+      <div class="rounded-xl bg-purple-500/10 border border-purple-500/30 p-3 text-[11px] text-slate-300 space-y-1">
+        <div><strong>How to use:</strong> Plug your ICON T10 into Branch A and Vgate iCar Pro into Branch B of your Y-splitter. Tap <strong>Start Passive Sniff</strong>, open a live sensor on your T10, drop a bookmark with the number shown on the T10 screen, then tap <strong>Stop &amp; Upload to Drive</strong>.</div>
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+        <div>
+          <label class="block text-[11px] text-slate-400 mb-1">CAN Bus Filter</label>
+          <select id="t10BusModeSel" class="w-full rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-xs text-white">
+            <option value="11bit">11-bit CAN (Elantra / E350 / Legacy)</option>
+            <option value="29bit">29-bit CAN (2015 &amp; 2017 Honda CR-V)</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-[11px] text-slate-400 mb-1">Session Label</label>
+          <input id="t10SessionNoteInp" type="text" placeholder="e.g. Elantra Drive Mode / E350 FSCU" class="w-full rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-xs text-white" />
+        </div>
+      </div>
+      <div class="flex flex-wrap items-center gap-2">
+        <button id="t10StartStopBtn" type="button" class="px-4 py-2 rounded-xl text-xs font-semibold bg-purple-600 hover:bg-purple-500 text-white">Start Passive Sniff</button>
+        <span id="t10StatusBadge" class="text-xs font-mono text-slate-300">Idle • 0 frames</span>
+      </div>
+      <div id="t10MarkerBar" class="hidden flex gap-2">
+        <input id="t10MarkerInp" type="text" placeholder="What T10 shows (e.g. Sport Mode ON, CVT 142F)..." class="flex-1 rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-xs text-white" />
+        <button id="t10AddMarkerBtn" type="button" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white">Mark</button>
+      </div>
+      <div class="rounded-xl bg-black/75 border border-slate-800 p-3">
+        <div class="text-[10px] font-semibold uppercase tracking-wider text-purple-300 mb-1">Live Captured Diagnostic Frames</div>
+        <div id="t10FramesOut" class="h-44 overflow-y-auto font-mono text-[11px] text-emerald-300 space-y-0.5">Waiting to start passive capture...</div>
+      </div>
+    </div>
+  </div>
+
+
+  <!-- Guided 3-Step Battery, Cranking & Alternator Health Test Modal (v4.8.0) -->
+  <div id="battTestModal" class="fixed inset-0 z-50 hidden bg-black/75 backdrop-blur-sm flex items-center justify-center p-3">
+    <div class="w-full max-w-md rounded-2xl bg-[#0f172a] border border-emerald-500/40 shadow-2xl p-4 sm:p-5 space-y-4">
+      <div class="flex items-center justify-between gap-2">
+        <div>
+          <h3 class="text-base font-bold text-white">Battery, Cranking &amp; Alternator Test</h3>
+          <p class="text-[11px] text-emerald-300">Guided 3-step 12V health check using live OBD-II voltage</p>
+        </div>
+        <button id="closeBattTestBtn" type="button" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold">Close</button>
+      </div>
+      <div class="rounded-xl bg-slate-900/90 border border-slate-800 p-4 text-center space-y-1">
+        <div class="text-[10px] uppercase tracking-wider text-slate-400">Live 12V Bus Voltage</div>
+        <div id="battTestLiveV" class="text-3xl font-extrabold font-mono text-cyan-300">--.- V</div>
+        <div id="battTestStepPrompt" class="text-xs text-slate-300 pt-1">Step 1: Turn ignition ON (engine OFF) and tap <strong>Run Step 1</strong>.</div>
+      </div>
+      <div class="grid grid-cols-3 gap-2 text-center text-xs">
+        <div class="rounded-xl bg-slate-950/80 border border-slate-800 p-2.5">
+          <div class="text-[10px] text-slate-400">1. RESTING</div>
+          <div id="battStep1Res" class="font-mono font-bold text-slate-300 mt-0.5">--</div>
+        </div>
+        <div class="rounded-xl bg-slate-950/80 border border-slate-800 p-2.5">
+          <div class="text-[10px] text-slate-400">2. CRANK DIP</div>
+          <div id="battStep2Res" class="font-mono font-bold text-slate-300 mt-0.5">--</div>
+        </div>
+        <div class="rounded-xl bg-slate-950/80 border border-slate-800 p-2.5">
+          <div class="text-[10px] text-slate-400">3. CHARGING</div>
+          <div id="battStep3Res" class="font-mono font-bold text-slate-300 mt-0.5">--</div>
+        </div>
+      </div>
+      <div id="battTestVerdictBox" class="hidden rounded-xl p-3 text-xs font-semibold"></div>
+      <div class="flex flex-wrap gap-2 justify-end">
+        <button id="battTestResetBtn" type="button" class="px-3 py-2 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700">Reset</button>
+        <button id="battTestActionBtn" type="button" class="px-4 py-2 rounded-xl text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white">Run Step 1 (Resting)</button>
+      </div>
+    </div>
+  </div>
+
   <div id="toastBox" class="fixed bottom-20 md:bottom-5 right-4 z-50 hidden max-w-sm rounded-xl bg-slate-900 border border-slate-700 px-4 py-3 text-xs font-medium text-white shadow-xl"></div>
 
     <script>
@@ -1062,6 +1165,7 @@
     // ==================== OBDb DEEP SIGNAL CATALOG & BIT-LEVEL DECODER (v3.0) ====================
     const OBDB_CATALOG = {"elantra":{"770":[{"r":"22BC03","x":"778","s":[{"id":"ELANTRA_TRUNK","n":"Trunk open?","p":"Doors","u":"noyes","f":{"l":1,"b":32,"mx":1}},{"id":"ELANTRA_DOOR_FL","n":"Front left door open?","p":"Doors","u":"noyes","f":{"l":1,"b":34,"mx":1}},{"id":"ELANTRA_DOOR_FR","n":"Front right door open?","p":"Doors","u":"noyes","f":{"l":1,"b":35,"mx":1}},{"id":"ELANTRA_HANDBRAKE","n":"Handbrake engaged?","p":"Control","u":"noyes","f":{"l":1,"b":36,"mx":1}},{"id":"ELANTRA_DOOR_RR","n":"Rear right door open?","p":"Doors","u":"noyes","f":{"l":1,"b":37,"mx":1}},{"id":"ELANTRA_DOOR_RL","n":"Rear left door open?","p":"Doors","u":"noyes","f":{"l":1,"b":39,"mx":1}},{"id":"ELANTRA_BELT_PASS","n":"Passenger seatbelt latched?","p":"Seatbelts","u":"noyes","f":{"l":1,"b":45,"mx":1}},{"id":"ELANTRA_BELT_DRIV","n":"Driver seatbelt latched?","p":"Seatbelts","u":"noyes","f":{"l":1,"b":46,"mx":1}},{"id":"ELANTRA_HOOD","n":"Hood latched?","p":"Doors","u":"noyes","f":{"l":1,"b":47,"mx":1}},{"id":"ELANTRA_DEFOG_SW","n":"Defogging?","p":"Climate","u":"noyes","f":{"l":1,"b":62,"mx":1}}]},{"r":"22BC04","x":"778","s":[{"id":"ELANTRA_GEAR_R","n":"Reverse gear selected","p":"Transmission","u":"noyes","f":{"l":1,"b":35,"mx":1}},{"id":"ELANTRA_LOCK_FL","n":"Front left door locked?","p":"Doors","u":"scalar","f":{"l":1,"b":36,"mx":1}},{"id":"ELANTRA_LOCK_FR","n":"Front right door locked?","p":"Doors","u":"scalar","f":{"l":1,"b":37,"mx":1}},{"id":"ELANTRA_BELT_RM","n":"Rear middle seatbelt latched?","p":"Seatbelts","u":"noyes","f":{"l":1,"b":52,"mx":1}},{"id":"ELANTRA_BELT_RL","n":"Rear left seatbelt latched?","p":"Seatbelts","u":"noyes","f":{"l":1,"b":53,"mx":1}},{"id":"ELANTRA_BELT_RR","n":"Rear right seatbelt latched?","p":"Seatbelts","u":"noyes","f":{"l":1,"b":54,"mx":1}}]},{"r":"22BC05","x":"778","s":[{"id":"ELANTRA_HAZARD_SW","n":"Hazard switch","p":"Lights","u":"scalar","f":{"l":8,"b":32,"mx":255}},{"id":"ELANTRA_HL_SW","n":"Headlight switch (raw >2)","p":"Lights","u":"noyes","f":{"l":8,"b":48,"mx":1,"nmn":0,"nmx":2}}]},{"r":"22BC06","x":"778","s":[{"id":"ELANTRA_BRAKE_LIGHT","n":"Brake light","p":"Lights","u":"scalar","f":{"l":8,"b":32,"mx":255}}]},{"r":"22BC07","x":"778","s":[{"id":"ELANTRA_DEFOG_LIGHT","n":"Defog light","p":"Climate","u":"offon","f":{"l":1,"b":47,"mx":1}}]},{"r":"22BC08","x":"778","s":[{"id":"ELANTRA_TURN_R","n":"Right turn signal on? (raw >3)","p":"Lights","u":"offon","f":{"l":1,"b":37,"mx":1}},{"id":"ELANTRA_TURN_L","n":"Left turn signal on? (raw >1)","p":"Lights","u":"offon","f":{"l":1,"b":38,"mx":1}}]},{"r":"22BC09","x":"778","s":[{"id":"ELANTRA_HL_HIGH","n":"Headlight high beam","p":"Lights","u":"offon","f":{"l":1,"b":55,"mx":1}},{"id":"ELANTRA_HL_LOW","n":"Headlight low beam","p":"Lights","u":"offon","f":{"l":1,"b":63,"mx":1}}]}],"7A0":[{"r":"22C00B","x":"7A8","s":[{"id":"ELANTRA_TP_FL","n":"Tire pressure front left","p":"Tires","u":"psi","f":{"l":8,"b":32,"d":5,"mx":51,"nmn":0}},{"id":"ELANTRA_TT_FL","n":"Tire temperature front left","p":"Tires","u":"celsius","f":{"l":8,"b":40,"a":-50,"mn":-50,"mx":100,"nmn":-50}},{"id":"ELANTRA_TW_FL","n":"Tire alert front left","p":"Tires","u":"noyes","f":{"l":8,"b":56,"mx":1}},{"id":"ELANTRA_TP_FR","n":"Tire pressure front right","p":"Tires","u":"psi","f":{"l":8,"b":72,"d":5,"mx":51,"nmn":0}},{"id":"ELANTRA_TT_FR","n":"Tire temperature front right","p":"Tires","u":"celsius","f":{"l":8,"b":80,"a":-50,"mn":-50,"mx":100,"nmn":-50}},{"id":"ELANTRA_TW_FR","n":"Tire alert front right","p":"Tires","u":"noyes","f":{"l":8,"b":96,"mx":1}},{"id":"ELANTRA_TP_RL","n":"Tire pressure rear left","p":"Tires","u":"psi","f":{"l":8,"b":112,"d":5,"mx":51,"nmn":0}},{"id":"ELANTRA_TT_RL","n":"Tire temperature rear left","p":"Tires","u":"celsius","f":{"l":8,"b":120,"a":-50,"mn":-50,"mx":100,"nmn":-50}},{"id":"ELANTRA_TW_RL","n":"Tire alert rear left","p":"Tires","u":"noyes","f":{"l":8,"b":136,"mx":1}},{"id":"ELANTRA_TP_RR","n":"Tire pressure rear right","p":"Tires","u":"psi","f":{"l":8,"b":152,"d":5,"mx":51,"nmn":0}},{"id":"ELANTRA_TT_RR","n":"Tire temperature rear right","p":"Tires","u":"celsius","f":{"l":8,"b":160,"a":-50,"mn":-50,"mx":100,"nmn":-50}},{"id":"ELANTRA_TW_RR","n":"Tire alert rear right","p":"Tires","u":"noyes","f":{"l":8,"b":176,"mx":1}},{"id":"ELANTRA_TB_FL","n":"Tire battery front left","p":"Tires","u":"","f":{"l":8,"b":48}},{"id":"ELANTRA_TB_FR","n":"Tire battery front right","p":"Tires","u":"","f":{"l":8,"b":88}},{"id":"ELANTRA_TB_RL","n":"Tire battery rear left","p":"Tires","u":"","f":{"l":8,"b":128}},{"id":"ELANTRA_TB_RR","n":"Tire battery rear right","p":"Tires","u":"","f":{"l":8,"b":168}}]},{"r":"22C00C","x":"7A8","s":[{"id":"ELANTRA_SENS_1_ODO_EVT_1","n":"Sensor 1 odometer event 1","p":"Trips","u":"kilometers","f":{"l":24,"b":272,"d":10,"mx":1677721.5,"nmx":1677721.5}},{"id":"ELANTRA_SENS_1_ODO_EVT_2","n":"Sensor 1 odometer event 2","p":"Trips","u":"kilometers","f":{"l":24,"b":296,"d":10,"mx":1677721.5,"nmx":1677721.5}},{"id":"ELANTRA_SENS_1_ODO_EVT_3","n":"Sensor 1 odometer event 3","p":"Trips","u":"kilometers","f":{"l":24,"b":320,"d":10,"mx":1677721.5,"nmx":1677721.5}}]},{"r":"22C00D","x":"7A8","s":[{"id":"ELANTRA_SENS_2_ODO_EVT_1","n":"Sensor 2 odometer event 1","p":"Trips","u":"kilometers","f":{"l":24,"b":272,"d":10,"mx":1677721.5,"nmx":1677721.5}},{"id":"ELANTRA_SENS_2_ODO_EVT_2","n":"Sensor 2 odometer event 2","p":"Trips","u":"kilometers","f":{"l":24,"b":296,"d":10,"mx":1677721.5,"nmx":1677721.5}},{"id":"ELANTRA_SENS_2_ODO_EVT_3","n":"Sensor 2 odometer event 3","p":"Trips","u":"kilometers","f":{"l":24,"b":320,"d":10,"mx":1677721.5,"nmx":1677721.5}}]},{"r":"22C00E","x":"7A8","s":[{"id":"ELANTRA_SENS_3_ODO_EVT_1","n":"Sensor 3 odometer event 1","p":"Trips","u":"kilometers","f":{"l":24,"b":272,"d":10,"mx":1677721.5,"nmx":1677721.5}},{"id":"ELANTRA_SENS_3_ODO_EVT_2","n":"Sensor 3 odometer event 2","p":"Trips","u":"kilometers","f":{"l":24,"b":296,"d":10,"mx":1677721.5,"nmx":1677721.5}},{"id":"ELANTRA_SENS_3_ODO_EVT_3","n":"Sensor 3 odometer event 3","p":"Trips","u":"kilometers","f":{"l":24,"b":320,"d":10,"mx":1677721.5,"nmx":1677721.5}}]},{"r":"22C00F","x":"7A8","s":[{"id":"ELANTRA_SENS_4_ODO_EVT_1","n":"Sensor 4 odometer event 1","p":"Trips","u":"kilometers","f":{"l":24,"b":272,"d":10,"mx":1677721.5,"nmx":1677721.5}},{"id":"ELANTRA_SENS_4_ODO_EVT_2","n":"Sensor 4 odometer event 2","p":"Trips","u":"kilometers","f":{"l":24,"b":296,"d":10,"mx":1677721.5,"nmx":1677721.5}},{"id":"ELANTRA_SENS_4_ODO_EVT_3","n":"Sensor 4 odometer event 3","p":"Trips","u":"kilometers","f":{"l":24,"b":320,"d":10,"mx":1677721.5,"nmx":1677721.5}}]}],"7B3":[{"r":"220100","x":"7BB","s":[{"id":"ELANTRA_VSS","n":"Vehicle speed","p":"Movement","u":"kilometersPerHour","f":{"l":8,"b":232,"mx":255}}]},{"r":"220101","x":"7BB","s":[{"id":"ELANTRA_HVAC_IAT_PASSENGER_VENT","n":"Interior temperature, passenger vent","p":"Climate","u":"celsius","f":{"l":8,"b":64,"d":2,"a":-40,"mn":-40,"mx":87.5,"nmx":87.5}},{"id":"ELANTRA_HVAC_IAT_PASSENGER_LEGS_VENT","n":"Interior temperature, passenger legs vent","p":"Climate","u":"celsius","f":{"l":8,"b":72,"d":2,"a":-40,"mn":-40,"mx":87.5,"nmx":87.5}}]}],"7C6":[{"r":"22B002","x":"7CE","s":[{"id":"ELANTRA_FLI_VOL","n":"Fuel level (volume)","p":"Fuel","u":"liters","f":{"l":8,"b":32,"d":2,"mx":127.5,"nmx":127.5}},{"id":"ELANTRA_CLUSTER_VOLTAGE","n":"Cluster voltage","p":"Electrical","u":"volts","f":{"l":8,"b":40,"d":12.8,"mx":18}},{"id":"ELANTRA_ODO_KM","n":"Odometer (metric)","p":"Trips","u":"kilometers","f":{"l":24,"b":48,"mx":16777215}},{"id":"ELANTRA_ODO_MI","n":"Odometer (imperial)","p":"Trips","u":"miles","f":{"l":24,"b":72,"mx":16777215}}]}],"7D1":[{"r":"220104","x":"7D9","s":[{"id":"ELANTRA_VSS_AVG","n":"Vehicle speed, average","p":"Movement","u":"kilometersPerHour","f":{"l":8,"b":48,"mx":255}},{"id":"ELANTRA_TIRE_FL_VSS","n":"Front left wheel speed","p":"Movement","u":"kilometersPerHour","f":{"l":8,"b":88,"mx":255}},{"id":"ELANTRA_TIRE_FR_VSS","n":"Front right wheel speed","p":"Movement","u":"kilometersPerHour","f":{"l":8,"b":96,"mx":255}},{"id":"ELANTRA_TIRE_RR_VSS","n":"Rear right wheel speed","p":"Movement","u":"kilometersPerHour","f":{"l":8,"b":104,"mx":255}},{"id":"ELANTRA_TIRE_RL_VSS","n":"Rear left wheel speed","p":"Movement","u":"kilometersPerHour","f":{"l":8,"b":112,"mx":255}},{"id":"ELANTRA_TC_SWITCH","n":"Vehicle traction control switch (raw)","p":"Movement","u":"noyes","f":{"l":1,"b":150,"mx":1}},{"id":"ELANTRA_STEER_ANGLE","n":"Steering wheel angle","p":"Control","u":"degrees","f":{"l":16,"b":200,"s":1,"d":10,"mn":-3276.8,"mx":3276.7}},{"id":"ELANTRA_BRAKE_P","n":"Brake pressure","p":"Control","u":"percent","f":{"l":16,"b":256,"s":1,"d":86.7,"mx":100}}]},{"r":"224000","x":"7D9","s":[{"id":"ELANTRA_TIRE_FL_VSS_V3","n":"Front left wheel speed","p":"Movement","u":"kilometersPerHour","f":{"l":8,"b":48,"mx":255}},{"id":"ELANTRA_TIRE_FR_VSS_V3","n":"Front right wheel speed","p":"Movement","u":"kilometersPerHour","f":{"l":8,"b":56,"mx":255}},{"id":"ELANTRA_TIRE_RL_VSS_V3","n":"Rear left wheel speed","p":"Movement","u":"kilometersPerHour","f":{"l":8,"b":64,"mx":255}},{"id":"ELANTRA_TIRE_RR_VSS_V3","n":"Rear right wheel speed","p":"Movement","u":"kilometersPerHour","f":{"l":8,"b":72,"mx":255}}]},{"r":"22C101","x":"7D9","s":[{"id":"ELANTRA_FL_WHEEL_VSS","n":"Front left wheel speed","p":"Tires","u":"kilometersPerHour","f":{"l":8,"b":88,"mx":255}},{"id":"ELANTRA_FR_WHEEL_VSS","n":"Front right wheel speed","p":"Tires","u":"kilometersPerHour","f":{"l":8,"b":96,"mx":255}},{"id":"ELANTRA_RL_WHEEL_VSS","n":"Rear left wheel speed","p":"Tires","u":"kilometersPerHour","f":{"l":8,"b":104,"mx":255}},{"id":"ELANTRA_RR_WHEEL_VSS","n":"Rear right wheel speed","p":"Tires","u":"kilometersPerHour","f":{"l":8,"b":112,"mx":255}}]}],"7D4":[{"r":"2101","x":"7DC","s":[{"id":"ELANTRA_STEER_ANGLE_V2","n":"Steering angle","p":"Control","u":"degrees","f":{"l":16,"b":24,"s":1,"m":10,"d":100,"mn":-3276.8,"mx":3276.7}}]}],"7D6":[{"r":"2106","x":"7DE","s":[{"id":"ELANTRA_FL_TP","n":"Front left tire pressure","p":"Tires","u":"bars","f":{"l":8,"m":0.01378952,"mx":3.51,"nmx":3.51}},{"id":"ELANTRA_FL_TT","n":"Front left tire temperature","p":"Tires","u":"celsius","f":{"l":8,"b":8,"a":-50,"mn":-50,"mx":205,"nmx":205}},{"id":"ELANTRA_FR_TP","n":"Front right tire pressure","p":"Tires","u":"bars","f":{"l":8,"b":32,"m":0.01378952,"mx":3.51,"nmx":3.51}},{"id":"ELANTRA_FR_TT","n":"Front right tire temperature","p":"Tires","u":"celsius","f":{"l":8,"b":40,"a":-50,"mn":-50,"mx":205,"nmx":205}},{"id":"ELANTRA_RL_TP","n":"Rear left tire pressure","p":"Tires","u":"bars","f":{"l":8,"b":64,"m":0.01378952,"mx":3.51,"nmx":3.51}},{"id":"ELANTRA_RL_TT","n":"Rear left tire temperature","p":"Tires","u":"celsius","f":{"l":8,"b":72,"a":-50,"mn":-50,"mx":205,"nmx":205}},{"id":"ELANTRA_RR_TP","n":"Rear right tire pressure","p":"Tires","u":"bars","f":{"l":8,"b":96,"m":0.01378952,"mx":3.51,"nmx":3.51}},{"id":"ELANTRA_RR_TT","n":"Rear right tire temperature","p":"Tires","u":"celsius","f":{"l":8,"b":104,"a":-50,"mn":-50,"mx":205,"nmx":205}}]}],"7E0":[{"r":"0159","x":"7E8","s":[{"id":"M01_FRP_ABS","n":"Fuel Rail Absolute Pressure","p":"Fuel & Pressures","u":"kilopascal","f":{"l":16,"m":10}}]},{"r":"0153","x":"7E8","s":[{"id":"M01_EVAP_VP","n":"Absolute EVAP Vapor Pressure","p":"Fuel & Pressures","u":"kilopascal","f":{"l":16,"d":200}}]},{"r":"012E","x":"7E8","s":[{"id":"M01_EVAP_PURGE","n":"Commanded EVAP Purge Valve","p":"Fuel & Pressures","u":"percent","f":{"l":8,"m":100,"d":255}}]},{"r":"012F","x":"7E8","s":[{"id":"M01_FUEL_LVL","n":"Fuel Tank Level Input","p":"Fuel & Pressures","u":"percent","f":{"l":8,"m":100,"d":255}}]},{"r":"019D","x":"7E8","s":[{"id":"M01_FUEL_RATE","n":"Engine Fuel Rate","p":"Fuel & Pressures","u":"g/s","f":{"l":16,"m":0.02}}]},{"r":"0134","x":"7E8","s":[{"id":"M01_O2_LAMBDA","n":"Wideband O2 Equivalence Ratio (Lambda)","p":"Electrical & O2","u":"lambda","f":{"l":16,"m":2,"d":65536}},{"id":"M01_O2_CURR","n":"Wideband O2 Sensor Current","p":"Electrical & O2","u":"mA","f":{"b":16,"l":16,"d":256,"a":-128}}]},{"r":"0142","x":"7E8","s":[{"id":"M01_ECM_V","n":"ECM Control Module Voltage","p":"Electrical & O2","u":"volts","f":{"l":16,"d":1000}}]},{"r":"013C","x":"7E8","s":[{"id":"M01_CAT_B1S1","n":"Catalyst Temperature (Bank 1 Sensor 1)","p":"Thermal & Emissions","u":"celsius","f":{"l":16,"d":10,"a":-40}}]},{"r":"013E","x":"7E8","s":[{"id":"M01_CAT_B1S2","n":"Catalyst Temperature (Bank 1 Sensor 2)","p":"Thermal & Emissions","u":"celsius","f":{"l":16,"d":10,"a":-40}}]},{"r":"012C","x":"7E8","s":[{"id":"M01_EGR_CMD","n":"Commanded EGR","p":"Thermal & Emissions","u":"percent","f":{"l":8,"m":100,"d":255}}]},{"r":"012D","x":"7E8","s":[{"id":"M01_EGR_ERR","n":"EGR Error","p":"Thermal & Emissions","u":"percent","f":{"l":8,"m":100,"d":128,"a":-100}}]},{"r":"0146","x":"7E8","s":[{"id":"M01_AMB_T","n":"Ambient Air Temperature","p":"Thermal & Emissions","u":"celsius","f":{"l":8,"a":-40}}]},{"r":"0133","x":"7E8","s":[{"id":"M01_BARO","n":"Barometric Pressure","p":"Thermal & Emissions","u":"kilopascal","f":{"l":8}}]},{"r":"0149","x":"7E8","s":[{"id":"M01_PEDAL_D","n":"Accelerator Pedal Position D","p":"Throttle & Torque","u":"percent","f":{"l":8,"m":100,"d":255}}]},{"r":"014A","x":"7E8","s":[{"id":"M01_PEDAL_E","n":"Accelerator Pedal Position E","p":"Throttle & Torque","u":"percent","f":{"l":8,"m":100,"d":255}}]},{"r":"0162","x":"7E8","s":[{"id":"M01_ACT_TQ","n":"Actual Engine Torque","p":"Throttle & Torque","u":"percent","f":{"l":8,"a":-125}}]},{"r":"0163","x":"7E8","s":[{"id":"M01_REF_TQ","n":"Engine Reference Torque","p":"Throttle & Torque","u":"Nm","f":{"l":16}}]},{"r":"018E","x":"7E8","s":[{"id":"M01_FRIC_TQ","n":"Engine Friction Torque","p":"Throttle & Torque","u":"percent","f":{"l":8,"a":-125}}]},{"r":"22E021","x":"","s":[{"id":"ELANTRA_TB_PRES","n":"Turbo boost pressure","p":"Engine","u":"kilopascal","f":{"l":16,"b":56,"m":0.008291,"mx":543.350685}},{"id":"ELANTRA_WG_V","n":"Waste gate voltage","p":"Engine","u":"volts","f":{"l":16,"b":392,"m":0.000152588,"mx":9.99985458}},{"id":"ELANTRA_WG_DUTY","n":"Waste gate duty","p":"Engine","u":"percent","f":{"l":16,"b":408,"m":0.00305176,"mx":199.9970916}},{"id":"ELANTRA_WG_POS","n":"Waste gate position","p":"Engine","u":"percent","f":{"l":16,"b":424,"s":1,"m":0.00610352,"mn":-200,"mx":199.99,"nmn":-200}},{"id":"ELANTRA_WG_SP","n":"Waste gate setpoint","p":"Engine","u":"percent","f":{"l":16,"b":440,"s":1,"m":0.00610352,"mn":-200,"mx":199.99,"nmn":-200}}]},{"r":"2118","x":"7E8","s":[{"id":"ELANTRA_CVVT_T","n":"Variable valve timing temperature","p":"Engine","u":"celsius","f":{"l":8,"b":272,"a":-48,"mn":-48,"mx":207}}]},{"r":"2119","x":"7E8","s":[{"id":"ELANTRA_TURBO_BOOST_P","n":"Turbo boost pressure","p":"Engine","u":"unknown","f":{"l":16,"b":64,"le":1,"m":829.1,"d":10000,"mx":5433}},{"id":"ELANTRA_IGN_RETARD_KNOCK_1","n":"Ignition retard due to knock control 1","p":"Engine","u":"degrees","f":{"l":8,"b":104,"m":0.75,"a":-191.25,"mn":-191.25,"mx":0}},{"id":"ELANTRA_IGN_RETARD_KNOCK_2","n":"Ignition retard due to knock control 2","p":"Engine","u":"degrees","f":{"l":8,"b":112,"m":0.75,"a":-191.25,"mn":-191.25,"mx":0}},{"id":"ELANTRA_IGN_RETARD_KNOCK_3","n":"Ignition retard due to knock control 3","p":"Engine","u":"degrees","f":{"l":8,"b":120,"m":0.75,"a":-191.25,"mn":-191.25,"mx":0}},{"id":"ELANTRA_IGN_RETARD_KNOCK_4","n":"Ignition retard due to knock control 4","p":"Engine","u":"degrees","f":{"l":8,"b":128,"m":0.75,"a":-191.25,"mn":-191.25,"mx":0}},{"id":"ELANTRA_KNOCK_RETARD_CYL_1","n":"Knock retard cylinder 1","p":"Engine","u":"degrees","f":{"l":8,"b":168,"m":0.75,"a":-191.25,"mn":-191.25,"mx":0}},{"id":"ELANTRA_KNOCK_RETARD_CYL_2","n":"Knock retard cylinder 2","p":"Engine","u":"degrees","f":{"l":8,"b":176,"m":0.75,"a":-191.25,"mn":-191.25,"mx":0}},{"id":"ELANTRA_KNOCK_RETARD_CYL_3","n":"Knock retard cylinder 3","p":"Engine","u":"degrees","f":{"l":8,"b":184,"m":0.75,"a":-191.25,"mn":-191.25,"mx":0}},{"id":"ELANTRA_KNOCK_RETARD_CYL_4","n":"Knock retard cylinder 4","p":"Engine","u":"degrees","f":{"l":8,"b":192,"m":0.75,"a":-191.25,"mn":-191.25,"mx":0}},{"id":"ELANTRA_ADPT_LO_STOP","n":"Adaptation value for lower stop of wastegate actuator","p":"Engine","u":"volts","f":{"l":16,"b":384,"le":1,"s":1,"m":1.53,"d":10000,"mn":-5.01,"mx":5.01}},{"id":"ELANTRA_WASTEGATE_POS_V","n":"Wastegate position voltage","p":"Battery","u":"volts","f":{"l":16,"b":400,"le":1,"s":1,"m":1.53,"d":10000,"mn":-5.01,"mx":5.01}},{"id":"ELANTRA_WASTEGATE_CTRL_PWM","n":"Wastegate control PWM, wastegate actuator","p":"Engine","u":"percent","f":{"l":16,"b":416,"le":1,"s":1,"m":100,"d":32767,"mn":-100,"mx":100}},{"id":"ELANTRA_WASTEGATE_POS","n":"Wastegate position, wastegate actuator","p":"Engine","u":"percent","f":{"l":16,"b":432,"le":1,"s":1,"m":200,"d":32767,"mn":-200,"mx":200}},{"id":"ELANTRA_WASTEGATE_POS_TGT","n":"Wastegate position target, wastegate actuator","p":"Engine","u":"percent","f":{"l":16,"b":448,"le":1,"s":1,"m":200,"d":32767,"mn":-200,"mx":200}},{"id":"ELANTRA_MAX_ADPT_LO_MECH_P","n":"Max adaptation value for lower mechanical stop of the boost pressure actuator during engine stop","p":"Engine","u":"volts","f":{"l":16,"b":464,"le":1,"m":1.53,"d":10000,"mx":10.02}},{"id":"ELANTRA_MAX_ADPT_LO_MECH_STOP_P","n":"Max adaptation value for lower mechanical stop of the boost pressure actuator during engine running","p":"Engine","u":"volts","f":{"l":16,"b":480,"le":1,"m":1.53,"d":10000,"mx":10.02}},{"id":"ELANTRA_MIN_ADPT_LO_MECH_P","n":"Min adaptation value for lower mechanical stop of the boost pressure actuator during engine stop","p":"Engine","u":"volts","f":{"l":16,"b":496,"le":1,"m":1.53,"d":10000,"mx":10.02}},{"id":"ELANTRA_MIN_ADPT_LO_MECH_STOP_P","n":"Min adaptation value for lower mechanical stop of the boost pressure actuator during engine running","p":"Engine","u":"volts","f":{"l":16,"b":512,"le":1,"m":1.53,"d":10000,"mx":10.02}}]},{"r":"2123","x":"7E8","s":[{"id":"ELANTRA_FUEL_P","n":"Fuel pressure","p":"Fuel","u":"unknown","f":{"l":16,"b":32,"le":1,"m":53067,"d":10000,"mx":347774.5845}},{"id":"ELANTRA_FUEL_P_SET_POINT","n":"Fuel pressure set point","p":"Fuel","u":"unknown","f":{"l":16,"b":48,"le":1,"m":53067,"d":10000,"mx":347774.5845}},{"id":"ELANTRA_FUEL_P_DEV","n":"Fuel pressure deviation","p":"Fuel","u":"unknown","f":{"l":16,"b":80,"le":1,"s":1,"m":53067,"d":10000,"mn":-173889.9456,"mx":173884.6389}},{"id":"ELANTRA_CYL_1_INJ_TIME_2ND","n":"Cylinder 1 injection time, 2nd pulse","p":"Engine","u":"milliseconds","f":{"l":16,"b":200,"le":1,"m":4,"d":1000,"mx":262.14}},{"id":"ELANTRA_CYL_2_INJ_TIME_2ND","n":"Cylinder 2 injection time, 2nd pulse","p":"Engine","u":"milliseconds","f":{"l":16,"b":216,"le":1,"m":4,"d":1000,"mx":262.14}},{"id":"ELANTRA_CYL_3_INJ_TIME_2ND","n":"Cylinder 3 injection time, 2nd pulse","p":"Engine","u":"milliseconds","f":{"l":16,"b":232,"le":1,"m":4,"d":1000,"mx":262.14}},{"id":"ELANTRA_CYL_4_INJ_TIME_2ND","n":"Cylinder 4 injection time, 2nd pulse","p":"Engine","u":"milliseconds","f":{"l":16,"b":248,"le":1,"m":4,"d":1000,"mx":262.14}},{"id":"ELANTRA_CYL_1_INJ_TIME_1ST","n":"Cylinder 1 injection time, 1st pulse","p":"Engine","u":"milliseconds","f":{"l":16,"b":264,"le":1,"m":4,"d":1000,"mx":262.14}},{"id":"ELANTRA_CYL_2_INJ_TIME_1ST","n":"Cylinder 2 injection time, 1st pulse","p":"Engine","u":"milliseconds","f":{"l":16,"b":280,"le":1,"m":4,"d":1000,"mx":262.14}},{"id":"ELANTRA_CYL_3_INJ_TIME_1ST","n":"Cylinder 3 injection time, 1st pulse","p":"Engine","u":"milliseconds","f":{"l":16,"b":296,"le":1,"m":4,"d":1000,"mx":262.14}},{"id":"ELANTRA_CYL_4_INJ_TIME_1ST","n":"Cylinder 4 injection time, 1st pulse","p":"Engine","u":"milliseconds","f":{"l":16,"b":312,"le":1,"m":4,"d":1000,"mx":262.14}}]},{"r":"21A0","x":"7E8","s":[{"id":"ELANTRA_TURBINE_SPD","n":"Turbine speed","p":"Movement","u":"rpm","f":{"l":16,"b":64,"d":4,"mx":16383.75}},{"id":"ELANTRA_OUTPUT_SPD","n":"Output speed","p":"Movement","u":"rpm","f":{"l":16,"b":80,"d":4,"mx":16383.75}},{"id":"ELANTRA_TQ_CONV_SLIP","n":"Torque converter slip","p":"Engine","u":"rpm","f":{"l":16,"b":104,"d":4,"a":-512,"mn":-512,"mx":15871.75}},{"id":"ELANTRA_ATF_T_7E0","n":"Transmission fluid temperature","p":"Engine","u":"celsius","f":{"l":8,"b":264,"a":-40,"mn":-40,"mx":215}}]},{"r":"2221A0","x":"7E8","s":[{"id":"ELANTRA_ATF_TEMP","n":"Transmission fluid temperature","p":"Transmission","u":"fahrenheit","f":{"l":8,"b":16,"m":9,"d":5,"a":-40,"mx":255}}]},{"r":"22E001","x":"7E8","s":[{"id":"ELANTRA_EIT","n":"Intake air temperature","p":"Engine","u":"celsius","f":{"l":8,"b":264,"m":3,"d":4,"a":-48,"mn":-48,"mx":143}},{"id":"ELANTRA_EOT","n":"Engine oil temperature","p":"Engine","u":"celsius","f":{"l":8,"b":272,"m":3,"d":4,"a":-48,"mn":-48,"mx":143}}]},{"r":"22E002","x":"7E8","s":[{"id":"ELANTRA_INJ_DUR_1","n":"Injection duration cylinder 1","p":"Engine","u":"milliseconds","f":{"l":16,"b":176,"le":1,"d":1220.7,"mx":53}},{"id":"ELANTRA_INJ_DUR_2","n":"Injection duration cylinder 2","p":"Engine","u":"milliseconds","f":{"l":16,"b":192,"le":1,"d":1220.7,"mx":53}},{"id":"ELANTRA_INJ_DUR_3","n":"Injection duration cylinder 3","p":"Engine","u":"milliseconds","f":{"l":16,"b":208,"le":1,"d":1220.7,"mx":53}},{"id":"ELANTRA_INJ_DUR_4","n":"Injection duration cylinder 4","p":"Engine","u":"milliseconds","f":{"l":16,"b":224,"le":1,"d":1220.7,"mx":53}}]},{"r":"22E003","x":"7E8","s":[{"id":"ELANTRA_BOOST_P_UP","n":"Boost pressure upstream","p":"Engine","u":"unknown","f":{"l":16,"b":280,"le":1,"m":39,"d":500,"mx":5111}},{"id":"ELANTRA_BOOST_P_UP_DES","n":"Boost pressure upstream, desired","p":"Engine","u":"unknown","f":{"l":16,"b":312,"le":1,"m":39,"d":500,"mx":5111}}]},{"r":"22E004","x":"7E8","s":[{"id":"ELANTRA_AUX_SOC","n":"Aux battery state of charge","p":"Battery","u":"percent","f":{"l":8,"b":320,"mx":100,"nmn":0}},{"id":"ELANTRA_AUX_SOH","n":"Aux battery state of health","p":"Battery","u":"percent","f":{"l":8,"b":328,"mx":100,"nmn":0}}]},{"r":"22E005","x":"7E8","s":[{"id":"ELANTRA_GDI_IT_A1","n":"Gasoline direct injection time bank a, 1","p":"Engine","u":"milliseconds","f":{"l":16,"b":224,"le":1,"d":10,"mx":6553.5}},{"id":"ELANTRA_GDI_IT_A2","n":"Gasoline direct injection time bank a, 2","p":"Engine","u":"milliseconds","f":{"l":16,"b":240,"le":1,"d":10,"mx":6553.5}},{"id":"ELANTRA_GDI_IT_A3","n":"Gasoline direct injection time bank a, 3","p":"Engine","u":"milliseconds","f":{"l":16,"b":256,"le":1,"d":10,"mx":6553.5}},{"id":"ELANTRA_GDI_IT_A4","n":"Gasoline direct injection time bank a, 4","p":"Engine","u":"milliseconds","f":{"l":16,"b":272,"le":1,"d":10,"mx":6553.5}},{"id":"ELANTRA_GDI_IT_B1","n":"Gasoline direct injection time bank b, 1","p":"Engine","u":"milliseconds","f":{"l":16,"b":352,"le":1,"d":10,"mx":6553.5}},{"id":"ELANTRA_GDI_IT_B2","n":"Gasoline direct injection time bank b, 2","p":"Engine","u":"milliseconds","f":{"l":16,"b":368,"le":1,"d":10,"mx":6553.5}},{"id":"ELANTRA_GDI_IT_B3","n":"Gasoline direct injection time bank b, 3","p":"Engine","u":"milliseconds","f":{"l":16,"b":384,"le":1,"d":10,"mx":6553.5}},{"id":"ELANTRA_GDI_IT_B4","n":"Gasoline direct injection time bank b, 4","p":"Engine","u":"milliseconds","f":{"l":16,"b":400,"le":1,"d":10,"mx":6553.5}}]},{"r":"22E00A","x":"7E8","s":[{"id":"ELANTRA_KNOCK_RETARD_1","n":"Knock retard, cylinder 1","p":"Engine","u":"degrees","f":{"l":8,"b":96,"s":1,"d":5,"mn":-25,"mx":25}},{"id":"ELANTRA_KNOCK_RETARD_2","n":"Knock retard, cylinder 2","p":"Engine","u":"degrees","f":{"l":8,"b":104,"s":1,"d":5,"mn":-25,"mx":25}},{"id":"ELANTRA_KNOCK_RETARD_3","n":"Knock retard, cylinder 3","p":"Engine","u":"degrees","f":{"l":8,"b":112,"s":1,"d":5,"mn":-25,"mx":25}},{"id":"ELANTRA_KNOCK_RETARD_4","n":"Knock retard, cylinder 4","p":"Engine","u":"degrees","f":{"l":8,"b":120,"s":1,"d":5,"mn":-25,"mx":25}},{"id":"ELANTRA_KNOCK_LEARN_1","n":"Knock learn, cylinder 1","p":"Engine","u":"degrees","f":{"l":8,"b":160,"s":1,"d":5,"mn":-25,"mx":25}},{"id":"ELANTRA_KNOCK_LEARN_2","n":"Knock learn, cylinder 2","p":"Engine","u":"degrees","f":{"l":8,"b":168,"s":1,"d":5,"mn":-25,"mx":25}},{"id":"ELANTRA_KNOCK_LEARN_3","n":"Knock learn, cylinder 3","p":"Engine","u":"degrees","f":{"l":8,"b":176,"s":1,"d":5,"mn":-25,"mx":25}},{"id":"ELANTRA_KNOCK_LEARN_4","n":"Knock learn, cylinder 4","p":"Engine","u":"degrees","f":{"l":8,"b":184,"s":1,"d":5,"mn":-25,"mx":25}}]},{"r":"22E010","x":"7E8","s":[{"id":"ELANTRA_MAF_RATE","n":"Mass air flow rate","p":"Engine","u":"unknown","f":{"l":8,"b":208,"le":1,"m":0.04239,"mx":10.8}}]},{"r":"22E011","x":"7E8","s":[{"id":"ELANTRA_CALC_OIL_T","n":"Calculated oil temperature","p":"Engine","u":"celsius","f":{"l":8,"b":304,"a":-40,"mn":-40,"mx":215}}]},{"r":"22E014","x":"7E8","s":[{"id":"ELANTRA_CLT_FAN_PWM","n":"Coolant fan PWM","p":"Engine","u":"percent","f":{"l":16,"b":88,"m":15.21,"d":10000,"mx":99.67}},{"id":"ELANTRA_AC_P","n":"Air conditioning pressure","p":"Engine","u":"kilopascal","f":{"l":8,"b":112,"m":13.79,"mx":3516.45}},{"id":"ELANTRA_OVERHEAT_PROTECTION","n":"Overheat protection, active","p":"Engine","u":"offon","f":{"l":1,"b":132,"mx":1}}]},{"r":"22E019","x":"7E8","s":[{"id":"ELANTRA_KNOCK_RETARD_1_E019","n":"Knock retard cylinder 1, alternate","p":"Engine","u":"degrees","f":{"l":8,"b":168,"m":0.75,"a":-191.25,"mn":-191.25,"mx":0}},{"id":"ELANTRA_KNOCK_RETARD_2_E019","n":"Knock retard cylinder 2, alternate","p":"Engine","u":"degrees","f":{"l":8,"b":176,"m":0.75,"a":-191.25,"mn":-191.25,"mx":0}},{"id":"ELANTRA_KNOCK_RETARD_3_E019","n":"Knock retard cylinder 3, alternate","p":"Engine","u":"degrees","f":{"l":8,"b":184,"m":0.75,"a":-191.25,"mn":-191.25,"mx":0}},{"id":"ELANTRA_KNOCK_RETARD_4_E019","n":"Knock retard cylinder 4, alternate","p":"Engine","u":"degrees","f":{"l":8,"b":192,"m":0.75,"a":-191.25,"mn":-191.25,"mx":0}}]},{"r":"22E01D","x":"7E8","s":[{"id":"ELANTRA_MIS_1_7E0","n":"Misfires, cylinder 1","p":"Engine","u":"scalar","f":{"l":16,"b":32,"le":1,"mx":65535}},{"id":"ELANTRA_MIS_2_7E0","n":"Misfires, cylinder 2","p":"Engine","u":"scalar","f":{"l":16,"b":48,"le":1,"mx":65535}},{"id":"ELANTRA_MIS_3_7E0","n":"Misfires, cylinder 3","p":"Engine","u":"scalar","f":{"l":16,"b":64,"le":1,"mx":65535}},{"id":"ELANTRA_MIS_4_7E0","n":"Misfires, cylinder 4","p":"Engine","u":"scalar","f":{"l":16,"b":80,"le":1,"mx":65535}},{"id":"ELANTRA_MIS_HARMFUL_CAT_1","n":"Misfires harmful for catalyst, cylinder 1","p":"Engine","u":"scalar","f":{"l":16,"b":160,"le":1,"mx":65535}},{"id":"ELANTRA_MIS_HARMFUL_CAT_2","n":"Misfires harmful for catalyst, cylinder 2","p":"Engine","u":"scalar","f":{"l":16,"b":176,"le":1,"mx":65535}},{"id":"ELANTRA_MIS_HARMFUL_CAT_3","n":"Misfires harmful for catalyst, cylinder 3","p":"Engine","u":"scalar","f":{"l":16,"b":192,"le":1,"mx":65535}},{"id":"ELANTRA_MIS_HARMFUL_CAT_4","n":"Misfires harmful for catalyst, cylinder 4","p":"Engine","u":"scalar","f":{"l":16,"b":208,"le":1,"mx":65535}}]},{"r":"22E020","x":"7E8","s":[{"id":"ELANTRA_INT_CAM_POS","n":"Intake camshaft position","p":"Engine","u":"degrees","f":{"l":16,"b":72,"le":1,"s":1,"d":128,"mn":-256,"mx":255}},{"id":"ELANTRA_EXH_CAM_POS","n":"Exhaust camshaft position","p":"Engine","u":"degrees","f":{"l":16,"b":88,"le":1,"s":1,"d":128,"mn":-256,"mx":255}}]},{"r":"22E023","x":"7E8","s":[{"id":"ELANTRA_FUEL_P_ACT","n":"Fuel pressure, actual","p":"Fuel","u":"unknown","f":{"l":16,"b":32,"le":1,"m":53067,"d":10000,"mx":347774.5845}},{"id":"ELANTRA_FUEL_P_SET_POINT_7E0","n":"Fuel pressure, set point","p":"Fuel","u":"unknown","f":{"l":16,"b":48,"le":1,"m":53067,"d":10000,"mx":347774.5845}},{"id":"ELANTRA_FUEL_P_SET_POINT_DEV","n":"Fuel pressure set point deviation","p":"Fuel","u":"unknown","f":{"l":16,"b":80,"le":1,"s":1,"m":53066,"d":10000,"mn":-173886.6688,"mx":173881.3622}},{"id":"ELANTRA_INJ_IMPULSE_1_CYL_1","n":"Injection impulse 1, cylinder 1","p":"Engine","u":"milliseconds","f":{"l":16,"b":200,"le":1,"d":250,"mx":262.14}},{"id":"ELANTRA_INJ_IMPULSE_1_CYL_2","n":"Injection impulse 1, cylinder 2","p":"Engine","u":"milliseconds","f":{"l":16,"b":216,"le":1,"d":250,"mx":262.14}},{"id":"ELANTRA_INJ_IMPULSE_1_CYL_3","n":"Injection impulse 1, cylinder 3","p":"Engine","u":"milliseconds","f":{"l":16,"b":232,"le":1,"d":250,"mx":262.14}},{"id":"ELANTRA_INJ_IMPULSE_1_CYL_4","n":"Injection impulse 1, cylinder 4","p":"Engine","u":"milliseconds","f":{"l":16,"b":248,"le":1,"d":250,"mx":262.14}},{"id":"ELANTRA_INJ_IMPULSE_2_CYL_1","n":"Injection impulse 2, cylinder 1","p":"Engine","u":"milliseconds","f":{"l":16,"b":264,"le":1,"d":250,"mx":262.14}},{"id":"ELANTRA_INJ_IMPULSE_2_CYL_2","n":"Injection impulse 2, cylinder 2","p":"Engine","u":"milliseconds","f":{"l":16,"b":280,"le":1,"d":250,"mx":262.14}},{"id":"ELANTRA_INJ_IMPULSE_2_CYL_3","n":"Injection impulse 2, cylinder 3","p":"Engine","u":"milliseconds","f":{"l":16,"b":296,"le":1,"d":250,"mx":262.14}},{"id":"ELANTRA_INJ_IMPULSE_2_CYL_4","n":"Injection impulse 2, cylinder 4","p":"Engine","u":"milliseconds","f":{"l":16,"b":312,"le":1,"d":250,"mx":262.14}},{"id":"ELANTRA_INJ_IMPULSE_3_CYL_1","n":"Injection impulse 3, cylinder 1","p":"Engine","u":"milliseconds","f":{"l":16,"b":328,"le":1,"d":25,"mx":2621.4}},{"id":"ELANTRA_INJ_IMPULSE_3_CYL_2","n":"Injection impulse 3, cylinder 2","p":"Engine","u":"milliseconds","f":{"l":16,"b":344,"le":1,"d":25,"mx":2621.4}},{"id":"ELANTRA_INJ_IMPULSE_3_CYL_3","n":"Injection impulse 3, cylinder 3","p":"Engine","u":"milliseconds","f":{"l":16,"b":360,"le":1,"d":25,"mx":2621.4}},{"id":"ELANTRA_INJ_IMPULSE_3_CYL_4","n":"Injection impulse 3, cylinder 4","p":"Engine","u":"milliseconds","f":{"l":16,"b":376,"le":1,"d":25,"mx":2621.4}},{"id":"ELANTRA_CYCLE_FUEL_CONS","n":"Cycle fuel consumption","p":"Fuel","u":"unknown","f":{"l":8,"b":416,"m":8.478,"d":100,"mx":21.6189}}]},{"r":"22ED02","x":"7E8","s":[{"id":"ELANTRA_EOT_V2","n":"Engine oil temperature","p":"Engine","u":"celsius","f":{"l":8,"b":184,"a":-4,"mn":-4,"mx":251}}]},{"r":"22ED04","x":"7E8","s":[{"id":"ELANTRA_ACT_ACCEL","n":"Actual acceleration","p":"Movement","u":"metersPerSecondSquared","f":{"l":8,"b":240,"m":64,"d":255,"mx":64}}]},{"r":"22ED05","x":"7E8","s":[{"id":"ELANTRA_GEAR_7E0","n":"Gear","p":"Transmission","u":"scalar","f":{"l":8,"b":176,"mx":255}},{"id":"ELANTRA_CRANK_TQ","n":"Crankshaft torque","p":"Engine","u":"newtonMeters","f":{"l":8,"b":240,"m":600,"d":255,"mx":600}}]},{"r":"22ED06","x":"7E8","s":[{"id":"ELANTRA_REQ_TQ_LIM_TRACTION","n":"Requested torque limitation from traction control","p":"Engine","u":"percent","f":{"l":8,"b":120,"m":100,"d":255,"mx":100}}]},{"r":"22ED07","x":"7E8","s":[{"id":"ELANTRA_EOT_7E0","n":"Engine oil temperature","p":"Engine","u":"celsius","f":{"l":8,"b":152,"m":0.7843,"a":-50,"mn":-50,"mx":149.9965}}]},{"r":"22ED27","x":"7E8","s":[{"id":"ELANTRA_BAT_CURRENT_BATSENS","n":"Battery current, battery sensor","p":"Battery","u":"amps","f":{"l":8,"b":48,"d":10,"mx":25.5}},{"id":"ELANTRA_BAT_V_BATSENS","n":"Battery voltage, battery sensor","p":"Battery","u":"volts","f":{"l":8,"b":56,"m":12.75,"d":255,"a":6,"mx":18.75}},{"id":"ELANTRA_BAT_T_BATSENS","n":"Battery temperature, battery sensor","p":"Battery","u":"celsius","f":{"l":8,"b":64,"d":2,"a":-40,"mn":-40,"mx":87.5}},{"id":"ELANTRA_BAT_ST_CHG_BATSENS","n":"Battery state of charge, battery sensor","p":"Battery","u":"percent","f":{"l":8,"b":72,"mx":100}},{"id":"ELANTRA_BAT_ST_HEALTH","n":"Battery state of health, battery sensor","p":"Battery","u":"percent","f":{"l":8,"b":80,"mx":100}},{"id":"ELANTRA_BAT_ST_FUNCTION","n":"Battery state of function, battery sensor","p":"Battery","u":"volts","f":{"l":8,"b":88,"m":12.75,"d":255,"mx":12.75}},{"id":"ELANTRA_BAT_CAP_BATSENS","n":"Battery capacity, battery sensor","p":"Battery","u":"ampereHours","f":{"l":8,"b":160,"mx":255}},{"id":"ELANTRA_RESPONSE_ERROR","n":"Response error from battery sensor flag, battery sensor","p":"Battery","u":"offon","f":{"l":1,"b":178,"mx":1}},{"id":"ELANTRA_BATSENS_INVALID_COND","n":"Battery sensor invalid condition flag, battery sensor","p":"Battery","u":"offon","f":{"l":1,"b":179,"mx":1}},{"id":"ELANTRA_BAT_QUIESCENT","n":"Battery quiescent current flag, battery sensor","p":"Battery","u":"offon","f":{"l":1,"b":180,"mx":1}},{"id":"ELANTRA_BAT_CRANK_ENG_FLAG","n":"Battery is in use to crank the engine flag, battery sensor","p":"Battery","u":"offon","f":{"l":1,"b":181,"mx":1}},{"id":"ELANTRA_BAT_HEALTH_AGING","n":"Battery health aging flag, battery sensor","p":"Battery","u":"offon","f":{"l":1,"b":182,"mx":1}},{"id":"ELANTRA_BAT_CHG_FLAG_BATSENS","n":"Battery charge flag, battery sensor","p":"Battery","u":"offon","f":{"l":1,"b":183,"mx":1}},{"id":"ELANTRA_BAT_CURRENT","n":"Battery current","p":"Battery","u":"amps","f":{"l":16,"b":256,"s":1,"m":1000,"d":10000,"mn":-3276.8,"mx":3276.7}},{"id":"ELANTRA_BAT_V","n":"Battery voltage","p":"Battery","u":"volts","f":{"l":16,"b":272,"m":10,"d":10000,"a":6,"mx":71.535}},{"id":"ELANTRA_BAT_T","n":"Battery temperature","p":"Battery","u":"celsius","f":{"l":16,"b":288,"d":2,"mx":32767.5}}]}],"7E1":[{"r":"2201A0","x":"7E9","s":[{"id":"ELANTRA_RPM_7E1","n":"Engine RPM","p":"Movement","u":"rpm","f":{"l":16,"b":32,"d":4,"mx":16383.75}},{"id":"ELANTRA_VSS_7E1","n":"Vehicle speed","p":"Movement","u":"kilometersPerHour","f":{"l":8,"b":48,"mx":255}},{"id":"ELANTRA_REL_APP","n":"Relative accelerator pedal position","p":"Movement","u":"percent","f":{"l":8,"b":64,"m":100,"d":255,"mx":100}},{"id":"ELANTRA_TURBINE_SPEED_7E1","n":"Turbine speed","p":"Movement","u":"rpm","f":{"l":16,"b":72,"d":4,"mx":16383.75}},{"id":"ELANTRA_OUTPUT_SPEED_7E1","n":"Output speed","p":"Movement","u":"rpm","f":{"l":16,"b":88,"d":4,"mx":16383.75}},{"id":"ELANTRA_ATF_T_7E1","n":"Automatic transmission fluid temperature","p":"Engine","u":"celsius","f":{"l":8,"b":104,"a":-40,"mn":-40,"mx":215}},{"id":"ELANTRA_TORQUE_CONVERTER_SLIP_7E1","n":"Torque converter slip","p":"Engine","u":"rpm","f":{"l":16,"b":128,"d":4,"a":-512,"mn":-512,"mx":15871.75}},{"id":"ELANTRA_GEAR","n":"Gear selector","p":"Transmission","u":"scalar","f":{"l":8,"b":160,"mx":255}},{"id":"ELANTRA_CURRENT_GEAR_7E1","n":"Current gear","p":"Transmission","u":"scalar","f":{"l":8,"b":168,"mx":255}},{"id":"ELANTRA_COMMANDED_GEAR_7E1","n":"Commanded gear","p":"Transmission","u":"scalar","f":{"l":8,"b":176,"mx":255}},{"id":"ELANTRA_BRAKE_PEDAL_7E1","n":"Brake pedal","p":"Control","u":"scalar","f":{"l":8,"b":192,"mx":255}}]},{"r":"2201A4","x":"7E9","s":[{"id":"ELANTRA_GEAR_CUR","n":"Current gear","p":"Transmission","u":"scalar","f":{"l":4,"b":188,"mx":15}},{"id":"ELANTRA_GEAR_NXT","n":"Next gear","p":"Transmission","u":"scalar","f":{"l":4,"b":196,"mx":15}}]},{"r":"2201A5","x":"7E9","s":[{"id":"ELANTRA_DUAL_CLU_TRANS_ODD","n":"Dual-clutch transmission odd shaft, gear engaged","p":"Transmission","u":"scalar","f":{"l":8,"b":32,"mx":255}},{"id":"ELANTRA_DUAL_CLU_TRANS_EVEN","n":"Dual-clutch transmission even shaft, gear engaged","p":"Transmission","u":"scalar","f":{"l":8,"b":40,"mx":255}},{"id":"ELANTRA_DUAL_CLU_ATF_T_1","n":"Dual-clutch transmission fluid temperature 1","p":"Engine","u":"celsius","f":{"l":8,"b":48,"a":-40,"mn":-40,"mx":215}},{"id":"ELANTRA_DUAL_CLU_ATF_T_2","n":"Dual-clutch transmission fluid temperature 2","p":"Engine","u":"celsius","f":{"l":8,"b":56,"a":-40,"mn":-40,"mx":215}},{"id":"ELANTRA_DUAL_CLU_TRANS_CLU_1_P","n":"Dual-clutch transmission clutch 1, pressure sensor A","p":"Engine","u":"bars","f":{"l":16,"b":192,"m":19.53,"d":10000,"mx":127}},{"id":"ELANTRA_DUAL_CLU_TRANS_CLU_2_P_B","n":"Dual-clutch transmission clutch 2, pressure sensor B","p":"Engine","u":"bars","f":{"l":16,"b":208,"m":19.53,"d":10000,"mx":127}},{"id":"ELANTRA_DUAL_CLU_TRANS_LINE_P_C","n":"Dual-clutch transmission line pressure, sensor C","p":"Engine","u":"bars","f":{"l":16,"b":224,"m":19.53,"d":10000,"mx":127}}]}],"7E2":[{"r":"2101","x":"7EA","s":[{"id":"ELANTRA_VSS_V2_7E2","n":"Vehicle speed","p":"Movement","u":"milesPerHour","f":{"l":16,"b":104,"le":1,"s":1,"d":100,"mn":-180,"mx":180}}]},{"r":"22E004","x":"7EA","s":[{"id":"ELANTRA_VPWR_V3","n":"12V battery voltage","p":"Battery","u":"volts","f":{"l":8,"b":152,"d":10,"mx":25.5}}]}],"7E4":[{"r":"220101","x":"7EC","s":[{"id":"ELANTRA_HVBAT_SOC","n":"HV battery charge, dashboard","p":"Battery","u":"percent","f":{"l":8,"b":32,"d":2,"mx":100,"nmn":0}},{"id":"ELANTRA_HVBAT_CHARGING","n":"HV battery charging","p":"Battery","u":"offon","f":{"l":1,"b":72,"mx":1}},{"id":"ELANTRA_HVBAT_PLUG_RAPD","n":"Rapid charge port state","p":"Battery","u":"offon","f":{"l":1,"b":73,"mx":1}},{"id":"ELANTRA_HVBAT_PLUG_NORM","n":"Normal charge port state","p":"Battery","u":"offon","f":{"l":1,"b":74,"mx":1}},{"id":"ELANTRA_HVBAT_CURR","n":"HV battery current","p":"Battery","u":"amps","f":{"l":16,"b":80,"s":1,"d":10,"mn":-3276.8,"mx":3276.7}},{"id":"ELANTRA_HVBAT_VDC","n":"HV battery DC voltage","p":"Battery","u":"volts","f":{"l":16,"b":96,"d":10,"mx":6553.5}},{"id":"ELANTRA_HVBAT_T_MAX","n":"HV battery temperature, maximum","p":"Battery","u":"celsius","f":{"l":8,"b":112,"s":1,"mn":-127,"mx":127}},{"id":"ELANTRA_HVBAT_T_MIN","n":"HV battery temperature, minimum","p":"Battery","u":"celsius","f":{"l":8,"b":120,"s":1,"mn":-127,"mx":127}},{"id":"ELANTRA_HVBAT_MOD1_T","n":"HV battery temperature, module 1","p":"Battery","u":"celsius","f":{"l":8,"b":128,"s":1,"mn":-127,"mx":127}},{"id":"ELANTRA_HVBAT_MOD2_T","n":"HV battery temperature, module 2","p":"Battery","u":"celsius","f":{"l":8,"b":136,"s":1,"mn":-127,"mx":127}},{"id":"ELANTRA_HVBAT_MOD3_T","n":"HV battery temperature, module 3","p":"Battery","u":"celsius","f":{"l":8,"b":144,"s":1,"mn":-127,"mx":127}},{"id":"ELANTRA_HVBAT_MOD4_T","n":"HV battery temperature, module 4","p":"Battery","u":"celsius","f":{"l":8,"b":152,"s":1,"mn":-127,"mx":127}},{"id":"ELANTRA_HVBAT_INLET_T","n":"Battery inlet temperature","p":"Battery","u":"celsius","f":{"l":8,"b":176,"s":1,"mn":-127,"mx":127}},{"id":"ELANTRA_C_V_MAX","n":"Maximum cell voltage","p":"Battery","u":"volts","f":{"l":8,"b":184,"d":50,"mx":5.1}},{"id":"ELANTRA_C_V_MAX_ID","n":"Maximum cell voltage id","p":"Battery","u":"scalar","f":{"l":8,"b":192,"mx":255}},{"id":"ELANTRA_C_V_MIN","n":"Minimum cell voltage","p":"Battery","u":"volts","f":{"l":8,"b":200,"d":50,"mx":5.1}},{"id":"ELANTRA_C_V_MIN_ID","n":"Minimum cell voltage id","p":"Battery","u":"scalar","f":{"l":8,"b":208,"mx":255}},{"id":"ELANTRA_HVBAT_FAN_STATUS","n":"HV battery fan status","p":"Battery","u":"scalar","f":{"l":8,"b":216,"mx":255}},{"id":"ELANTRA_HVBAT_FAN","n":"HV battery fan","p":"Battery","u":"hertz","f":{"l":8,"b":224,"mx":255}},{"id":"ELANTRA_VPWR_V2","n":"Battery auxiliary voltage","p":"Battery","u":"volts","f":{"l":8,"b":232,"d":10,"mx":25.5,"nmn":0}},{"id":"ELANTRA_HVBAT_CHRG_TOT_C","n":"Total charge current","p":"Battery","u":"ampereHours","f":{"l":32,"b":240,"d":10,"mx":429496729}},{"id":"ELANTRA_HVBAT_DSCH_TOT_C","n":"Total discharge current","p":"Battery","u":"ampereHours","f":{"l":32,"b":272,"d":10,"mx":429496729}},{"id":"ELANTRA_HVBAT_CHRG_TOT_E","n":"Total charge energy","p":"Battery","u":"kilowattHours","f":{"l":32,"b":304,"d":10,"mx":429496729}},{"id":"ELANTRA_HVBAT_DSCH_TOT_E","n":"Total discharge energy","p":"Battery","u":"kilowattHours","f":{"l":32,"b":336,"d":10,"mx":429496729}},{"id":"ELANTRA_DRIVE_TIME","n":"Total drive time","p":"Stats","u":"seconds","f":{"l":32,"b":368,"mx":4294967295}},{"id":"ELANTRA_IGN","n":"Ignition","p":"Battery","u":"offon","f":{"l":1,"b":405,"mx":1}},{"id":"ELANTRA_INVRT_CV","n":"Inverter capacitor voltage","p":"Battery","u":"volts","f":{"l":16,"b":408,"mx":6553,"nmx":6553}},{"id":"ELANTRA_RPM_7E4","n":"Drive motor speed","p":"Engine","u":"rpm","f":{"l":16,"b":424,"s":1,"mn":-32768,"mx":32767}},{"id":"ELANTRA_ISO_R","n":"Isolation resistance","p":"Battery","u":"kiloohms","f":{"l":16,"b":456,"mx":65535}}]},{"r":"220102","x":"7EC","s":[{"id":"ELANTRA_CELL_V_001","n":"Cell voltage 001","p":"Battery","u":"volts","f":{"l":8,"b":32,"d":50,"mx":5.1}},{"id":"ELANTRA_CELL_V_002","n":"Cell voltage 002","p":"Battery","u":"volts","f":{"l":8,"b":40,"d":50,"mx":5.1}},{"id":"ELANTRA_CELL_V_003","n":"Cell voltage 003","p":"Battery","u":"volts","f":{"l":8,"b":48,"d":50,"mx":5.1}},{"id":"ELANTRA_CELL_V_004","n":"Cell voltage 004","p":"Battery","u":"volts","f":{"l":8,"b":56,"d":50,"mx":5.1}},{"id":"ELANTRA_CELL_V_005","n":"Cell voltage 005","p":"Battery","u":"volts","f":{"l":8,"b":64,"d":50,"mx":5.1}},{"id":"ELANTRA_CELL_V_006","n":"Cell voltage 006","p":"Battery","u":"volts","f":{"l":8,"b":72,"d":50,"mx":5.1}},{"id":"ELANTRA_CELL_V_007","n":"Cell voltage 007","p":"Battery","u":"volts","f":{"l":8,"b":80,"d":50,"mx":5.1}},{"id":"ELANTRA_CELL_V_008","n":"Cell voltage 008","p":"Battery","u":"volts","f":{"l":8,"b":88,"d":50,"mx":5.1}},{"id":"ELANTRA_CELL_V_009","n":"Cell voltage 009","p":"Battery","u":"volts","f":{"l":8,"b":96,"d":50,"mx":5.1}},{"id":"ELANTRA_CELL_V_010","n":"Cell voltage 010","p":"Battery","u":"volts","f":{"l":8,"b":104,"d":50,"mx":5.1}},{"id":"ELANTRA_CELL_V_011","n":"Cell voltage 011","p":"Battery","u":"volts","f":{"l":8,"b":112,"d":50,"mx":5.1}},{"id":"ELANTRA_CELL_V_012","n":"Cell voltage 012","p":"Battery","u":"volts","f":{"l":8,"b":120,"d":50,"mx":5.1}},{"id":"ELANTRA_CELL_V_013","n":"Cell voltage 013","p":"Battery","u":"volts","f":{"l":8,"b":128,"d":50,"mx":5.1}},{"id":"ELANTRA_CELL_V_014","n":"Cell voltage 014","p":"Battery","u":"volts","f":{"l":8,"b":136,"d":50,"mx":5.1}},{"id":"ELANTRA_CELL_V_015","n":"Cell voltage 015","p":"Battery","u":"volts","f":{"l":8,"b":144,"d":50,"mx":5.1}},{"id":"ELANTRA_CELL_V_016","n":"Cell voltage 016","p":"Battery","u":"volts","f":{"l":8,"b":152,"d":50,"mx":5.1}},{"id":"ELANTRA_CELL_V_017","n":"Cell voltage 017","p":"Battery","u":"volts","f":{"l":8,"b":160,"d":50,"mx":5.1}},{"id":"ELANTRA_CELL_V_018","n":"Cell voltage 018","p":"Battery","u":"volts","f":{"l":8,"b":168,"d":50,"mx":5.1}},{"id":"ELANTRA_CELL_V_019","n":"Cell voltage 019","p":"Battery","u":"volts","f":{"l":8,"b":176,"d":50,"mx":5.1}},{"id":"ELANTRA_CELL_V_020","n":"Cell voltage 020","p":"Battery","u":"volts","f":{"l":8,"b":184,"d":50,"mx":5.1}},{"id":"ELANTRA_CELL_V_021","n":"Cell voltage 021","p":"Battery","u":"volts","f":{"l":8,"b":192,"d":50,"mx":5.1}},{"id":"ELANTRA_CELL_V_022","n":"Cell voltage 022","p":"Battery","u":"volts","f":{"l":8,"b":200,"d":50,"mx":5.1}},{"id":"ELANTRA_CELL_V_023","n":"Cell voltage 023","p":"Battery","u":"volts","f":{"l":8,"b":208,"d":50,"mx":5.1}},{"id":"ELANTRA_CELL_V_024","n":"Cell voltage 024","p":"Battery","u":"volts","f":{"l":8,"b":216,"d":50,"mx":5.1}},{"id":"ELANTRA_CELL_V_025","n":"Cell voltage 025","p":"Battery","u":"volts","f":{"l":8,"b":224,"d":50,"mx":5.1}},{"id":"ELANTRA_CELL_V_026","n":"Cell voltage 026","p":"Battery","u":"volts","f":{"l":8,"b":232,"d":50,"mx":5.1}},{"id":"ELANTRA_CELL_V_027","n":"Cell voltage 027","p":"Battery","u":"volts","f":{"l":8,"b":240,"d":50,"mx":5.1}},{"id":"ELANTRA_CELL_V_028","n":"Cell voltage 028","p":"Battery","u":"volts","f":{"l":8,"b":248,"d":50,"mx":5.1}},{"id":"ELANTRA_CELL_V_029","n":"Cell voltage 029","p":"Battery","u":"volts","f":{"l":8,"b":256,"d":50,"mx":5.1}},{"id":"ELANTRA_CELL_V_030","n":"Cell voltage 030","p":"Battery","u":"volts","f":{"l":8,"b":264,"d":50,"mx":5.1}},{"id":"ELANTRA_CELL_V_031","n":"Cell voltage 031","p":"Battery","u":"volts","f":{"l":8,"b":272,"d":50,"mx":5.1}},{"id":"ELANTRA_CELL_V_032","n":"Cell voltage 032","p":"Battery","u":"volts","f":{"l":8,"b":280,"d":50,"mx":5.1}}]},{"r":"220103","x":"7EC","s":[{"id":"ELANTRA_CELL_V_033","n":"Cell voltage 033","p":"Battery","u":"volts","f":{"l":8,"b":32,"d":50,"mx":5.1}},{"id":"ELANTRA_CELL_V_034","n":"Cell voltage 034","p":"Battery","u":"volts","f":{"l":8,"b":40,"d":50,"mx":5.1}},{"id":"ELANTRA_CELL_V_035","n":"Cell voltage 035","p":"Battery","u":"volts","f":{"l":8,"b":48,"d":50,"mx":5.1}},{"id":"ELANTRA_CELL_V_036","n":"Cell voltage 036","p":"Battery","u":"volts","f":{"l":8,"b":56,"d":50,"mx":5.1}},{"id":"ELANTRA_CELL_V_037","n":"Cell voltage 037","p":"Battery","u":"volts","f":{"l":8,"b":64,"d":50,"mx":5.1}},{"id":"ELANTRA_CELL_V_038","n":"Cell voltage 038","p":"Battery","u":"volts","f":{"l":8,"b":72,"d":50,"mx":5.1}},{"id":"ELANTRA_CELL_V_039","n":"Cell voltage 039","p":"Battery","u":"volts","f":{"l":8,"b":80,"d":50,"mx":5.1}},{"id":"ELANTRA_CELL_V_040","n":"Cell voltage 040","p":"Battery","u":"volts","f":{"l":8,"b":88,"d":50,"mx":5.1}},{"id":"ELANTRA_CELL_V_041","n":"Cell voltage 041","p":"Battery","u":"volts","f":{"l":8,"b":96,"d":50,"mx":5.1}},{"id":"ELANTRA_CELL_V_042","n":"Cell voltage 042","p":"Battery","u":"volts","f":{"l":8,"b":104,"d":50,"mx":5.1}},{"id":"ELANTRA_CELL_V_043","n":"Cell voltage 043","p":"Battery","u":"volts","f":{"l":8,"b":112,"d":50,"mx":5.1}},{"id":"ELANTRA_CELL_V_044","n":"Cell voltage 044","p":"Battery","u":"volts","f":{"l":8,"b":120,"d":50,"mx":5.1}},{"id":"ELANTRA_CELL_V_045","n":"Cell voltage 045","p":"Battery","u":"volts","f":{"l":8,"b":128,"d":50,"mx":5.1}},{"id":"ELANTRA_CELL_V_046","n":"Cell voltage 046","p":"Battery","u":"volts","f":{"l":8,"b":136,"d":50,"mx":5.1}},{"id":"ELANTRA_CELL_V_047","n":"Cell voltage 047","p":"Battery","u":"volts","f":{"l":8,"b":144,"d":50,"mx":5.1}},{"id":"ELANTRA_CELL_V_048","n":"Cell voltage 048","p":"Battery","u":"volts","f":{"l":8,"b":152,"d":50,"mx":5.1}},{"id":"ELANTRA_CELL_V_049","n":"Cell voltage 049","p":"Battery","u":"volts","f":{"l":8,"b":160,"d":50,"mx":5.1}},{"id":"ELANTRA_CELL_V_050","n":"Cell voltage 050","p":"Battery","u":"volts","f":{"l":8,"b":168,"d":50,"mx":5.1}},{"id":"ELANTRA_CELL_V_051","n":"Cell voltage 051","p":"Battery","u":"volts","f":{"l":8,"b":176,"d":50,"mx":5.1}},{"id":"ELANTRA_CELL_V_052","n":"Cell voltage 052","p":"Battery","u":"volts","f":{"l":8,"b":184,"d":50,"mx":5.1}},{"id":"ELANTRA_CELL_V_053","n":"Cell voltage 053","p":"Battery","u":"volts","f":{"l":8,"b":192,"d":50,"mx":5.1}},{"id":"ELANTRA_CELL_V_054","n":"Cell voltage 054","p":"Battery","u":"volts","f":{"l":8,"b":200,"d":50,"mx":5.1}},{"id":"ELANTRA_CELL_V_055","n":"Cell voltage 055","p":"Battery","u":"volts","f":{"l":8,"b":208,"d":50,"mx":5.1}},{"id":"ELANTRA_CELL_V_056","n":"Cell voltage 056","p":"Battery","u":"volts","f":{"l":8,"b":216,"d":50,"mx":5.1}},{"id":"ELANTRA_CELL_V_057","n":"Cell voltage 057","p":"Battery","u":"volts","f":{"l":8,"b":224,"d":50,"mx":5.1}},{"id":"ELANTRA_CELL_V_058","n":"Cell voltage 058","p":"Battery","u":"volts","f":{"l":8,"b":232,"d":50,"mx":5.1}},{"id":"ELANTRA_CELL_V_059","n":"Cell voltage 059","p":"Battery","u":"volts","f":{"l":8,"b":240,"d":50,"mx":5.1}},{"id":"ELANTRA_CELL_V_060","n":"Cell voltage 060","p":"Battery","u":"volts","f":{"l":8,"b":248,"d":50,"mx":5.1}},{"id":"ELANTRA_CELL_V_061","n":"Cell voltage 061","p":"Battery","u":"volts","f":{"l":8,"b":256,"d":50,"mx":5.1}},{"id":"ELANTRA_CELL_V_062","n":"Cell voltage 062","p":"Battery","u":"volts","f":{"l":8,"b":264,"d":50,"mx":5.1}},{"id":"ELANTRA_CELL_V_063","n":"Cell voltage 063","p":"Battery","u":"volts","f":{"l":8,"b":272,"d":50,"mx":5.1}},{"id":"ELANTRA_CELL_V_064","n":"Cell voltage 064","p":"Battery","u":"volts","f":{"l":8,"b":280,"d":50,"mx":5.1}}]},{"r":"220105","x":"7EC","s":[{"id":"ELANTRA_HVBAT_C_DEV_V","n":"HV cell voltage deviation","p":"Battery","u":"volts","f":{"l":8,"b":160,"d":50,"mx":5.1}},{"id":"ELANTRA_HVBAT_HTR1_T","n":"HV battery heater 1 temperature","p":"Battery","u":"celsius","f":{"l":8,"b":184,"s":1,"mn":-127,"mx":127}},{"id":"ELANTRA_HVBAT_HTR2_T","n":"HV battery heater 2 temperature","p":"Battery","u":"celsius","f":{"l":8,"b":192,"s":1,"mn":-127,"mx":127}},{"id":"ELANTRA_HVBAT_SOH","n":"HV battery state of health","p":"Battery","u":"percent","f":{"l":16,"b":200,"d":10,"mx":100,"nmn":0}},{"id":"ELANTRA_HVBAT_DET_MAX_ID","n":"HV battery max deterioration cell id","p":"Battery","u":"scalar","f":{"l":8,"b":216,"mx":98,"nmx":200}},{"id":"ELANTRA_HVBAT_WH","n":"HV battery remaining energy","p":"Battery","u":"kilowattHours","f":{"l":16,"b":224,"m":2,"d":1000,"mx":100}},{"id":"ELANTRA_HVBAT_DET_MIN_ID","n":"HV battery min deterioration cell id","p":"Battery","u":"scalar","f":{"l":8,"b":240,"mx":98,"nmx":200}},{"id":"ELANTRA_HVBAT_SOC_DISP","n":"HV battery charge","p":"Battery","u":"percent","f":{"l":8,"b":248,"d":2,"mx":100}},{"id":"ELANTRA_HVBAT_CMU097_VOLT","n":"HV battery module 097 voltage","p":"Battery","u":"volts","f":{"l":8,"b":272,"d":50,"mn":2.8,"mx":4.2}},{"id":"ELANTRA_HVBAT_CMU098_VOLT","n":"HV battery module 098 voltage","p":"Battery","u":"volts","f":{"l":8,"b":280,"d":50,"mn":2.8,"mx":4.2}}]},{"r":"220106","x":"7EC","s":[{"id":"ELANTRA_BAT_T_WCS_INPUT","n":"Battery temperature at cooling input","p":"Battery","u":"celsius","f":{"l":8,"b":32,"s":1,"mn":-128,"mx":127}},{"id":"ELANTRA_BAT_FAN_DUTY","n":"Battery fan duty feedback","p":"Battery","u":"percent","f":{"l":8,"b":64,"mx":255}},{"id":"ELANTRA_DATC_AC_COMP_1","n":"Climate compressor operation RPM, variant 1","p":"Movement","u":"rpm","f":{"l":8,"b":96,"m":20,"mx":5100}},{"id":"ELANTRA_BAT_T_PRA","n":"Battery temperature, power relay assembly","p":"Battery","u":"celsius","f":{"l":8,"b":160,"s":1,"m":2,"mn":-256,"mx":254}}]},{"r":"220111","x":"7EC","s":[{"id":"ELANTRA_NUM_STANDARD_CHG","n":"Number of standard charging","p":"Engine","u":"scalar","f":{"l":32,"b":32,"mx":4294967295}},{"id":"ELANTRA_NUM_QUICK_CHG","n":"Number of quick charging","p":"Engine","u":"scalar","f":{"l":32,"b":64,"mx":4294967295}},{"id":"ELANTRA_ACCUMULATED_NORMAL","n":"Accumulated normal charging energy","p":"Engine","u":"kilowattHours","f":{"l":32,"b":96,"mx":4294967295}}]}],"7E7":[{"r":"22C101","x":"7EF","s":[{"id":"ELANTRA_TIRE_FL_SPD","n":"Front left wheel speed","p":"Movement","u":"kilometersPerHour","f":{"l":8,"b":88,"mx":255}},{"id":"ELANTRA_TIRE_FR_SPD","n":"Front right wheel speed","p":"Movement","u":"kilometersPerHour","f":{"l":8,"b":96,"mx":255}},{"id":"ELANTRA_TIRE_RL_SPD","n":"Rear left wheel speed","p":"Movement","u":"kilometersPerHour","f":{"l":8,"b":104,"mx":255}},{"id":"ELANTRA_TIRE_RR_SPD","n":"Rear right wheel speed","p":"Movement","u":"kilometersPerHour","f":{"l":8,"b":112,"mx":255}}]}]},"legacy":{"746":[{"r":"221032","x":"74E","s":[{"id":"LEGACY_STEER_ANGLE_746","n":"Steering wheel angle, v2","p":"Control","u":"degrees","f":{"l":8,"s":1,"m":5,"mn":-640,"mx":635}}]}],"753":[{"r":"221022","x":"75B","s":[{"id":"LEGACY_TP_RL","n":"Rear left tire pressure","p":"Tires","u":"psi","f":{"l":8,"d":5,"mx":51,"nmn":0}},{"id":"LEGACY_TP_RR","n":"Rear right tire pressure","p":"Tires","u":"psi","f":{"l":8,"b":8,"d":5,"mx":51,"nmn":0}},{"id":"LEGACY_TP_FR","n":"Front right tire pressure","p":"Tires","u":"psi","f":{"l":8,"b":16,"d":5,"mx":51,"nmn":0}},{"id":"LEGACY_TP_FL","n":"Front left tire pressure","p":"Tires","u":"psi","f":{"l":8,"b":24,"d":5,"mx":51,"nmn":0}}]},{"r":"221028","x":"75B","s":[{"id":"LEGACY_TID1","n":"Tire 1 id","p":"Tires","u":"scalar","f":{"l":24,"mx":16777215}},{"id":"LEGACY_TID2","n":"Tire 2 id","p":"Tires","u":"scalar","f":{"l":24,"b":24,"mx":16777215}},{"id":"LEGACY_TID3","n":"Tire 3 id","p":"Tires","u":"scalar","f":{"l":24,"b":48,"mx":16777215}},{"id":"LEGACY_TID4","n":"Tire 4 id","p":"Tires","u":"scalar","f":{"l":24,"b":72,"mx":16777215}}]}],"7A2":[{"r":"221136","x":"","s":[{"id":"LEGACY_12V_T","n":"12V battery temperature","p":"Battery","u":"celsius","f":{"l":8,"a":-40,"mn":-40,"mx":215}}]},{"r":"220005","x":"7AA","s":[{"id":"LEGACY_ECT","n":"Coolant temperature","p":"Engine","u":"celsius","f":{"l":8,"a":-40,"mn":-40,"mx":215}}]},{"r":"220023","x":"7AA","s":[{"id":"LEGACY_FRP","n":"Fuel rail pressure","p":"Fuel","u":"kilopascal","f":{"l":16,"mx":65535}}]},{"r":"22003C","x":"7AA","s":[{"id":"LEGACY_EGT_AT_CATALYST_INLET","n":"Exhaust gas temperature, catalyst inlet","p":"Engine","u":"celsius","f":{"l":16,"mx":65535}}]},{"r":"2210A1","x":"7AA","s":[{"id":"LEGACY_MAF_VOLTAGE","n":"Mass airflow sensor voltage","p":"Battery","u":"volts","f":{"l":8,"d":50,"mx":5.1}}]},{"r":"2210A4","x":"7AA","s":[{"id":"LEGACY_FUEL_INJECTOR_2_PULSE_WIDTH","n":"Fuel injector #2 pulse width","p":"Fuel","u":"milliseconds","f":{"l":8,"d":3.90625,"mx":65.28}}]},{"r":"2210A5","x":"7AA","s":[{"id":"LEGACY_ODO_7A2_10A5","n":"Odometer","p":"Trips","u":"kilometers","f":{"l":16,"m":2,"mx":131070}}]},{"r":"2210A6","x":"7AA","s":[{"id":"LEGACY_ACC_POS","n":"Accelerator pedal position","p":"Control","u":"percent","f":{"l":8,"m":100,"d":255,"mx":100}}]},{"r":"2210A7","x":"7AA","s":[{"id":"LEGACY_FUEL_T","n":"Fuel temperature","p":"Engine","u":"celsius","f":{"l":8,"a":-40,"mn":-40,"mx":215}}]},{"r":"2210AB","x":"7AA","s":[{"id":"LEGACY_RADIATOR_FAN","n":"Radiator fan control","p":"ECU","u":"percent","f":{"l":8,"mx":200}}]},{"r":"2210AC","x":"7AA","s":[{"id":"LEGACY_PRIMARY_BOOST_CTRL","n":"Primary boost control","p":"Engine","u":"percent","f":{"l":8,"m":20,"d":51,"mx":100}}]},{"r":"2210AE","x":"7AA","s":[{"id":"LEGACY_CPC_VALVE_DUTY_CYCLE","n":"Canister purge control valve duty cycle","p":"ECU","u":"percent","f":{"l":8,"m":100,"d":255,"mx":100}}]},{"r":"2210B1","x":"7AA","s":[{"id":"LEGACY_EGR_STEPS","n":"Exhaust gas recirculation steps","p":"ECU","u":"scalar","f":{"l":8,"mx":255}}]},{"r":"2210B2","x":"7AA","s":[{"id":"LEGACY_ALTERNATOR_DUTY","n":"Alternator duty","p":"ECU","u":"percent","f":{"l":8,"mx":255}}]},{"r":"2210B3","x":"7AA","s":[{"id":"LEGACY_FUEL_PUMP_DUTY","n":"Fuel pump duty","p":"Fuel","u":"percent","f":{"l":8,"m":100,"d":255,"mx":100}}]},{"r":"2210B4","x":"7AA","s":[{"id":"LEGACY_INTAKE_VVT_ADVANCE_RIGHT","n":"Intake VVT advance angle right","p":"ECU","u":"degrees","f":{"l":8,"a":-50,"mn":-50,"mx":205}}]},{"r":"2210B5","x":"7AA","s":[{"id":"LEGACY_INTAKE_VVT_ADVANCE_LEFT","n":"Intake VVT advance angle left","p":"ECU","u":"degrees","f":{"l":8,"a":-50,"mn":-50,"mx":205}}]},{"r":"2210B6","x":"7AA","s":[{"id":"LEGACY_OCV_DUTY_RIGHT","n":"Oil control valve duty right","p":"ECU","u":"percent","f":{"l":8,"m":100,"d":255,"mx":100}}]},{"r":"2210B7","x":"7AA","s":[{"id":"LEGACY_OCV_DUTY_LEFT","n":"Oil control valve duty left","p":"ECU","u":"percent","f":{"l":8,"m":100,"d":255,"mx":100}}]},{"r":"2210BE","x":"7AA","s":[{"id":"LEGACY_A_F_SENSOR_1","n":"A/F sensor #1","p":"ECU","u":"scalar","f":{"l":8,"m":1.99,"d":255,"mx":1.99}}]},{"r":"2210D2","x":"7AA","s":[{"id":"LEGACY_EWG_VALVE_POSITION_SENSOR_LEARNING_CLOSED","n":"Electric waste gate valve position sensor learning value at fully-closed position","p":"Engine","u":"millimeters","f":{"l":8,"m":39.8,"d":255,"a":-10,"mn":-10,"mx":29}}]},{"r":"2210D3","x":"7AA","s":[{"id":"LEGACY_EWG_VALVE_REQUEST_POSITION","n":"Electric waste gate valve request position value","p":"ECU","u":"millimeters","f":{"l":16,"m":40,"d":65535,"a":-10,"mn":-10,"mx":30}}]},{"r":"2210D4","x":"7AA","s":[{"id":"LEGACY_EWG_VALVE_ACTUAL_POSITION","n":"Electric waste gate valve actual position value","p":"ECU","u":"millimeters","f":{"l":16,"m":40,"d":65535,"a":-10,"mn":-10,"mx":30}}]},{"r":"2210DE","x":"7AA","s":[{"id":"LEGACY_THROTTLE_MOTOR_DUTY","n":"Throttle motor duty","p":"ECU","u":"percent","f":{"l":8,"m":0.784,"a":-100,"mn":-100,"mx":99.92}}]},{"r":"2210E3","x":"7AA","s":[{"id":"LEGACY_CRUISE_VSS_T","n":"Cruise speed, set","p":"Cruise control","u":"kilometersPerHour","f":{"l":8,"mx":255}}]},{"r":"2210E5","x":"7AA","s":[{"id":"LEGACY_ODO_7A2_10E5","n":"Odometer","p":"Trips","u":"kilometers","f":{"l":16,"m":2,"mx":131070}}]},{"r":"2210E6","x":"7AA","s":[{"id":"LEGACY_FUEL_TANK_AIR_PRESSURE","n":"Fuel tank air pressure","p":"Fuel","u":"unknown","f":{"l":16,"d":100,"mx":655}}]},{"r":"2210E8","x":"7AA","s":[{"id":"LEGACY_OSV_DUTY_RIGHT","n":"Oil supply value, duty right","p":"ECU","u":"percent","f":{"l":8,"m":100,"d":255,"mx":100}}]},{"r":"2210E9","x":"7AA","s":[{"id":"LEGACY_OSV_DUTY_LEFT","n":"Oil supply value, duty left","p":"ECU","u":"percent","f":{"l":8,"m":100,"d":255,"mx":100}}]},{"r":"2210EE","x":"7AA","s":[{"id":"LEGACY_EXHAUST_OCV_DUTY_RIGHT","n":"Exhaust OCV duty right","p":"ECU","u":"percent","f":{"l":8,"m":100,"d":255,"mx":100}}]},{"r":"2210EF","x":"7AA","s":[{"id":"LEGACY_EXHAUST_OCV_DUTY_LEFT","n":"Exhaust OCV duty left","p":"ECU","u":"percent","f":{"l":8,"m":100,"d":255,"mx":100}}]},{"r":"22110B","x":"7AA","s":[{"id":"LEGACY_ROUGHNESS_MONITOR_1","n":"Roughness monitor #1","p":"ECU","u":"scalar","f":{"l":8,"mx":255}}]},{"r":"22110C","x":"7AA","s":[{"id":"LEGACY_ROUGHNESS_MONITOR_2","n":"Roughness monitor #2","p":"ECU","u":"scalar","f":{"l":8,"mx":255}}]},{"r":"22110D","x":"7AA","s":[{"id":"LEGACY_ROUGHNESS_MONITOR_3","n":"Roughness monitor #3","p":"ECU","u":"scalar","f":{"l":8,"mx":255}}]},{"r":"22110E","x":"7AA","s":[{"id":"LEGACY_ROUGHNESS_MONITOR_4","n":"Roughness monitor #4","p":"ECU","u":"scalar","f":{"l":8,"mx":255}}]},{"r":"221116","x":"7AA","s":[{"id":"LEGACY_FINAL_INJECTION_AMOUNT_MM_ST","n":"Final injection amount","p":"ECU","u":"scalar","f":{"l":16,"mx":65535}}]},{"r":"221118","x":"7AA","s":[{"id":"LEGACY_TARGET_INTAKE_MANIFOLD_PRESSURE","n":"Target intake manifold pressure","p":"ECU","u":"kilopascal","f":{"l":8,"mx":50}}]},{"r":"22111B","x":"7AA","s":[{"id":"LEGACY_EGR_TARGET_VALVE_OPENING_ANGLE","n":"Exhaust gas recirculation target valve opening angle","p":"Engine","u":"degrees","f":{"l":8,"a":-50,"mn":-50,"mx":205}}]},{"r":"22111C","x":"7AA","s":[{"id":"LEGACY_EGR_VALVE_OPENING_ANGLE","n":"Exhaust gas recirculation valve opening angle","p":"ECU","u":"degrees","f":{"l":8,"a":-50,"mn":-50,"mx":205}}]},{"r":"22111F","x":"7AA","s":[{"id":"LEGACY_INLET_AIR_T_AFTER_AIR_FILTER","n":"Inlet air temperature, after air filter","p":"Engine","u":"celsius","f":{"l":8,"a":-40,"mn":-40,"mx":215}}]},{"r":"221121","x":"7AA","s":[{"id":"LEGACY_TARGET_ENGINE_SPEED","n":"Target engine speed","p":"Movement","u":"rpm","f":{"l":16,"d":4,"mx":16383.75}}]},{"r":"22112A","x":"7AA","s":[{"id":"LEGACY_MILEAGE_AFTER_INJECTOR_LEARNING","n":"Mileage after injector learning","p":"ECU","u":"kilometers","f":{"l":16,"m":5,"mx":327675}}]},{"r":"22112B","x":"7AA","s":[{"id":"LEGACY_MILEAGE_AFTER_INJECTOR_REPLACEMENT","n":"Mileage after injector replacement","p":"ECU","u":"kilometers","f":{"l":16,"m":5,"mx":327675}}]},{"r":"22112C","x":"7AA","s":[{"id":"LEGACY_INTERIOR_HEATER","n":"Interior heater","p":"ECU","u":"scalar","f":{"l":8,"mx":255}}]},{"r":"22112D","x":"7AA","s":[{"id":"LEGACY_QUANTITY_CORRECTION_1","n":"Quantity correction cylinder #1","p":"ECU","u":"milliseconds","f":{"l":8,"mx":255}}]},{"r":"22112E","x":"7AA","s":[{"id":"LEGACY_QUANTITY_CORRECTION_2","n":"Quantity correction cylinder #2","p":"ECU","u":"milliseconds","f":{"l":8,"mx":255}}]},{"r":"22112F","x":"7AA","s":[{"id":"LEGACY_QUANTITY_CORRECTION_3","n":"Quantity correction cylinder #3","p":"ECU","u":"milliseconds","f":{"l":8,"mx":255}}]},{"r":"221130","x":"7AA","s":[{"id":"LEGACY_QUANTITY_CORRECTION_4","n":"Quantity correction cylinder #4","p":"ECU","u":"milliseconds","f":{"l":8,"mx":255}}]},{"r":"221135","x":"7AA","s":[{"id":"LEGACY_12V_C","n":"12V battery current","p":"Battery","u":"milliamps","f":{"l":8,"a":-128,"mn":-128,"mx":127}}]},{"r":"221149","x":"7AA","s":[{"id":"LEGACY_CUM_ASH_RAT","n":"Cumulative ash ratio","p":"Engine","u":"percent","f":{"l":8,"mx":255}}]},{"r":"22114B","x":"7AA","s":[{"id":"LEGACY_ESTIMATED_CATALYST_T","n":"Estimated catalyst temperature","p":"Engine","u":"celsius","f":{"l":8,"m":5,"a":-40,"mn":-40,"mx":1235}}]},{"r":"22114E","x":"7AA","s":[{"id":"LEGACY_OIL_DILUTION_RATIO","n":"Oil dilution ratio","p":"ECU","u":"percent","f":{"l":8,"mx":255}}]},{"r":"221155","x":"7AA","s":[{"id":"LEGACY_ESTIMATED_DIST_OIL","n":"Estimated distance to oil change","p":"Trips","u":"kilometers","f":{"l":8,"m":100,"mx":25500}}]},{"r":"221158","x":"7AA","s":[{"id":"LEGACY_MQI_FLV_1_1","n":"Micro-quantity-injection final learning value #1 cylinder #1","p":"ECU","u":"milliseconds","f":{"l":8,"mx":255}},{"id":"LEGACY_MQI_FLV_2_1","n":"Micro-quantity-injection final learning value #2 cylinder #1","p":"ECU","u":"milliseconds","f":{"l":8,"b":8,"mx":255}},{"id":"LEGACY_MQI_FLV_3_1","n":"Micro-quantity-injection final learning value #3 cylinder #1","p":"ECU","u":"milliseconds","f":{"l":8,"b":16,"mx":255}},{"id":"LEGACY_MQI_FLV_4_1","n":"Micro-quantity-injection final learning value #4 cylinder #1","p":"ECU","u":"milliseconds","f":{"l":8,"b":24,"mx":255}},{"id":"LEGACY_MQI_FLV_5_1","n":"Micro-quantity-injection final learning value #5 cylinder #1","p":"ECU","u":"milliseconds","f":{"l":8,"b":32,"mx":255}}]},{"r":"221159","x":"7AA","s":[{"id":"LEGACY_MQI_FLV_1_2","n":"Micro-quantity-injection final learning value #1 cylinder #2","p":"ECU","u":"milliseconds","f":{"l":8,"mx":255}},{"id":"LEGACY_MQI_FLV_2_2","n":"Micro-quantity-injection final learning value #2 cylinder #2","p":"ECU","u":"milliseconds","f":{"l":8,"b":8,"mx":255}},{"id":"LEGACY_MQI_FLV_3_2","n":"Micro-quantity-injection final learning value #3 cylinder #2","p":"ECU","u":"milliseconds","f":{"l":8,"b":16,"mx":255}},{"id":"LEGACY_MQI_FLV_4_2","n":"Micro-quantity-injection final learning value #4 cylinder #2","p":"ECU","u":"milliseconds","f":{"l":8,"b":24,"mx":255}},{"id":"LEGACY_MQI_FLV_5_2","n":"Micro-quantity-injection final learning value #5 cylinder #2","p":"ECU","u":"milliseconds","f":{"l":8,"b":32,"mx":255}}]},{"r":"22115A","x":"7AA","s":[{"id":"LEGACY_MQI_FLV_1_3","n":"Micro-quantity-injection final learning value #1 cylinder #3","p":"ECU","u":"milliseconds","f":{"l":8,"mx":255}},{"id":"LEGACY_MQI_FLV_2_3","n":"Micro-quantity-injection final learning value #2 cylinder #3","p":"ECU","u":"milliseconds","f":{"l":8,"b":8,"mx":255}},{"id":"LEGACY_MQI_FLV_3_3","n":"Micro-quantity-injection final learning value #3 cylinder #3","p":"ECU","u":"milliseconds","f":{"l":8,"b":16,"mx":255}},{"id":"LEGACY_MQI_FLV_4_3","n":"Micro-quantity-injection final learning value #4 cylinder #3","p":"ECU","u":"milliseconds","f":{"l":8,"b":24,"mx":255}},{"id":"LEGACY_MQI_FLV_5_3","n":"Micro-quantity-injection final learning value #5 cylinder #3","p":"ECU","u":"milliseconds","f":{"l":8,"b":32,"mx":255}}]},{"r":"22115B","x":"7AA","s":[{"id":"LEGACY_MQI_FLV_1_4","n":"Micro-quantity-injection final learning value #1 cylinder #4","p":"ECU","u":"milliseconds","f":{"l":8,"mx":255}},{"id":"LEGACY_MQI_FLV_2_4","n":"Micro-quantity-injection final learning value #2 cylinder #4","p":"ECU","u":"milliseconds","f":{"l":8,"b":8,"mx":255}},{"id":"LEGACY_MQI_FLV_3_4","n":"Micro-quantity-injection final learning value #3 cylinder #4","p":"ECU","u":"milliseconds","f":{"l":8,"b":16,"mx":255}},{"id":"LEGACY_MQI_FLV_4_4","n":"Micro-quantity-injection final learning value #4 cylinder #4","p":"ECU","u":"milliseconds","f":{"l":8,"b":24,"mx":255}},{"id":"LEGACY_MQI_FLV_5_4","n":"Micro-quantity-injection final learning value #5 cylinder #4","p":"ECU","u":"milliseconds","f":{"l":8,"b":32,"mx":255}}]},{"r":"221161","x":"7AA","s":[{"id":"LEGACY_INDIVIDUAL_PUMP_DIFFERENCE_LEARNING_VALUE","n":"Individual pump difference learning value","p":"ECU","u":"milliamps","f":{"l":16,"mx":65535}}]},{"r":"221162","x":"7AA","s":[{"id":"LEGACY_FINAL_MAIN_INJECTION_PERIOD","n":"Final main injection period","p":"ECU","u":"milliseconds","f":{"l":16,"d":1000,"mx":65.535}}]},{"r":"221189","x":"7AA","s":[{"id":"LEGACY_OIL_DILUTION_AMOUNT","n":"Oil dilution amount","p":"ECU","u":"scalar","f":{"l":8,"d":200,"mx":1.275}}]},{"r":"2211D0","x":"7AA","s":[{"id":"LEGACY_KNOCKING_SIGNAL","n":"Knocking signal","p":"Control","u":"degrees","f":{"l":8,"mx":255}}]},{"r":"22122F","x":"7AA","s":[{"id":"LEGACY_CLUTCH_SWITCH","n":"Clutch switch","p":"Control","u":"scalar","f":{"l":8,"mx":255}}]},{"r":"221230","x":"7AA","s":[{"id":"LEGACY_STOP_LIGHT_SWITCH","n":"Stop light switch","p":"Lights","u":"scalar","f":{"l":8,"mx":255}}]},{"r":"221231","x":"7AA","s":[{"id":"LEGACY_CC_SET_COAST_SWITCH","n":"Cruise control set/coast switch","p":"Cruise control","u":"scalar","f":{"l":8,"mx":255}}]},{"r":"221232","x":"7AA","s":[{"id":"LEGACY_CC_RESUME_ACCELERATE_SWITCH","n":"Cruise control resume/accelerate switch","p":"Cruise control","u":"scalar","f":{"l":8,"mx":255}}]},{"r":"221233","x":"7AA","s":[{"id":"LEGACY_BRAKE_SWITCH","n":"Brake switch","p":"Control","u":"scalar","f":{"l":8,"mx":255}}]},{"r":"221234","x":"7AA","s":[{"id":"LEGACY_CC_MAIN_TOGGLE_SWITCH","n":"Cruise control main toggle switch","p":"Cruise control","u":"scalar","f":{"l":8,"mx":255}}]},{"r":"22124A","x":"7AA","s":[{"id":"LEGACY_CC_CANCEL_SWITCH","n":"Cruise control cancel switch","p":"Cruise control","u":"scalar","f":{"l":8,"mx":255}}]},{"r":"22124C","x":"7AA","s":[{"id":"LEGACY_OIL_LEVEL_SWITCH","n":"Oil level switch","p":"ECU","u":"scalar","f":{"l":8,"mx":255}}]},{"r":"22124F","x":"7AA","s":[{"id":"LEGACY_GLOW_RELAY_SWITCH","n":"Glow relay switch","p":"ECU","u":"scalar","f":{"l":8,"mx":255}}]},{"r":"221251","x":"7AA","s":[{"id":"LEGACY_SUB_FUEL_PUMP_RELAY_SWITCH","n":"Sub fuel pump relay switch","p":"Fuel","u":"scalar","f":{"l":8,"mx":255}}]},{"r":"221254","x":"7AA","s":[{"id":"LEGACY_INJECTOR_LEARNING_SWITCH","n":"Injector learning switch","p":"ECU","u":"scalar","f":{"l":8,"mx":255}}]},{"r":"22129C","x":"7AA","s":[{"id":"LEGACY_ENGINE_STARTING_TIME","n":"Engine starting time","p":"ECU","u":"milliseconds","f":{"l":16,"m":10,"mx":655350}}]},{"r":"2212ED","x":"7AA","s":[{"id":"LEGACY_MAF_AVG","n":"Mass air flow, average","p":"Engine","u":"gramsPerSecond","f":{"l":16,"d":100,"mx":655.35}}]},{"r":"221314","x":"7AA","s":[{"id":"LEGACY_MONITOR_1","n":"Cylinder monitor #1","p":"ECU","u":"rpm","f":{"l":16,"d":4,"mx":16383.75}}]},{"r":"221315","x":"7AA","s":[{"id":"LEGACY_MONITOR_2","n":"Cylinder monitor #2","p":"ECU","u":"rpm","f":{"l":16,"d":4,"mx":16383.75}}]},{"r":"221316","x":"7AA","s":[{"id":"LEGACY_MONITOR_3","n":"Cylinder monitor #3","p":"ECU","u":"rpm","f":{"l":16,"d":4,"mx":16383.75}}]},{"r":"221317","x":"7AA","s":[{"id":"LEGACY_MONITOR_4","n":"Cylinder monitor #4","p":"ECU","u":"rpm","f":{"l":16,"d":4,"mx":16383.75}}]},{"r":"221321","x":"7AA","s":[{"id":"LEGACY_BAT_TERMINAL_VOLTAGE","n":"Battery terminal voltage","p":"Battery","u":"volts","f":{"l":16,"d":1000,"mx":65.535}}]},{"r":"221322","x":"7AA","s":[{"id":"LEGACY_BAT_CHARGE_DISCHARGE_CURRENT","n":"Battery charge/discharge current","p":"Battery","u":"amps","f":{"l":32,"m":10,"d":10000,"a":-2000,"mn":-2000,"mx":4292967.295}}]},{"r":"221323","x":"7AA","s":[{"id":"LEGACY_ESTIMATED_BAT_T","n":"Estimated battery temperature","p":"Battery","u":"celsius","f":{"l":16,"d":2,"a":-40,"mn":-40,"mx":32727.5}}]},{"r":"221324","x":"7AA","s":[{"id":"LEGACY_REMAINING_BAT_CAPACITY","n":"Remaining battery capacity","p":"Battery","u":"percent","f":{"l":16,"d":10,"mx":100}}]},{"r":"22307A","x":"7AA","s":[{"id":"LEGACY_INLET_AIR_T","n":"Inlet air temperature","p":"Engine","u":"fahrenheit","f":{"l":8,"m":1.8,"a":-40,"mn":-30,"mx":300}}]}],"7A3":[{"r":"2210C8","x":"7AB","s":[{"id":"LEGACY_LOCK_UP_DUTY_RATIO","n":"Lock up duty ratio","p":"ECU","u":"percent","f":{"l":8,"d":2,"mx":127.5}}]},{"r":"2210C9","x":"7AB","s":[{"id":"LEGACY_TRANSFER_DUTY_RATIO","n":"Transfer duty ratio","p":"ECU","u":"percent","f":{"l":8,"d":2,"mx":127.5}}]},{"r":"2210CB","x":"7AB","s":[{"id":"LEGACY_TURBINE_SPEED","n":"Turbine speed","p":"Movement","u":"rpm","f":{"l":8,"m":32,"mx":8160}}]},{"r":"2210D2","x":"7AB","s":[{"id":"LEGACY_CVT_T","n":"Continuously variable transmission temperature","p":"Engine","u":"celsius","f":{"l":8,"a":-50,"mn":-50,"mx":205}}]},{"r":"221138","x":"7AB","s":[{"id":"LEGACY_SECONDARY_PULLEY_SPEED","n":"Secondary pulley speed","p":"Movement","u":"rpm","f":{"l":16,"mx":65535}}]},{"r":"22113A","x":"7AB","s":[{"id":"LEGACY_ACTUAL_SECONDARY_PRESSURE","n":"Actual secondary pressure","p":"ECU","u":"unknown","f":{"l":16,"m":25.6,"d":65535,"mx":25.6}}]},{"r":"22113B","x":"7AB","s":[{"id":"LEGACY_SECONDARY_SET_CURRENT","n":"Secondary set current","p":"ECU","u":"milliamps","f":{"l":16,"mx":65535}}]},{"r":"22113C","x":"7AB","s":[{"id":"LEGACY_SECONDARY_ACTUAL_CURRENT","n":"Secondary actual current","p":"ECU","u":"milliamps","f":{"l":16,"mx":65535}}]},{"r":"22113D","x":"7AB","s":[{"id":"LEGACY_TARGET_GEAR_RATIO","n":"Target gear ratio","p":"Transmission","u":"scalar","f":{"l":8,"m":256,"d":65535,"mx":0.9961}}]},{"r":"22113E","x":"7AB","s":[{"id":"LEGACY_ACTUAL_GEAR_RATIO","n":"Actual gear ratio","p":"Transmission","u":"scalar","f":{"l":16,"m":256,"d":65535,"mx":256}}]},{"r":"221141","x":"7AB","s":[{"id":"LEGACY_ACTUAL_PRIMARY_PRESSURE","n":"Actual primary pressure","p":"ECU","u":"unknown","f":{"l":16,"m":25.6,"d":65535,"mx":25.6}}]},{"r":"221146","x":"7AB","s":[{"id":"LEGACY_PRIMARY_PULLEY_SPEED","n":"Primary pulley speed","p":"Movement","u":"rpm","f":{"l":16,"mx":65535}}]},{"r":"221147","x":"7AB","s":[{"id":"LEGACY_FRONT_WHEEL_SPEED","n":"Front wheel speed","p":"Movement","u":"rpm","f":{"l":16,"mx":65535}}]},{"r":"2212B1","x":"7AB","s":[{"id":"LEGACY_ACTUAL_LINE_PRESSURE","n":"Actual line pressure","p":"ECU","u":"unknown","f":{"l":16,"m":25.6,"d":65535,"mx":25.6}}]},{"r":"2212B2","x":"7AB","s":[{"id":"LEGACY_LIN_SOLENOID_ACTUAL_CURRENT","n":"Lin. solenoid actual current","p":"ECU","u":"milliamps","f":{"l":16,"mx":65535}}]},{"r":"2212B4","x":"7AB","s":[{"id":"LEGACY_AWD_SOLENOID_SET_CURRENT","n":"All-wheel drive solenoid set current","p":"ECU","u":"milliamps","f":{"l":16,"mx":65535}}]},{"r":"2212B5","x":"7AB","s":[{"id":"LEGACY_AWD_SOLENOID_ACTUAL_CURRENT","n":"All-wheel drive solenoid actual current","p":"ECU","u":"milliamps","f":{"l":16,"mx":65535}}]}],"7B0":[{"r":"2103","x":"7B8","s":[{"id":"LEGACY_TIRE_RL_SPD","n":"Rear left wheel speed","p":"Movement","u":"kilometersPerHour","f":{"l":8,"m":256,"d":200,"mx":326.4}},{"id":"LEGACY_TIRE_FR_SPD","n":"Front right wheel speed","p":"Movement","u":"kilometersPerHour","f":{"l":8,"b":8,"m":256,"d":200,"mx":326.4}},{"id":"LEGACY_TIRE_FL_SPD","n":"Front left wheel speed","p":"Movement","u":"kilometersPerHour","f":{"l":8,"b":16,"m":256,"d":200,"mx":326.4}},{"id":"LEGACY_TIRE_RR_SPD","n":"Rear right wheel speed","p":"Movement","u":"kilometersPerHour","f":{"l":8,"b":24,"m":256,"d":200,"mx":326.4}}]},{"r":"2147","x":"7B8","s":[{"id":"LEGACY_LAT_G","n":"Lateral g","p":"Orientation","u":"gravity","f":{"l":8,"s":1,"d":50,"mn":-2.5,"mx":2.5}},{"id":"LEGACY_LNG_G","n":"Longitudinal g","p":"Orientation","u":"gravity","f":{"l":8,"b":8,"s":1,"d":50,"mn":-2.5,"mx":2.5}},{"id":"LEGACY_YAW_RATE","n":"Yaw rate","p":"Orientation","u":"degrees","f":{"l":8,"b":16,"a":-128,"mn":-128,"mx":127}},{"id":"LEGACY_STEER_ANGLE_7B0","n":"Steering wheel angle","p":"Control","u":"degrees","f":{"l":16,"b":24,"d":10,"a":-3276.8,"mn":-3276,"mx":3276.7}}]},{"r":"221024","x":"7B8","s":[{"id":"LEGACY_FR_VSS","n":"Front right wheel speed","p":"Tires","u":"kilometersPerHour","f":{"l":16,"m":562.5,"d":10000,"mx":3686}}]},{"r":"221025","x":"7B8","s":[{"id":"LEGACY_FL_VSS","n":"Front left wheel speed","p":"Tires","u":"kilometersPerHour","f":{"l":16,"m":562.5,"d":10000,"mx":3686}}]},{"r":"221026","x":"7B8","s":[{"id":"LEGACY_RR_VSS","n":"Rear right wheel speed","p":"Tires","u":"kilometersPerHour","f":{"l":16,"m":562.5,"d":10000,"mx":3686}}]},{"r":"221027","x":"7B8","s":[{"id":"LEGACY_RL_VSS","n":"Rear left wheel speed","p":"Tires","u":"kilometersPerHour","f":{"l":16,"m":562.5,"d":10000,"mx":3686}}]},{"r":"221029","x":"7B8","s":[{"id":"LEGACY_STEER_ANGLE","n":"Steering wheel angle","p":"Control","u":"degrees","f":{"l":16,"s":1,"mn":-32767,"mx":32767}}]}],"7E0":[{"r":"0159","x":"7E8","s":[{"id":"M01_FRP_ABS","n":"Fuel Rail Absolute Pressure","p":"Fuel & Pressures","u":"kilopascal","f":{"l":16,"m":10}}]},{"r":"0153","x":"7E8","s":[{"id":"M01_EVAP_VP","n":"Absolute EVAP Vapor Pressure","p":"Fuel & Pressures","u":"kilopascal","f":{"l":16,"d":200}}]},{"r":"012E","x":"7E8","s":[{"id":"M01_EVAP_PURGE","n":"Commanded EVAP Purge Valve","p":"Fuel & Pressures","u":"percent","f":{"l":8,"m":100,"d":255}}]},{"r":"012F","x":"7E8","s":[{"id":"M01_FUEL_LVL","n":"Fuel Tank Level Input","p":"Fuel & Pressures","u":"percent","f":{"l":8,"m":100,"d":255}}]},{"r":"019D","x":"7E8","s":[{"id":"M01_FUEL_RATE","n":"Engine Fuel Rate","p":"Fuel & Pressures","u":"g/s","f":{"l":16,"m":0.02}}]},{"r":"0134","x":"7E8","s":[{"id":"M01_O2_LAMBDA","n":"Wideband O2 Equivalence Ratio (Lambda)","p":"Electrical & O2","u":"lambda","f":{"l":16,"m":2,"d":65536}},{"id":"M01_O2_CURR","n":"Wideband O2 Sensor Current","p":"Electrical & O2","u":"mA","f":{"b":16,"l":16,"d":256,"a":-128}}]},{"r":"0142","x":"7E8","s":[{"id":"M01_ECM_V","n":"ECM Control Module Voltage","p":"Electrical & O2","u":"volts","f":{"l":16,"d":1000}}]},{"r":"013C","x":"7E8","s":[{"id":"M01_CAT_B1S1","n":"Catalyst Temperature (Bank 1 Sensor 1)","p":"Thermal & Emissions","u":"celsius","f":{"l":16,"d":10,"a":-40}}]},{"r":"013E","x":"7E8","s":[{"id":"M01_CAT_B1S2","n":"Catalyst Temperature (Bank 1 Sensor 2)","p":"Thermal & Emissions","u":"celsius","f":{"l":16,"d":10,"a":-40}}]},{"r":"012C","x":"7E8","s":[{"id":"M01_EGR_CMD","n":"Commanded EGR","p":"Thermal & Emissions","u":"percent","f":{"l":8,"m":100,"d":255}}]},{"r":"012D","x":"7E8","s":[{"id":"M01_EGR_ERR","n":"EGR Error","p":"Thermal & Emissions","u":"percent","f":{"l":8,"m":100,"d":128,"a":-100}}]},{"r":"0146","x":"7E8","s":[{"id":"M01_AMB_T","n":"Ambient Air Temperature","p":"Thermal & Emissions","u":"celsius","f":{"l":8,"a":-40}}]},{"r":"0133","x":"7E8","s":[{"id":"M01_BARO","n":"Barometric Pressure","p":"Thermal & Emissions","u":"kilopascal","f":{"l":8}}]},{"r":"0149","x":"7E8","s":[{"id":"M01_PEDAL_D","n":"Accelerator Pedal Position D","p":"Throttle & Torque","u":"percent","f":{"l":8,"m":100,"d":255}}]},{"r":"014A","x":"7E8","s":[{"id":"M01_PEDAL_E","n":"Accelerator Pedal Position E","p":"Throttle & Torque","u":"percent","f":{"l":8,"m":100,"d":255}}]},{"r":"0162","x":"7E8","s":[{"id":"M01_ACT_TQ","n":"Actual Engine Torque","p":"Throttle & Torque","u":"percent","f":{"l":8,"a":-125}}]},{"r":"0163","x":"7E8","s":[{"id":"M01_REF_TQ","n":"Engine Reference Torque","p":"Throttle & Torque","u":"Nm","f":{"l":16}}]},{"r":"018E","x":"7E8","s":[{"id":"M01_FRIC_TQ","n":"Engine Friction Torque","p":"Throttle & Torque","u":"percent","f":{"l":8,"a":-125}}]},{"r":"2101","x":"7E8","s":[{"id":"LEGACY_EOT","n":"Engine oil temperature","p":"Engine","u":"celsius","f":{"l":8,"b":224,"a":-40,"mx":215}}]},{"r":"2121","x":"7E8","s":[{"id":"LEGACY_CC_SPD","n":"Cruise control speed","p":"Cruise control","u":"kilometersPerHour","f":{"l":8,"b":8,"mx":255}}]},{"r":"2151","x":"7E8","s":[{"id":"LEGACY_PREV_TRIP_DST","n":"Previous trip distance","p":"Trips","u":"kilometers","f":{"l":16,"b":40,"d":100,"mx":655.35}},{"id":"LEGACY_VVTOT","n":"Variable valve timing oil temperature","p":"Engine","u":"celsius","f":{"l":8,"b":56,"a":-40,"mn":-40,"mx":215}},{"id":"LEGACY_EOT_7E0","n":"Engine oil temperature","p":"Engine","u":"celsius","f":{"l":8,"b":72,"a":-40,"mn":-40,"mx":215}}]},{"r":"220005","x":"7E8","s":[{"id":"LEGACY_ECT_7E0","n":"Coolant temperature","p":"Engine","u":"celsius","f":{"l":8,"a":-40,"mn":-40,"mx":215}}]},{"r":"22002F","x":"7E8","s":[{"id":"LEGACY_FLI","n":"Fuel level","p":"Fuel","u":"percent","f":{"l":8,"m":100,"d":255,"mx":100}}]},{"r":"22101E","x":"7E8","s":[{"id":"LEGACY_TRIP_CNT","n":"Trip counter","p":"Engine","u":"scalar","f":{"l":16,"mx":65535}}]},{"r":"2210A3","x":"7E8","s":[{"id":"LEGACY_FUEL_INJ_1_WIDTH","n":"Fuel injection 1 pulse width","p":"Fuel","u":"milliseconds","f":{"l":8,"m":32,"d":125,"mx":65.28}}]},{"r":"2210AC","x":"7E8","s":[{"id":"LEGACY_PRIMARY_BOOST_CTRL_7E0","n":"Primary boost control","p":"Engine","u":"percent","f":{"l":8,"m":20,"d":51,"mx":100}}]},{"r":"2210AF","x":"7E8","s":[{"id":"LEGACY_TUMBLE_GEN_VLV_POS","n":"Tumble generator valve position sensor right","p":"Engine","u":"volts","f":{"l":8,"d":50,"mx":5.1}}]},{"r":"2210B0","x":"7E8","s":[{"id":"LEGACY_TUMBLE_GEN_VLV_POS_SENS","n":"Tumble generator valve position sensor left","p":"Engine","u":"volts","f":{"l":8,"d":50,"mx":5.1}}]},{"r":"2210E5","x":"7E8","s":[{"id":"LEGACY_ODO","n":"Odometer","p":"Trips","u":"kilometers","f":{"l":16,"m":2,"mx":131070}}]},{"r":"2210E7","x":"7E8","s":[{"id":"LEGACY_EOT_V2","n":"Engine oil temperature","p":"Engine","u":"celsius","f":{"l":8,"a":-40,"mn":-40,"mx":215}}]},{"r":"2210EC","x":"7E8","s":[{"id":"LEGACY_EXH_VVT_RETARD_ANG","n":"Exhaust VVT retard angle right","p":"Engine","u":"degrees","f":{"l":8,"a":-50,"mn":-50,"mx":205}}]},{"r":"2210ED","x":"7E8","s":[{"id":"LEGACY_EXH_VVT_RETARD_ANG_LEFT","n":"Exhaust VVT retard angle left","p":"Engine","u":"degrees","f":{"l":8,"a":-50,"mn":-50,"mx":205}}]},{"r":"221149","x":"7E8","s":[{"id":"LEGACY_CUM_ASH_RAT_7E0","n":"Cumulative ash ratio","p":"Engine","u":"percent","f":{"l":8,"mx":255}}]},{"r":"221155","x":"7E8","s":[{"id":"LEGACY_ESTIMATED_DIST_OIL_CHANGE","n":"Estimated distance to oil change","p":"Trips","u":"kilometers","f":{"l":8,"m":100,"mx":25500}}]},{"r":"2211BE","x":"7E8","s":[{"id":"LEGACY_INT_VVT_CLEANING","n":"Intake VVT cleaning self-recovery counter","p":"Engine","u":"scalar","f":{"l":8,"mx":255}}]},{"r":"2211BF","x":"7E8","s":[{"id":"LEGACY_EXH_VVT_CLEANING","n":"Exhaust VVT cleaning self-recovery counter","p":"Engine","u":"scalar","f":{"l":8,"mx":255}}]},{"r":"22122F","x":"7E8","s":[{"id":"LEGACY_CLUTCH_PRESSED","n":"Clutch pedal position","p":"Control","u":"percent","f":{"l":8,"d":2.55,"mx":100}}]},{"r":"221233","x":"7E8","s":[{"id":"LEGACY_BRAKE_PRESSED","n":"Brake pedal position","p":"Control","u":"percent","f":{"l":8,"d":2.55,"mx":100}}]},{"r":"221275","x":"7E8","s":[{"id":"LEGACY_THROTTLE_MOTOR_V","n":"Throttle motor voltage","p":"Battery","u":"volts","f":{"l":8,"m":2,"d":25,"mx":20.4}}]},{"r":"221276","x":"7E8","s":[{"id":"LEGACY_SUB_THROTTLE_SENS","n":"Sub throttle sensor","p":"Engine","u":"volts","f":{"l":8,"d":50,"mx":5.1}}]},{"r":"221277","x":"7E8","s":[{"id":"LEGACY_MAIN_THROTTLE_SENS","n":"Main throttle sensor","p":"Engine","u":"volts","f":{"l":8,"d":50,"mx":5.1}}]},{"r":"221278","x":"7E8","s":[{"id":"LEGACY_SUB_ACCEL_SENS","n":"Sub accelerator sensor","p":"Movement","u":"volts","f":{"l":8,"d":50,"mx":5.1}}]},{"r":"221279","x":"7E8","s":[{"id":"LEGACY_MAIN_ACCEL_SENS","n":"Main accelerator sensor","p":"Movement","u":"volts","f":{"l":8,"d":50,"mx":5.1}}]},{"r":"221289","x":"7E8","s":[{"id":"LEGACY_IDLE_MAF","n":"Idle mass air flow","p":"Engine","u":"gramsPerSecond","f":{"l":16,"d":100,"mx":655}}]},{"r":"22128A","x":"7E8","s":[{"id":"LEGACY_IDLE_MAF_FEEDBACK","n":"Idle mass air flow feedback correction","p":"Engine","u":"gramsPerSecond","f":{"l":16,"d":100,"a":-300,"mn":-300,"mx":355}}]},{"r":"22128B","x":"7E8","s":[{"id":"LEGACY_IDLE_SPD_CTRL","n":"Idle speed control learning value","p":"Engine","u":"gramsPerSecond","f":{"l":16,"d":100,"a":-300,"mn":-300,"mx":355}}]},{"r":"22128C","x":"7E8","s":[{"id":"LEGACY_IDLE_AC_LOAD_CORR","n":"Idle A/C load correction","p":"Engine","u":"gramsPerSecond","f":{"l":8,"d":100,"mx":2.55}}]},{"r":"22128D","x":"7E8","s":[{"id":"LEGACY_ELEC_LOAD_FEEDBACK","n":"Electric load feedback value","p":"Engine","u":"gramsPerSecond","f":{"l":8,"d":100,"mx":2.55}}]},{"r":"22128E","x":"7E8","s":[{"id":"LEGACY_IDLE_DIRTY_THROTTLE","n":"Idle dirty throttle correction","p":"Engine","u":"gramsPerSecond","f":{"l":16,"d":100,"a":-300,"mn":-300,"mx":355}}]},{"r":"22128F","x":"7E8","s":[{"id":"LEGACY_INT_VVT_ADVANCE_TGT","n":"Intake VVT advance, target angle right","p":"Engine","u":"degrees","f":{"l":8,"a":-50,"mn":-50,"mx":205}}]},{"r":"221290","x":"7E8","s":[{"id":"LEGACY_INT_VVT_ADVANCE_TGT_ANG","n":"Intake VVT advance, target angle left","p":"Engine","u":"degrees","f":{"l":8,"a":-50,"mn":-50,"mx":205}}]},{"r":"221291","x":"7E8","s":[{"id":"LEGACY_EXH_VVT_RETARD_TGT","n":"Exhaust VVT retard, target angle right","p":"Engine","u":"degrees","f":{"l":8,"a":-50,"mn":-50,"mx":205}}]},{"r":"221292","x":"7E8","s":[{"id":"LEGACY_EXH_VVT_RETARD_TGT_ANG","n":"Exhaust VVT retard, target angle left","p":"Engine","u":"degrees","f":{"l":8,"a":-50,"mn":-50,"mx":205}}]},{"r":"221295","x":"7E8","s":[{"id":"LEGACY_PURGE_DENSITY_LEARN","n":"Purge density learn value","p":"Engine","u":"percent","f":{"l":8,"m":332,"d":425,"a":-100,"mn":-100,"mx":99.1999}}]},{"r":"221298","x":"7E8","s":[{"id":"LEGACY_TRANS_TURBINE_SPD","n":"Transmission turbine speed","p":"Movement","u":"rpm","f":{"l":16,"mx":65535}}]},{"r":"221299","x":"7E8","s":[{"id":"LEGACY_TRANS_LOCK_UP","n":"Transmission lock-up","p":"Engine","u":"percent","f":{"l":8,"mx":100}}]},{"r":"2212CE","x":"7E8","s":[{"id":"LEGACY_AMBIENT_T_SENS_SIG","n":"Ambient temperature for sensor signal","p":"Engine","u":"celsius","f":{"l":8,"d":2,"a":-40,"mn":-40,"mx":87.5}}]},{"r":"2212D1","x":"7E8","s":[{"id":"LEGACY_AMBIENT_T_CTRL","n":"Ambient temperature for control","p":"Engine","u":"celsius","f":{"l":8,"d":2,"a":-40,"mn":-40,"mx":87.5}}]},{"r":"221352","x":"7E8","s":[{"id":"LEGACY_SPLIT_RAT_FUEL_INJ_1","n":"Split ratio of fuel injection 1","p":"Fuel","u":"percent","f":{"l":8,"m":20,"d":51,"mx":100}}]},{"r":"221353","x":"7E8","s":[{"id":"LEGACY_SPLIT_RAT_FUEL_INJ_2","n":"Split ratio of fuel injection 2","p":"Fuel","u":"percent","f":{"l":8,"m":20,"d":51,"mx":100}}]},{"r":"221354","x":"7E8","s":[{"id":"LEGACY_SPLIT_RAT_FUEL_INJ_3","n":"Split ratio of fuel injection 3","p":"Fuel","u":"percent","f":{"l":8,"m":20,"d":51,"mx":100}}]},{"r":"221355","x":"7E8","s":[{"id":"LEGACY_SPLIT_RAT_FUEL_INJ_4","n":"Split ratio of fuel injection 4","p":"Fuel","u":"percent","f":{"l":8,"m":20,"d":51,"mx":100}}]},{"r":"221357","x":"7E8","s":[{"id":"LEGACY_DIRECT_FUEL_INJ_TIME_1","n":"Direct fuel injection time 1","p":"Fuel","u":"milliseconds","f":{"l":16,"d":250,"mx":262.14}}]},{"r":"221358","x":"7E8","s":[{"id":"LEGACY_DIRECT_FUEL_INJ_TIME_2","n":"Direct fuel injection time 2","p":"Fuel","u":"milliseconds","f":{"l":16,"d":250,"mx":262.14}}]},{"r":"221359","x":"7E8","s":[{"id":"LEGACY_DIRECT_FUEL_INJ_TIME_3","n":"Direct fuel injection time 3","p":"Fuel","u":"milliseconds","f":{"l":16,"d":250,"mx":262.14}}]},{"r":"22135A","x":"7E8","s":[{"id":"LEGACY_DIRECT_FUEL_INJ_TIME_4","n":"Direct fuel injection time 4","p":"Fuel","u":"milliseconds","f":{"l":16,"d":250,"mx":262.14}}]}],"7E1":[{"r":"221045","x":"7E9","s":[{"id":"LEGACY_CVT_LOCKUP_DUTY","n":"Torque converter lock-up duty","p":"Transmission","u":"percent","f":{"l":8,"d":2,"mx":127.5}}]},{"r":"221065","x":"7E9","s":[{"id":"LEGACY_AWD_TRANSFER_DUTY","n":"All-wheel drive transfer clutch duty","p":"Transmission","u":"percent","f":{"l":8,"d":2,"mx":127.5}}]},{"r":"221067","x":"7E9","s":[{"id":"LEGACY_CVT_TURBINE_RPM","n":"Turbine speed","p":"Transmission","u":"rpm","f":{"l":8,"m":32,"mx":8160}}]},{"r":"2211CB","x":"7E9","s":[{"id":"LEGACY_TURBINE_REVOLUTION","n":"Turbine revolution speed","p":"Movement","u":"rpm","f":{"l":16,"m":32,"mx":2097120}}]}],"7E6":[{"r":"221052","x":"7EE","s":[{"id":"LEGACY_DRIVEMOTOR_TORQUE_OUTPUT_ACTUAL","n":"Drive motor torque output actual","p":"ECU","u":"newtonMeters","f":{"l":16,"s":1,"m":10,"d":100,"mn":-3276.8,"mx":3276.7}}]},{"r":"221055","x":"7EE","s":[{"id":"LEGACY_DRIVEMOTOR_OUTPUT_POWER","n":"Drive motor output power","p":"ECU","u":"watts","f":{"l":16,"s":1,"mn":-32768,"mx":32767}}]},{"r":"221057","x":"7EE","s":[{"id":"LEGACY_DRIVEMOTOR_TORQUE_TARGET","n":"Drive motor torque target","p":"ECU","u":"newtonMeters","f":{"l":16,"s":1,"m":10,"d":100,"mn":-3276.8,"mx":3276.7}}]},{"r":"221058","x":"7EE","s":[{"id":"LEGACY_DRIVEMOTOR_SPEED","n":"Drive motor speed","p":"Movement","u":"rpm","f":{"l":16,"s":1,"mn":-32768,"mx":32767}}]},{"r":"221059","x":"7EE","s":[{"id":"LEGACY_DRIVEMOTOR_SPEED_TARGET","n":"Drive motor speed target","p":"Movement","u":"rpm","f":{"l":16,"s":1,"mn":-32768,"mx":32767}}]},{"r":"22105D","x":"7EE","s":[{"id":"LEGACY_DRIVEMOTOR_TORQUE_UPPER_LIMIT","n":"Drive motor torque upper limit","p":"ECU","u":"newtonMeters","f":{"l":8,"s":1,"mn":-128,"mx":127}}]},{"r":"22105E","x":"7EE","s":[{"id":"LEGACY_DRIVEMOTOR_TORQUE_LOWER_LIMIT","n":"Drive motor torque lower limit","p":"ECU","u":"newtonMeters","f":{"l":8,"s":1,"mn":-128,"mx":127}}]},{"r":"221063","x":"7EE","s":[{"id":"LEGACY_DRIVEMOTOR_INVERTER_INPUT_HV_SENSOR","n":"Drive motor inverter input HV sensor","p":"ECU","u":"volts","f":{"l":16,"m":2500,"d":10000,"mx":16383.75}}]},{"r":"221065","x":"7EE","s":[{"id":"LEGACY_INVERTER_T_ESTIMATED","n":"Inverter temperature estimated","p":"Engine","u":"celsius","f":{"l":8,"a":-50,"mn":-50,"mx":205}}]},{"r":"221066","x":"7EE","s":[{"id":"LEGACY_DRIVEMOTOR_INVERTER_T_A","n":"Drive motor inverter temperature a","p":"Engine","u":"celsius","f":{"l":8,"a":-50,"mn":-50,"mx":205}}]},{"r":"221067","x":"7EE","s":[{"id":"LEGACY_DRIVEMOTOR_INVERTER_T_B","n":"Drive motor inverter temperature b","p":"Engine","u":"celsius","f":{"l":8,"a":-50,"mn":-50,"mx":205}}]},{"r":"221068","x":"7EE","s":[{"id":"LEGACY_DRIVEMOTOR_INVERTER_T_C","n":"Drive motor inverter temperature c","p":"Engine","u":"celsius","f":{"l":8,"a":-50,"mn":-50,"mx":205}}]},{"r":"22106B","x":"7EE","s":[{"id":"LEGACY_ATF_T","n":"Transmission fluid temperature","p":"Engine","u":"celsius","f":{"l":8,"a":-50,"mn":-50,"mx":205}}]},{"r":"22106D","x":"7EE","s":[{"id":"LEGACY_DRIVEMOTOR_T_A","n":"Drive motor temperature a","p":"Engine","u":"celsius","f":{"l":8,"a":-55,"mn":-55,"mx":200}}]},{"r":"22106E","x":"7EE","s":[{"id":"LEGACY_DRIVEMOTOR_T_B","n":"Drive motor temperature b","p":"Engine","u":"celsius","f":{"l":8,"a":-55,"mn":-55,"mx":200}}]},{"r":"221081","x":"7EE","s":[{"id":"LEGACY_HVBAT_COOLING_FAN","n":"High voltage battery cooling fan speed","p":"Battery","u":"rpm","f":{"l":16,"mx":65535}}]},{"r":"221082","x":"7EE","s":[{"id":"LEGACY_HVBAT_COOLING_FAN_TGT","n":"High voltage battery cooling fan duty, target","p":"Battery","u":"percent","f":{"l":8,"mx":100}}]},{"r":"221084","x":"7EE","s":[{"id":"LEGACY_HVBAT_COOLING_FAN_DUTY","n":"High voltage battery cooling fan duty output","p":"Battery","u":"percent","f":{"l":32,"mx":100}}]}],"7E7":[{"r":"222006","x":"7EF","s":[{"id":"LEGACY_ENGINE_TORQUE_TARGET","n":"Engine torque target","p":"ECU","u":"newtonMeters","f":{"l":16,"d":10,"a":-1000,"mn":-1000,"mx":5553.5}}]}]},"e350":{"7E0":[{"r":"0159","x":"7E8","s":[{"id":"M01_FRP_ABS","n":"Fuel Rail Absolute Pressure","p":"Fuel & Pressures","u":"kilopascal","f":{"l":16,"m":10}}]},{"r":"0153","x":"7E8","s":[{"id":"M01_EVAP_VP","n":"Absolute EVAP Vapor Pressure","p":"Fuel & Pressures","u":"kilopascal","f":{"l":16,"d":200}}]},{"r":"012E","x":"7E8","s":[{"id":"M01_EVAP_PURGE","n":"Commanded EVAP Purge Valve","p":"Fuel & Pressures","u":"percent","f":{"l":8,"m":100,"d":255}}]},{"r":"012F","x":"7E8","s":[{"id":"M01_FUEL_LVL","n":"Fuel Tank Level Input","p":"Fuel & Pressures","u":"percent","f":{"l":8,"m":100,"d":255}}]},{"r":"019D","x":"7E8","s":[{"id":"M01_FUEL_RATE","n":"Engine Fuel Rate","p":"Fuel & Pressures","u":"g/s","f":{"l":16,"m":0.02}}]},{"r":"0134","x":"7E8","s":[{"id":"M01_O2_LAMBDA","n":"Wideband O2 Equivalence Ratio (Lambda)","p":"Electrical & O2","u":"lambda","f":{"l":16,"m":2,"d":65536}},{"id":"M01_O2_CURR","n":"Wideband O2 Sensor Current","p":"Electrical & O2","u":"mA","f":{"b":16,"l":16,"d":256,"a":-128}}]},{"r":"0142","x":"7E8","s":[{"id":"M01_ECM_V","n":"ECM Control Module Voltage","p":"Electrical & O2","u":"volts","f":{"l":16,"d":1000}}]},{"r":"013C","x":"7E8","s":[{"id":"M01_CAT_B1S1","n":"Catalyst Temperature (Bank 1 Sensor 1)","p":"Thermal & Emissions","u":"celsius","f":{"l":16,"d":10,"a":-40}}]},{"r":"013E","x":"7E8","s":[{"id":"M01_CAT_B1S2","n":"Catalyst Temperature (Bank 1 Sensor 2)","p":"Thermal & Emissions","u":"celsius","f":{"l":16,"d":10,"a":-40}}]},{"r":"012C","x":"7E8","s":[{"id":"M01_EGR_CMD","n":"Commanded EGR","p":"Thermal & Emissions","u":"percent","f":{"l":8,"m":100,"d":255}}]},{"r":"012D","x":"7E8","s":[{"id":"M01_EGR_ERR","n":"EGR Error","p":"Thermal & Emissions","u":"percent","f":{"l":8,"m":100,"d":128,"a":-100}}]},{"r":"0146","x":"7E8","s":[{"id":"M01_AMB_T","n":"Ambient Air Temperature","p":"Thermal & Emissions","u":"celsius","f":{"l":8,"a":-40}}]},{"r":"0133","x":"7E8","s":[{"id":"M01_BARO","n":"Barometric Pressure","p":"Thermal & Emissions","u":"kilopascal","f":{"l":8}}]},{"r":"0149","x":"7E8","s":[{"id":"M01_PEDAL_D","n":"Accelerator Pedal Position D","p":"Throttle & Torque","u":"percent","f":{"l":8,"m":100,"d":255}}]},{"r":"014A","x":"7E8","s":[{"id":"M01_PEDAL_E","n":"Accelerator Pedal Position E","p":"Throttle & Torque","u":"percent","f":{"l":8,"m":100,"d":255}}]},{"r":"0162","x":"7E8","s":[{"id":"M01_ACT_TQ","n":"Actual Engine Torque","p":"Throttle & Torque","u":"percent","f":{"l":8,"a":-125}}]},{"r":"0163","x":"7E8","s":[{"id":"M01_REF_TQ","n":"Engine Reference Torque","p":"Throttle & Torque","u":"Nm","f":{"l":16}}]},{"r":"018E","x":"7E8","s":[{"id":"M01_FRIC_TQ","n":"Engine Friction Torque","p":"Throttle & Torque","u":"percent","f":{"l":8,"a":-125}}]},{"r":"220163","x":"7E8","s":[{"id":"ECLASS_BOOST_AIR_T","n":"Boost air temperature","p":"Engine","u":"celsius","f":{"l":16,"b":48,"d":10,"a":-273.1,"mn":-273,"mx":6280}},{"id":"ECLASS_BOOST_P","n":"Boost pressure","p":"Engine","u":"unknown","f":{"l":16,"b":120,"s":1,"mn":-32768,"mx":32767}}]},{"r":"220168","x":"7E8","s":[{"id":"ECLASS_EXH_BACK_P","n":"Exhaust back pressure","p":"Engine","u":"unknown","f":{"l":16,"s":1,"mn":-32768,"mx":32767}},{"id":"ECLASS_DPF_DIFF_P","n":"Diesel particulate filter differential pressure","p":"Engine","u":"unknown","f":{"l":16,"b":320,"s":1,"mn":-32768,"mx":32767}}]},{"r":"22016B","x":"7E8","s":[{"id":"ECLASS_ODO","n":"Odometer","p":"Trips","u":"kilometers","f":{"l":16,"b":288,"m":2,"mx":131070}}]},{"r":"22016F","x":"7E8","s":[{"id":"ECLASS_FUEL_T","n":"Fuel temperature","p":"Fuel","u":"celsius","f":{"l":16,"b":128,"d":10,"a":-273,"mn":-273,"mx":6280}}]},{"r":"222017","x":"7E8","s":[{"id":"ECLASS_RADIATOR_T","n":"Radiator temperature","p":"Engine","u":"fahrenheit","f":{"l":16,"m":27,"d":32,"a":32,"mx":55327}}]},{"r":"222030","x":"7E8","s":[{"id":"ECLASS_FUEL_TANK_LEVEL","n":"Fuel tank level","p":"Fuel","u":"liters","f":{"l":16,"m":0.099934824,"mx":6549}}]},{"r":"222071","x":"7E8","s":[{"id":"ECLASS_FUEL_RAIL_P","n":"Fuel rail pressure","p":"Fuel","u":"kilopascal","f":{"l":16,"m":0.4998701,"mx":32758}}]},{"r":"222095","x":"7E8","s":[{"id":"ECLASS_EOT","n":"Engine oil temperature","p":"Engine","u":"fahrenheit","f":{"l":8,"m":27,"d":20,"a":-54,"mn":-54,"mx":290}}]}],"7E1":[{"r":"2130","x":"7E9","s":[{"id":"ECLASS_TQ_CONV_SLIP","n":"Torque converter slip","p":"Transmission","u":"rpm","f":{"l":8,"b":8,"mx":255}},{"id":"ECLASS_CURRENT_GEAR","n":"Current gear","p":"Transmission","u":"scalar","f":{"l":8,"b":80,"mx":255}},{"id":"ECLASS_ATF_T_VAR_1","n":"Transmission fluid temperature, variant 1","p":"Transmission","u":"fahrenheit","f":{"l":8,"b":88,"m":9,"d":5,"a":-58,"mn":-58,"mx":401}}]},{"r":"2134","x":"7E9","s":[{"id":"ECLASS_ATF_T_VAR_3","n":"Transmission fluid temperature, variant 3","p":"Transmission","u":"celsius","f":{"l":16,"b":72,"s":1,"d":10,"mn":-3276,"mx":3276}}]},{"r":"220230","x":"7E9","s":[{"id":"ECLASS_ATF_T_VAR_2","n":"Transmission fluid temperature, variant 2","p":"Transmission","u":"fahrenheit","f":{"l":8,"b":88,"m":9,"d":5,"a":-58,"mn":-58,"mx":401}}]},{"r":"220234","x":"7E9","s":[{"id":"ECLASS_ATF_T_VAR_4","n":"Transmission fluid temperature, variant 4","p":"Transmission","u":"celsius","f":{"l":8,"b":24,"a":-50,"mn":-50,"mx":205}}]}],"7E5":[{"r":"222005","x":"","s":[{"id":"ECLASS_AUX_V","n":"Auxiliary battery voltage","p":"Battery","u":"volts","f":{"l":8,"m":25.9,"d":255,"mx":25.9}}]},{"r":"226050","x":"","s":[{"id":"ECLASS_HV_SOC","n":"HV battery state of charge","p":"Battery","u":"percent","f":{"l":16,"d":100,"mx":100}}]},{"r":"226053","x":"","s":[{"id":"ECLASS_HV_A","n":"HV battery amperage","p":"Battery","u":"amps","f":{"l":16,"s":1,"d":10,"mn":-1000,"mx":1000}}]},{"r":"226071","x":"","s":[{"id":"ECLASS_CNVRTR_REQ_V","n":"DC converter requested voltage","p":"Battery","u":"volts","f":{"l":16,"m":250,"d":10000,"mx":1000}}]},{"r":"226075","x":"","s":[{"id":"ECLASS_HV_V","n":"HV battery voltage","p":"Battery","u":"volts","f":{"l":16,"m":25,"d":1000,"mx":1000}}]}],"7E2":[{"r":"222001","x":"7EA","s":[{"id":"ECLASS_TIRE_FL_VSS","n":"Front left wheel speed","p":"Movement","u":"kilometersPerHour","f":{"l":16,"d":100,"mx":655.34,"nmx":655.34}},{"id":"ECLASS_TIRE_FR_VSS","n":"Front right wheel speed","p":"Movement","u":"kilometersPerHour","f":{"l":16,"b":16,"d":100,"mx":655.34,"nmx":655.34}},{"id":"ECLASS_TIRE_RL_VSS","n":"Rear left wheel speed","p":"Movement","u":"kilometersPerHour","f":{"l":16,"b":32,"d":100,"mx":655.34,"nmx":655.34}},{"id":"ECLASS_TIRE_RR_VSS","n":"Rear right wheel speed","p":"Movement","u":"kilometersPerHour","f":{"l":16,"b":48,"d":100,"mx":655.34,"nmx":655.34}}]},{"r":"222002","x":"7EA","s":[{"id":"ECLASS_LON_ACC","n":"Longitudinal acceleration","p":"Orientation","u":"gravity","f":{"l":16,"b":8,"s":1,"d":20000,"mn":-1.63,"mx":1.63}},{"id":"ECLASS_LAT_ACC","n":"Lateral acceleration","p":"Orientation","u":"gravity","f":{"l":16,"b":24,"s":1,"m":15.625,"d":1000,"mn":-512,"mx":511}},{"id":"ECLASS_YAW_RATE","n":"Yaw rate","p":"Orientation","u":"radians","f":{"l":16,"b":48,"s":1,"m":2,"d":32767,"mn":-2,"mx":2}},{"id":"ECLASS_STEER_ANGLE","n":"Steering wheel angle","p":"Control","u":"degrees","f":{"l":16,"b":72,"s":1,"d":10,"mn":-3276.8,"mx":3276.7}},{"id":"ECLASS_MCYL_BRAKE_P","n":"Master brake cylinder pressure","p":"Control","u":"bars","f":{"l":16,"b":96,"s":1,"d":65.35883831,"mn":-501.34,"mx":501.34}},{"id":"ECLASS_BRAKE_VACUUM_P","n":"Brake booster vacuum pressure","p":"Control","u":"bars","f":{"l":16,"b":144,"d":1000,"mx":65}}]}]},"crv":{"7E0":[{"r":"0159","x":"7E8","s":[{"id":"M01_FRP_ABS","n":"Fuel Rail Absolute Pressure","p":"Fuel & Pressures","u":"kilopascal","f":{"l":16,"m":10}}]},{"r":"0153","x":"7E8","s":[{"id":"M01_EVAP_VP","n":"Absolute EVAP Vapor Pressure","p":"Fuel & Pressures","u":"kilopascal","f":{"l":16,"d":200}}]},{"r":"012E","x":"7E8","s":[{"id":"M01_EVAP_PURGE","n":"Commanded EVAP Purge Valve","p":"Fuel & Pressures","u":"percent","f":{"l":8,"m":100,"d":255}}]},{"r":"012F","x":"7E8","s":[{"id":"M01_FUEL_LVL","n":"Fuel Tank Level Input","p":"Fuel & Pressures","u":"percent","f":{"l":8,"m":100,"d":255}}]},{"r":"019D","x":"7E8","s":[{"id":"M01_FUEL_RATE","n":"Engine Fuel Rate","p":"Fuel & Pressures","u":"g/s","f":{"l":16,"m":0.02}}]},{"r":"0134","x":"7E8","s":[{"id":"M01_O2_LAMBDA","n":"Wideband O2 Equivalence Ratio (Lambda)","p":"Electrical & O2","u":"lambda","f":{"l":16,"m":2,"d":65536}},{"id":"M01_O2_CURR","n":"Wideband O2 Sensor Current","p":"Electrical & O2","u":"mA","f":{"b":16,"l":16,"d":256,"a":-128}}]},{"r":"0142","x":"7E8","s":[{"id":"M01_ECM_V","n":"ECM Control Module Voltage","p":"Electrical & O2","u":"volts","f":{"l":16,"d":1000}}]},{"r":"013C","x":"7E8","s":[{"id":"M01_CAT_B1S1","n":"Catalyst Temperature (Bank 1 Sensor 1)","p":"Thermal & Emissions","u":"celsius","f":{"l":16,"d":10,"a":-40}}]},{"r":"013E","x":"7E8","s":[{"id":"M01_CAT_B1S2","n":"Catalyst Temperature (Bank 1 Sensor 2)","p":"Thermal & Emissions","u":"celsius","f":{"l":16,"d":10,"a":-40}}]},{"r":"012C","x":"7E8","s":[{"id":"M01_EGR_CMD","n":"Commanded EGR","p":"Thermal & Emissions","u":"percent","f":{"l":8,"m":100,"d":255}}]},{"r":"012D","x":"7E8","s":[{"id":"M01_EGR_ERR","n":"EGR Error","p":"Thermal & Emissions","u":"percent","f":{"l":8,"m":100,"d":128,"a":-100}}]},{"r":"0146","x":"7E8","s":[{"id":"M01_AMB_T","n":"Ambient Air Temperature","p":"Thermal & Emissions","u":"celsius","f":{"l":8,"a":-40}}]},{"r":"0133","x":"7E8","s":[{"id":"M01_BARO","n":"Barometric Pressure","p":"Thermal & Emissions","u":"kilopascal","f":{"l":8}}]},{"r":"0149","x":"7E8","s":[{"id":"M01_PEDAL_D","n":"Accelerator Pedal Position D","p":"Throttle & Torque","u":"percent","f":{"l":8,"m":100,"d":255}}]},{"r":"014A","x":"7E8","s":[{"id":"M01_PEDAL_E","n":"Accelerator Pedal Position E","p":"Throttle & Torque","u":"percent","f":{"l":8,"m":100,"d":255}}]},{"r":"0162","x":"7E8","s":[{"id":"M01_ACT_TQ","n":"Actual Engine Torque","p":"Throttle & Torque","u":"percent","f":{"l":8,"a":-125}}]},{"r":"0163","x":"7E8","s":[{"id":"M01_REF_TQ","n":"Engine Reference Torque","p":"Throttle & Torque","u":"Nm","f":{"l":16}}]},{"r":"018E","x":"7E8","s":[{"id":"M01_FRIC_TQ","n":"Engine Friction Torque","p":"Throttle & Torque","u":"percent","f":{"l":8,"a":-125}}]},{"r":"0159","x":"7E8","s":[{"id":"CRV_FRP","n":"Fuel Rail Absolute Pressure","p":"Fuel","u":"kilopascal","f":{"l":16,"m":10}}]},{"r":"0142","x":"7E8","s":[{"id":"CRV_VOLT","n":"Control Module Voltage","p":"Battery","u":"volts","f":{"l":16,"d":1000}}]},{"r":"013C","x":"7E8","s":[{"id":"CRV_CAT1","n":"Catalyst Temp Bank 1 Sensor 1","p":"Engine","u":"celsius","f":{"l":16,"d":10,"a":-40}}]},{"r":"012E","x":"7E8","s":[{"id":"CRV_EVAP","n":"Commanded EVAP Purge","p":"Fuel","u":"percent","f":{"l":8,"m":100,"d":255}}]},{"r":"0149","x":"7E8","s":[{"id":"CRV_PEDAL","n":"Accelerator Pedal Position D","p":"Control","u":"percent","f":{"l":8,"m":100,"d":255}}]}]}};
 
+    let topoViewMode = 'map';
     const topoNav = { level: 1, ecu: null, category: null, liveTimer: null, liveActive: false, lastValues: {} };
 
     function getEcuCatalogCommands(vehicleId, hdr) {
@@ -2009,7 +2113,7 @@
     }
 
     
-    // ==================== ICON T10 MODULE LIVE DATA & CUSTOM GRAPHER (v4.5.0) ====================
+    // ==================== ICON T10 MODULE LIVE DATA & CUSTOM GRAPHER (v4.8.0) ====================
     const topoGraph = {
       selected: [], // [{ id, label, unit, ecuHdr, color }]
       history: {},  // id -> number[]
@@ -2017,6 +2121,8 @@
       chart: null,
       open: false,
       paused: false,
+      mode: 'split',
+      splitCharts: {},
       colors: ['#22d3ee', '#10b981', '#f59e0b', '#a855f7', '#f43f5e', '#38bdf8']
     };
 
@@ -2149,6 +2255,12 @@
       updateTopoLiveValuesAndGraph(true);
     }
 
+    function destroyTopoCharts() {
+      if (topoGraph.chart) { try { topoGraph.chart.destroy(); } catch (e) {} topoGraph.chart = null; }
+      Object.values(topoGraph.splitCharts || {}).forEach(ch => { try { ch.destroy(); } catch (e) {} });
+      topoGraph.splitCharts = {};
+    }
+
     function renderTopoCustomGraph() {
       const wrap = document.getElementById('topoCustomGraphWrap');
       if (!wrap) return;
@@ -2157,8 +2269,61 @@
         return;
       }
       wrap.classList.remove('hidden');
+      const combBox = document.getElementById('topoCombineBox');
+      const splitBox = document.getElementById('topoSplitBox');
+      if (typeof Chart === 'undefined') return;
+
+      if (topoGraph.mode === 'split' && splitBox) {
+        if (combBox) combBox.classList.add('hidden');
+        splitBox.classList.remove('hidden');
+        // Rebuild mini-cards only when selected sensor IDs change
+        const sigKey = topoGraph.selected.map(s => s.id).join(',');
+        if (splitBox.dataset.sigKey !== sigKey) {
+          destroyTopoCharts();
+          splitBox.dataset.sigKey = sigKey;
+          splitBox.innerHTML = topoGraph.selected.map(s => `
+            <div class="rounded-xl bg-slate-900/90 border border-slate-800 p-2.5 space-y-1">
+              <div class="flex items-center justify-between text-[11px]">
+                <span class="font-semibold text-slate-200 truncate" style="color:${s.color}">${s.label}</span>
+                <span id="topoSplitVal_${s.id}" class="font-mono font-bold text-white">--</span>
+              </div>
+              <div class="h-28"><canvas id="topoSplitCanvas_${s.id}"></canvas></div>
+            </div>
+          `).join('');
+        }
+        topoGraph.selected.forEach(s => {
+          const hist = topoGraph.history[s.id] || [];
+          const lastV = hist.length ? hist[hist.length - 1] : null;
+          const vEl = document.getElementById(`topoSplitVal_${s.id}`);
+          if (vEl) vEl.textContent = lastV == null ? '--' : `${Math.round(lastV * 100) / 100}${s.unit ? ' ' + s.unit : ''}`;
+          const cv = document.getElementById(`topoSplitCanvas_${s.id}`);
+          if (!cv) return;
+          if (!topoGraph.splitCharts[s.id]) {
+            topoGraph.splitCharts[s.id] = new Chart(cv.getContext('2d'), {
+              type: 'line',
+              data: { labels: topoGraph.labels, datasets: [{ data: hist, borderColor: s.color, backgroundColor: s.color + '22', fill: true, borderWidth: 2, tension: 0.25, pointRadius: 0 }] },
+              options: {
+                responsive: true, maintainAspectRatio: false, animation: false,
+                plugins: { legend: { display: false } },
+                scales: {
+                  x: { display: false },
+                  y: { ticks: { color: '#94a3b8', maxTicksLimit: 4, font: { size: 9 } }, grid: { color: '#1e293b' } }
+                }
+              }
+            });
+          } else {
+            topoGraph.splitCharts[s.id].data.labels = topoGraph.labels;
+            topoGraph.splitCharts[s.id].data.datasets[0].data = hist;
+            topoGraph.splitCharts[s.id].update('none');
+          }
+        });
+        return;
+      }
+
+      if (splitBox) splitBox.classList.add('hidden');
+      if (combBox) combBox.classList.remove('hidden');
       const canvas = document.getElementById('topoCustomGraphCanvas');
-      if (!canvas || typeof Chart === 'undefined') return;
+      if (!canvas) return;
       const datasets = topoGraph.selected.map(s => ({
         label: `${s.label}${s.unit ? ' (' + s.unit + ')' : ''}`,
         data: topoGraph.history[s.id] || [],
@@ -2259,6 +2424,7 @@
               </div>
               <div class="flex gap-2">
                 <button id="ecuReadDtcBtn" type="button" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-amber-600/80 hover:bg-amber-500 text-white">Read Module DTCs</button>
+                <button id="ecuClearDtcBtn" type="button" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-rose-600/80 hover:bg-rose-500 text-white">Clear Module DTCs</button>
               </div>
             </div>
             <div class="space-y-2.5 pt-2 border-t border-slate-800">
@@ -2270,11 +2436,15 @@
                 </div>
               </div>
               <div id="topoCustomGraphWrap" class="${topoGraph.open && topoGraph.selected.length ? '' : 'hidden'} rounded-xl bg-slate-950/90 border border-cyan-500/35 p-3 space-y-2">
-                <div class="flex items-center justify-between text-[11px]">
+                <div class="flex flex-wrap items-center justify-between gap-2 text-[11px]">
                   <span class="font-semibold text-cyan-300">Live Custom Multi-Sensor Graph</span>
-                  <button id="topoGraphPauseBtn" type="button" class="px-2 py-0.5 rounded bg-slate-800 text-slate-200 border border-slate-700">${topoGraph.paused ? 'Resume' : 'Pause'}</button>
+                  <div class="flex items-center gap-1.5">
+                    <button id="topoGraphModeBtn" type="button" class="px-2 py-0.5 rounded bg-cyan-500/20 text-cyan-200 border border-cyan-500/40 font-semibold">${topoGraph.mode === 'split' ? 'View: Split (Independent Scales)' : 'View: Combined Overlay'}</button>
+                    <button id="topoGraphPauseBtn" type="button" class="px-2 py-0.5 rounded bg-slate-800 text-slate-200 border border-slate-700">${topoGraph.paused ? 'Resume' : 'Pause'}</button>
+                  </div>
                 </div>
-                <div class="h-52"><canvas id="topoCustomGraphCanvas"></canvas></div>
+                <div id="topoCombineBox" class="${topoGraph.mode === 'combine' ? '' : 'hidden'} h-52"><canvas id="topoCustomGraphCanvas"></canvas></div>
+                <div id="topoSplitBox" class="${topoGraph.mode === 'split' ? '' : 'hidden'} grid grid-cols-1 sm:grid-cols-2 gap-2.5"></div>
               </div>
               <div id="topoLiveSignalsGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
                 ${(() => {
@@ -2321,12 +2491,17 @@
         });
         document.getElementById('topoGraphToggleBtn')?.addEventListener('click', () => {
           topoGraph.open = !topoGraph.open;
-          if (topoGraph.chart) { topoGraph.chart.destroy(); topoGraph.chart = null; }
+          destroyTopoCharts();
           renderTopologyView();
         });
         document.getElementById('topoGraphClearBtn')?.addEventListener('click', () => {
           topoGraph.selected = []; topoGraph.history = {}; topoGraph.labels = []; topoGraph.open = false;
-          if (topoGraph.chart) { topoGraph.chart.destroy(); topoGraph.chart = null; }
+          destroyTopoCharts();
+          renderTopologyView();
+        });
+        document.getElementById('topoGraphModeBtn')?.addEventListener('click', () => {
+          topoGraph.mode = topoGraph.mode === 'split' ? 'combine' : 'split';
+          destroyTopoCharts();
           renderTopologyView();
         });
         document.getElementById('topoGraphPauseBtn')?.addEventListener('click', () => {
@@ -2335,7 +2510,7 @@
           if (pb) pb.textContent = topoGraph.paused ? 'Resume' : 'Pause';
         });
         if (topoGraph.open && topoGraph.selected.length > 0) {
-          if (topoGraph.chart) { topoGraph.chart.destroy(); topoGraph.chart = null; }
+          destroyTopoCharts();
           renderTopoCustomGraph();
         }
         document.getElementById('ecuReadDtcBtn')?.addEventListener('click', async () => {
@@ -2368,10 +2543,27 @@
                       <span class="font-mono font-bold text-rose-200">${d.code}<span class="text-slate-400 font-normal">-${d.ftb}</span></span>
                       <span class="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-rose-500/20 text-rose-200">${d.status}</span>
                     </div>
-                    <div class="text-[11px] text-slate-300">${DTC_DICT[d.code] || 'Manufacturer-specific fault — logged to Google Drive for full lookup.'}</div>
+                    ${buildCodeAssistHtml(d.code)}
                   </div>
                 `).join('');
               showToast(`${ecu.name}: ${parsed.dtcs.length} fault code(s) decoded`);
+            }
+          } finally { state.pollingPaused = false; }
+        });
+        document.getElementById('ecuClearDtcBtn')?.addEventListener('click', async () => {
+          if (state.mode === 'disconnected') { showToast('Connect to OBD2 scanner first.'); return; }
+          if (!confirm(`Clear stored fault codes inside ${ecu.name} (${ecu.hdr})?`)) return;
+          state.pollingPaused = true;
+          try {
+            await setAdapterCanHeader(ecu.hdr, 800);
+            const r = await sendAdapterCmd('14FFFFFF', 2500);
+            await resetAdapterCanHeader(state.vehicle && (state.vehicle.id === 'crv' || state.vehicle.id === 'crv2017'), 800);
+            logTerminal(`[${ecu.hdr} 14FFFFFF] ${r}`, 'UDS');
+            if (/54/i.test(r)) {
+              showToast(`${ecu.name}: Module fault codes cleared.`);
+              ecu.dtcCount = 0; ecu.status = 'ok';
+            } else {
+              showToast(`${ecu.name}: Clear reply (${r.slice(0, 32) || 'no response'})`);
             }
           } finally { state.pollingPaused = false; }
         });
@@ -2467,6 +2659,48 @@
         ]
       }
     };
+
+    
+    const CODE_ASSIST_DB = {
+      'P0171': ['Inspect intake boot & vacuum hoses for cracks/leaks', 'Clean Mass Air Flow (MAF) sensor', 'Check PCV valve/hose for air leaks', 'Verify fuel rail pressure under load'],
+      'P0172': ['Check for leaking fuel injectors or high fuel pressure', 'Inspect dirty air filter or skewed MAF reading', 'Verify upstream O2 / Air-Fuel sensor response'],
+      'P0174': ['Inspect Bank 2 intake/vacuum hoses for unmetered air', 'Clean MAF sensor and check PCV lines'],
+      'P0300': ['Check spark plugs & ignition coils', 'Review Mode 06 per-cylinder misfire counts', 'Verify fuel pressure and check for vacuum leaks'],
+      'P0301': ['Swap Cylinder 1 ignition coil to see if misfire moves', 'Inspect Cylinder 1 spark plug & injector connector'],
+      'P0302': ['Swap Cylinder 2 ignition coil & inspect spark plug'],
+      'P0303': ['Swap Cylinder 3 ignition coil & inspect spark plug'],
+      'P0304': ['Swap Cylinder 4 ignition coil & inspect spark plug'],
+      'P0420': ['Check for exhaust leaks ahead of downstream O2 sensor', 'Compare upstream vs downstream O2 waveform', 'Evaluate Bank 1 catalytic converter efficiency'],
+      'P0430': ['Check Bank 2 exhaust leaks & downstream O2 sensor', 'Evaluate Bank 2 catalytic converter efficiency'],
+      'P0442': ['Inspect & reseat fuel cap seal', 'Check EVAP purge solenoid & vent valve hoses'],
+      'P0455': ['Check loose/missing gas cap', 'Inspect EVAP canister & purge valve for large leak'],
+      'P0456': ['Check gas cap gasket & EVAP purge valve micro-leak'],
+      'P0128': ['Stuck-open thermostat (coolant below normal operating temp)', 'Verify Engine Coolant Temp sensor reading'],
+      'P0101': ['Clean MAF sensor & inspect intake ducting for leaks', 'Check air filter & MAF wiring harness'],
+      'P0178': ['Check Flex-Fuel / Fuel Composition sensor & shared 5V harness (W212 B4/31)'],
+      'P008A': ['Inspect low-pressure fuel pump, FSCU module & fuel pressure sensor'],
+      'U0100': ['Check battery voltage / ground straps & CAN bus communication to ECM'],
+      'U0155': ['Check Instrument Cluster CAN bus connector & 12V battery voltage'],
+      'C0077': ['Check all 4 tire pressures (including spare if equipped) & TPMS sensors']
+    };
+
+    function buildCodeAssistHtml(code) {
+      const c = String(code || '').toUpperCase();
+      const veh = (state.vehicle && state.vehicle.name) ? state.vehicle.name : '';
+      const q = encodeURIComponent(`${veh} ${c} code common fix`.trim());
+      const tips = CODE_ASSIST_DB[c];
+      const tipsHtml = tips
+        ? `<ul class="list-disc pl-4 mt-1 text-[11px] text-slate-300 space-y-0.5">${tips.map(x => `<li>${x}</li>`).join('')}</ul>`
+        : `<div class="mt-1 text-[11px] text-slate-400">${DTC_DICT[c] || 'Manufacturer or uncommon code — use 1-tap search below for vehicle-specific TSBs & fixes.'}</div>`;
+      return `
+        <div class="mt-1.5 rounded-lg bg-slate-950/80 border border-slate-800 p-2 space-y-1">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-[10px] font-bold uppercase tracking-wider text-amber-300">Code Assist — Likely Checks (${c})</span>
+            <a href="https://www.google.com/search?q=${q}" target="_blank" rel="noopener" class="px-2 py-0.5 rounded bg-cyan-600/25 hover:bg-cyan-600/40 text-cyan-200 border border-cyan-500/40 text-[10px] font-semibold whitespace-nowrap">Search ${c} ↗</a>
+          </div>
+          ${tipsHtml}
+        </div>`;
+    }
 
     const DTC_DICT = {
       'P0171': 'System Too Lean (Bank 1) — check vacuum leaks, MAF sensor, or low fuel pressure.',
@@ -2892,6 +3126,28 @@
       const onlineCount = state.topology.filter(e => e.status === 'ok' || e.status === 'fault').length;
       document.getElementById('homeEcuCount').textContent = state.topology.some(e => e.status !== 'pending') ? `${onlineCount}/${state.topology.length}` : `${state.topology.length} mapped`;
 
+      if (topoViewMode === 'list') {
+        const rows = state.topology.map(e => {
+          const stTxt = e.status === 'ok' ? '<span class="text-emerald-400 font-semibold">OK</span>'
+            : (e.status === 'fault' ? `<span class="text-amber-300 font-semibold">${e.dtcCount} DTC</span>`
+            : (e.status === 'offline' ? '<span class="text-slate-500">Offline</span>' : '<span class="text-slate-400">Mapped</span>'));
+          return `<tr data-ecu-hdr="${e.hdr}" class="topo-ecu-node cursor-pointer hover:bg-slate-800/70 transition">
+            <td class="px-3 py-2 font-mono font-bold text-cyan-300">${e.hdr}</td>
+            <td class="px-3 py-2 text-white font-semibold">${e.name}</td>
+            <td class="px-3 py-2 text-slate-400 hidden sm:table-cell">${e.group || 'CAN'}</td>
+            <td class="px-3 py-2">${stTxt}</td>
+            <td class="px-3 py-2 text-right text-cyan-400 font-bold">›</td>
+          </tr>`;
+        }).join('');
+        grid.innerHTML = `<div class="overflow-x-auto rounded-xl border border-slate-800 bg-slate-950/70">
+          <table class="w-full text-left text-xs">
+            <thead class="bg-slate-900 text-slate-400"><tr><th class="px-3 py-2">ID</th><th class="px-3 py-2">Module</th><th class="px-3 py-2 hidden sm:table-cell">Bus</th><th class="px-3 py-2">Status</th><th class="px-3 py-2"></th></tr></thead>
+            <tbody class="divide-y divide-slate-800/80">${rows}</tbody>
+          </table>
+        </div>`;
+        grid.querySelectorAll('.topo-ecu-node').forEach(btn => btn.addEventListener('click', () => openEcuDrill(btn.dataset.ecuHdr)));
+        return;
+      }
       // Group ECUs into ICON T10-style CAN Bus Branches
       const branches = {};
       state.topology.forEach(e => {
@@ -3240,15 +3496,24 @@
     function renderVehicleSpecs() {
       const box = document.getElementById('presetCardsContainer');
       box.innerHTML = FLEET_PRESETS.map(p => `
-        <button type="button" data-preset-id="${p.id}" class="preset-card text-left rounded-xl p-3 border transition ${state.vehicle.id === p.id ? 'bg-cyan-500/15 border-cyan-500/50' : 'bg-slate-900/70 border-slate-800 hover:border-slate-700'}">
-          <div class="text-xs font-bold text-white">${p.name}</div>
-          <div class="text-[10px] font-mono text-slate-400 mt-1">${p.weight} lbs • ${p.disp}L • ${p.loss}% loss</div>
-        </button>
+        <div data-preset-id="${p.id}" class="preset-card cursor-pointer text-left rounded-xl p-3 border transition flex flex-col justify-between gap-2 ${state.vehicle.id === p.id ? 'bg-cyan-500/15 border-cyan-500/50' : 'bg-slate-900/70 border-slate-800 hover:border-slate-700'}">
+          <div>
+            <div class="text-xs font-bold text-white">${p.name}</div>
+            <div class="text-[10px] font-mono text-slate-400 mt-1">${p.weight} lbs • ${p.disp}L • ${p.loss}% loss</div>
+          </div>
+          ${p.id !== 'custom' ? `<button type="button" data-cloud-pdf-car="${p.id}" data-cloud-pdf-name="${p.name}" class="cloud-health-pdf-btn w-full mt-1 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold bg-emerald-600/20 hover:bg-emerald-600/35 text-emerald-300 border border-emerald-500/40 transition">Cloud Health Log PDF</button>` : ''}
+        </div>
       `).join('');
       box.querySelectorAll('.preset-card').forEach(btn => {
         btn.addEventListener('click', () => {
           const found = FLEET_PRESETS.find(x => x.id === btn.dataset.presetId);
           if (found) { state.vehicle = { ...found }; saveSpecsToStorage(); renderVehicleSpecs(); renderDynoChart(); showToast(`Loaded: ${found.name}`); }
+        });
+      });
+      box.querySelectorAll('.cloud-health-pdf-btn').forEach(btn => {
+        btn.addEventListener('click', (ev) => {
+          ev.stopPropagation();
+          generateCloudHealthLogPdf(btn.dataset.cloudPdfCar, btn.dataset.cloudPdfName);
         });
       });
       document.getElementById('specName').value = state.vehicle.name;
@@ -3532,6 +3797,148 @@
       } catch (e) {}
     }
 
+    
+    const HEALTH_HIST_KEY = 'obd2_smart_health_history_v2';
+    function getHealthHistoryKey() {
+      return (state.detectedVin && state.detectedVin.length >= 8) ? state.detectedVin : ((state.vehicle && state.vehicle.id) || 'default');
+    }
+
+    function recordSmartHealthHistory(statusLevel, dtcArr, summaryMetrics) {
+      if (state.demoActive) return;
+      try {
+        const all = JSON.parse(localStorage.getItem(HEALTH_HIST_KEY) || '{}');
+        const key = getHealthHistoryKey();
+        const store = (all[key] && typeof all[key] === 'object' && !Array.isArray(all[key]))
+          ? all[key]
+          : { permanent: [], rolling: [], lastStatus: 'healthy', lastDtcsKey: '' };
+        if (!Array.isArray(store.permanent)) store.permanent = [];
+        if (!Array.isArray(store.rolling)) store.rolling = [];
+
+        const now = new Date();
+        const ym = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+        const halfYr = `${now.getFullYear()}-H${now.getMonth() < 6 ? 1 : 2}`;
+        const odoRaw = state.extraSensors && typeof state.extraSensors.odometerMi === 'number' ? state.extraSensors.odometerMi : null;
+        const odo = (odoRaw != null && odoRaw > 0) ? Math.round(odoRaw) : null;
+        const bucket5k = odo != null ? Math.floor(odo / 5000) * 5000 : null;
+        const bucket1k = odo != null ? Math.floor(odo / 1000) * 1000 : null;
+
+        const curDtcs = [...(dtcArr || [])].sort().join(',');
+        const prevDtcs = store.lastDtcsKey || '';
+        const prevRank = ({ healthy: 0, watch: 1, attention: 2 }[store.lastStatus] ?? 0);
+        const curRank = ({ healthy: 0, watch: 1, attention: 2 }[statusLevel] ?? 0);
+
+        const mkEntry = (eventType, bucketTag) => ({
+          ts: Date.now(), ym, halfYr, odo, bucketTag: bucketTag || '',
+          eventType, status: statusLevel, dtcs: dtcArr || [], dtcsKey: curDtcs,
+          vehicleName: (state.vehicle && state.vehicle.name) || 'Vehicle',
+          metrics: summaryMetrics || ''
+        });
+
+        let changed = false;
+
+        // 1. Immediate Permanent Event: Issue Manifested or Issue Resolved
+        if (curRank > prevRank || (curDtcs && curDtcs !== prevDtcs && curDtcs.length > prevDtcs.length)) {
+          store.permanent.unshift(mkEntry('manifested', odo != null ? `${odo.toLocaleString()} mi` : ym));
+          changed = true;
+        } else if (curRank < prevRank || (prevDtcs && !curDtcs)) {
+          store.permanent.unshift(mkEntry('resolved', odo != null ? `${odo.toLocaleString()} mi` : ym));
+          changed = true;
+        }
+
+        // 2. Permanent 5,000-Mile Milestone (or 6-Month fallback if car has no live odometer)
+        if (bucket5k != null) {
+          const tag5k = `5k_${bucket5k}`;
+          if (!store.permanent.some(e => e.eventType === 'milestone_5k' && e.bucketTag === tag5k)) {
+            store.permanent.unshift(mkEntry('milestone_5k', tag5k));
+            changed = true;
+          }
+          // 3. Rolling 1,000-Mile Checkpoint (auto-pruned to last 5)
+          const tag1k = `1k_${bucket1k}`;
+          if (bucket1k !== bucket5k && !store.rolling.some(e => e.bucketTag === tag1k)) {
+            store.rolling.unshift(mkEntry('rolling_1k', tag1k));
+            store.rolling = store.rolling.slice(0, 5);
+            changed = true;
+          }
+        } else {
+          const tag6m = `6m_${halfYr}`;
+          if (!store.permanent.some(e => e.eventType === 'milestone_6m' && e.bucketTag === tag6m)) {
+            store.permanent.unshift(mkEntry('milestone_6m', tag6m));
+            changed = true;
+          }
+          const tagMo = `mo_${ym}`;
+          if (!store.rolling.some(e => e.bucketTag === tagMo)) {
+            store.rolling.unshift(mkEntry('rolling_mo', tagMo));
+            store.rolling = store.rolling.slice(0, 5);
+            changed = true;
+          }
+        }
+
+        store.lastStatus = statusLevel;
+        store.lastDtcsKey = curDtcs;
+        if (changed) {
+          all[key] = store;
+          localStorage.setItem(HEALTH_HIST_KEY, JSON.stringify(all));
+        }
+        renderSmartHealthHistory();
+      } catch (e) {}
+    }
+
+    function renderSmartHealthHistory() {
+      const box = document.getElementById('diagHealthHistoryList');
+      const badge = document.getElementById('healthHistoryCountBadge');
+      if (!box) return;
+      try {
+        const all = JSON.parse(localStorage.getItem(HEALTH_HIST_KEY) || '{}');
+        const key = getHealthHistoryKey();
+        const store = all[key];
+        const perm = (store && Array.isArray(store.permanent)) ? store.permanent : [];
+        const roll = (store && Array.isArray(store.rolling)) ? store.rolling : [];
+        if (badge) badge.textContent = `${perm.length} permanent • ${roll.length} recent`;
+        if (!perm.length && !roll.length) {
+          box.innerHTML = '<div class="rounded-xl bg-slate-900/70 border border-slate-800 p-3.5">Permanent milestones save every 5,000 mi and whenever an issue manifests or resolves; rolling checkpoints save every 1,000 mi.</div>';
+          return;
+        }
+        const renderRow = (e) => {
+          const dt = new Date(e.ts).toLocaleDateString([], { year: 'numeric', month: 'short', day: 'numeric' });
+          const odoStr = e.odo != null ? ` • ${Number(e.odo).toLocaleString()} mi` : '';
+          let tag = '<span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-800 text-slate-300 border border-slate-700">1k Rolling</span>';
+          let border = 'border-slate-800';
+          if (e.eventType === 'manifested') {
+            tag = '<span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-rose-500/20 text-rose-300 border border-rose-500/40">Issue Manifested • Permanent</span>';
+            border = 'border-rose-500/35';
+          } else if (e.eventType === 'resolved') {
+            tag = '<span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">Issue Resolved • Permanent</span>';
+            border = 'border-emerald-500/35';
+          } else if (e.eventType === 'milestone_5k') {
+            const mLbl = e.bucketTag ? `${Number(e.bucketTag.replace('5k_','')).toLocaleString()} mi Milestone` : '5k Milestone';
+            tag = `<span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-cyan-500/20 text-cyan-200 border border-cyan-500/40">${mLbl} • Permanent</span>`;
+            border = 'border-cyan-500/30';
+          } else if (e.eventType === 'milestone_6m') {
+            tag = '<span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-cyan-500/20 text-cyan-200 border border-cyan-500/40">6-Mo Baseline • Permanent</span>';
+            border = 'border-cyan-500/30';
+          } else if (e.eventType === 'rolling_mo') {
+            tag = '<span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-800 text-slate-300 border border-slate-700">Monthly Rolling</span>';
+          }
+          const dtcTxt = e.dtcs && e.dtcs.length ? `Codes: ${e.dtcs.join(', ')}` : '0 Codes';
+          return `<div class="rounded-xl bg-slate-900/80 border ${border} p-3 flex flex-col gap-1">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <span class="font-semibold text-white">${dt}${odoStr} • ${e.status === 'attention' ? 'Attention' : (e.status === 'watch' ? 'Watch' : 'Healthy')}</span>
+              ${tag}
+            </div>
+            <div class="text-[11px] font-mono text-slate-300">${dtcTxt}${e.metrics ? ' • ' + e.metrics : ''}</div>
+          </div>`;
+        };
+        let htmlOut = '';
+        if (perm.length) {
+          htmlOut += '<div class="text-[10px] font-bold uppercase tracking-wider text-cyan-300 pt-1">Permanent Lifetime Log (5,000-mi Milestones &amp; Issue Events)</div>' + perm.map(renderRow).join('');
+        }
+        if (roll.length) {
+          htmlOut += '<div class="text-[10px] font-bold uppercase tracking-wider text-slate-400 pt-2">Recent Rolling Checkpoints (Every 1,000 mi • Last 5)</div>' + roll.map(renderRow).join('');
+        }
+        box.innerHTML = htmlOut;
+      } catch (e) {}
+    }
+
     function renderDiagHealthSummary(dg) {
       const verdictTitle = document.getElementById('diagVerdictTitle');
       const verdictSub = document.getElementById('diagVerdictSub');
@@ -3573,9 +3980,11 @@
               imCompact.textContent = snap.imText;
               imCompact.className = snap.imClass || 'text-sm font-bold font-mono mt-0.5 text-emerald-400';
             }
+            renderSmartHealthHistory();
             return;
           }
         } catch (e) {}
+        renderSmartHealthHistory();
         verdictTitle.textContent = 'Waiting for Vehicle Connection';
         verdictTitle.className = 'text-lg font-bold text-white mt-0.5';
         verdictSub.textContent = 'All fault codes, smog monitors, misfires, and vitals scan automatically in the background.';
@@ -3587,7 +3996,7 @@
       const goods = [];
 
       if (dtcArr.length > 0) {
-        alerts.push(`<strong>${dtcArr.length} Fault Code${dtcArr.length > 1 ? 's' : ''} Active:</strong> ${dtcArr.map(c => `${c} (${DTC_DICT[c] || 'Review in Drive log'})`).join(' • ')}`);
+        alerts.push(`<strong>${dtcArr.length} Fault Code${dtcArr.length > 1 ? 's' : ''} Active:</strong> ${dtcArr.join(', ')}${dtcArr.map(c => buildCodeAssistHtml(c)).join('')}`);
       } else {
         goods.push('<strong>Fault Codes:</strong> 0 active, pending, or permanent codes — engine and monitored modules are clear.');
       }
@@ -3698,6 +4107,12 @@
           savedMap.latest = snap;
           localStorage.setItem('obd2_last_diag_snapshot_v1', JSON.stringify(savedMap));
         } catch (e) {}
+        const stLvl = alerts.length > 0 ? 'attention' : (watches.length > 0 ? 'watch' : 'healthy');
+        const mParts = [];
+        if (t.voltage != null) mParts.push(`${t.voltage.toFixed(1)}V`);
+        if (t.ltft != null) mParts.push(`LTFT ${t.ltft > 0 ? '+' : ''}${t.ltft.toFixed(1)}%`);
+        if (hb && hb.cellDeltaMv != null) mParts.push(`HV Δ${hb.cellDeltaMv}mV`);
+        recordSmartHealthHistory(stLvl, dtcArr, mParts.join(' • '));
       }
 
       if (trendEl && vin && !state.demoActive) {
@@ -4778,6 +5193,353 @@
         } catch (e) {}
       }, 600);
     }
+  
+    // ==================== ICON T10 PASSIVE SNIFFER UI (v4.8.0) ====================
+    (function initT10SnifferUi() {
+      const modal = document.getElementById('t10SnifferModal');
+      const openBtn = document.getElementById('openT10SnifferBtn');
+      const closeBtn = document.getElementById('closeT10SnifferBtn');
+      const startStopBtn = document.getElementById('t10StartStopBtn');
+      const busSel = document.getElementById('t10BusModeSel');
+      const noteInp = document.getElementById('t10SessionNoteInp');
+      const statusBadge = document.getElementById('t10StatusBadge');
+      const markerBar = document.getElementById('t10MarkerBar');
+      const markerInp = document.getElementById('t10MarkerInp');
+      const addMarkerBtn = document.getElementById('t10AddMarkerBtn');
+      const framesOut = document.getElementById('t10FramesOut');
+      if (!modal || !openBtn) return;
+
+      let pollTimer = null;
+      let sniffActive = false;
+
+      function refreshSniffUi() {
+        if (!window.AndroidObd || typeof window.AndroidObd.getT10SniffStateJson !== 'function') return;
+        try {
+          const s = JSON.parse(window.AndroidObd.getT10SniffStateJson() || '{}');
+          sniffActive = !!s.running;
+          statusBadge.textContent = `${s.status || 'Idle'} • ${s.frameCount || 0} frames`;
+          if (sniffActive) {
+            startStopBtn.textContent = 'Stop & Upload to Drive';
+            startStopBtn.className = 'px-4 py-2 rounded-xl text-xs font-semibold bg-rose-600 hover:bg-rose-500 text-white';
+            markerBar.classList.remove('hidden');
+          } else {
+            startStopBtn.textContent = 'Start Passive Sniff';
+            startStopBtn.className = 'px-4 py-2 rounded-xl text-xs font-semibold bg-purple-600 hover:bg-purple-500 text-white';
+            markerBar.classList.add('hidden');
+          }
+          if (Array.isArray(s.recentLines) && s.recentLines.length) {
+            framesOut.innerHTML = s.recentLines.map(l => {
+              const safe = String(l).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+              const cls = safe.startsWith('[MARKER]') ? 'text-amber-300 font-bold' : 'text-emerald-300';
+              return `<div class="${cls}">${safe}</div>`;
+            }).join('');
+            framesOut.scrollTop = framesOut.scrollHeight;
+          }
+        } catch (e) {}
+      }
+
+      openBtn.addEventListener('click', () => {
+        if (state.vehicle && (state.vehicle.id === 'crv' || state.vehicle.id === 'crv2017')) busSel.value = '29bit';
+        else busSel.value = '11bit';
+        modal.classList.remove('hidden');
+        refreshSniffUi();
+        if (!pollTimer) pollTimer = setInterval(refreshSniffUi, 600);
+      });
+
+      closeBtn.addEventListener('click', () => {
+        modal.classList.add('hidden');
+        if (pollTimer && !sniffActive) { clearInterval(pollTimer); pollTimer = null; }
+      });
+
+      startStopBtn.addEventListener('click', () => {
+        if (!window.AndroidObd || typeof window.AndroidObd.startT10Sniff !== 'function') {
+          showToast('ICON T10 Passive Sniffer requires the Android app with Vgate iCar Pro BLE.');
+          return;
+        }
+        if (sniffActive) {
+          window.AndroidObd.stopT10Sniff();
+          showToast('Stopping sniffer & uploading frames to Google Drive 02 Logs...');
+        } else {
+          window.AndroidObd.startT10Sniff(busSel.value, noteInp.value || 'ICON T10 Sniff');
+          framesOut.textContent = 'Starting passive diagnostic CAN filter...';
+        }
+        setTimeout(refreshSniffUi, 350);
+      });
+
+      addMarkerBtn.addEventListener('click', () => {
+        const lbl = (markerInp.value || '').trim();
+        if (!lbl) return;
+        if (window.AndroidObd && typeof window.AndroidObd.addT10SniffMarker === 'function') {
+          window.AndroidObd.addT10SniffMarker(lbl);
+          markerInp.value = '';
+          refreshSniffUi();
+          showToast('Bookmark saved into sniff log.');
+        }
+      });
+    })();
+
+  
+    // ==================== v4.8.0 TOPOLOGY LIST/CLEAR-ALL & GUIDED BATTERY TEST ====================
+    (function initV470Features() {
+      const mapBtn = document.getElementById('topoViewMapBtn');
+      const listBtn = document.getElementById('topoViewListBtn');
+      if (mapBtn && listBtn) {
+        mapBtn.addEventListener('click', () => {
+          topoViewMode = 'map';
+          mapBtn.className = 'px-2.5 py-1 rounded-lg bg-cyan-600 text-white';
+          listBtn.className = 'px-2.5 py-1 rounded-lg text-slate-300 hover:text-white';
+          renderTopologyView();
+        });
+        listBtn.addEventListener('click', () => {
+          topoViewMode = 'list';
+          listBtn.className = 'px-2.5 py-1 rounded-lg bg-cyan-600 text-white';
+          mapBtn.className = 'px-2.5 py-1 rounded-lg text-slate-300 hover:text-white';
+          renderTopologyView();
+        });
+      }
+
+      document.getElementById('topoClearAllBtn')?.addEventListener('click', async () => {
+        if (state.mode === 'disconnected') { showToast('Connect to OBD2 scanner first.'); return; }
+        if (!confirm('Clear stored fault codes across ALL scanned modules (Mode 04 + UDS 14FFFFFF)?')) return;
+        state.pollingPaused = true;
+        let cleared = 0;
+        try {
+          await sendAdapterCmd('04', 2500);
+          for (const ecu of (state.topology || [])) {
+            if (ecu.status === 'offline') continue;
+            await setAdapterCanHeader(ecu.hdr, 700);
+            const r = await sendAdapterCmd('14FFFFFF', 1500);
+            if (/54/i.test(r)) { cleared++; ecu.dtcCount = 0; ecu.status = 'ok'; }
+          }
+          await resetAdapterCanHeader(state.vehicle && (state.vehicle.id === 'crv' || state.vehicle.id === 'crv2017'), 800);
+          renderTopologyView();
+          showToast(`All-system clear finished (${cleared} module${cleared === 1 ? '' : 's'} confirmed + Mode 04 sent).`);
+        } finally { state.pollingPaused = false; }
+      });
+
+      // Guided 3-Step Battery, Cranking & Alternator Test
+      const modal = document.getElementById('battTestModal');
+      const openBtn = document.getElementById('openBattTestBtn');
+      const closeBtn = document.getElementById('closeBattTestBtn');
+      const actBtn = document.getElementById('battTestActionBtn');
+      const rstBtn = document.getElementById('battTestResetBtn');
+      const liveVEl = document.getElementById('battTestLiveV');
+      const promptEl = document.getElementById('battTestStepPrompt');
+      const s1El = document.getElementById('battStep1Res');
+      const s2El = document.getElementById('battStep2Res');
+      const s3El = document.getElementById('battStep3Res');
+      const verdictEl = document.getElementById('battTestVerdictBox');
+      if (!modal || !openBtn) return;
+
+      let step = 1, restV = null, crankMinV = null, chargeV = null, liveTimer = null, sampling = false;
+
+      function getCurV() {
+        return (state.telemetry && typeof state.telemetry.voltage === 'number') ? state.telemetry.voltage : null;
+      }
+
+      function resetTest() {
+        step = 1; restV = null; crankMinV = null; chargeV = null; sampling = false;
+        s1El.textContent = '--'; s2El.textContent = '--'; s3El.textContent = '--';
+        s1El.className = s2El.className = s3El.className = 'font-mono font-bold text-slate-300 mt-0.5';
+        verdictEl.classList.add('hidden');
+        promptEl.innerHTML = 'Step 1: Turn ignition <strong>ON (engine OFF)</strong> and tap <strong>Run Step 1</strong>.';
+        actBtn.textContent = 'Run Step 1 (Resting)';
+        actBtn.disabled = false;
+      }
+
+      openBtn.addEventListener('click', () => {
+        resetTest();
+        modal.classList.remove('hidden');
+        if (!liveTimer) {
+          liveTimer = setInterval(() => {
+            const v = getCurV();
+            if (liveVEl) liveVEl.textContent = v == null ? '--.- V' : `${v.toFixed(2)} V`;
+          }, 300);
+        }
+      });
+
+      closeBtn.addEventListener('click', () => {
+        modal.classList.add('hidden');
+        if (liveTimer) { clearInterval(liveTimer); liveTimer = null; }
+      });
+      rstBtn.addEventListener('click', resetTest);
+
+      actBtn.addEventListener('click', async () => {
+        if (sampling) return;
+        const vNow = getCurV();
+        if (vNow == null) { showToast('Connect to vehicle (or start Demo) so live 12V voltage is streaming.'); return; }
+        sampling = true; actBtn.disabled = true;
+
+        if (step === 1) {
+          promptEl.textContent = 'Measuring resting battery voltage (3s)...';
+          const vals = [];
+          for (let i = 0; i < 10; i++) { const v = getCurV(); if (v != null) vals.push(v); await new Promise(r => setTimeout(r, 300)); }
+          restV = vals.reduce((a, b) => a + b, 0) / Math.max(1, vals.length);
+          s1El.textContent = `${restV.toFixed(2)} V`;
+          s1El.className = `font-mono font-bold mt-0.5 ${restV >= 12.5 ? 'text-emerald-400' : (restV >= 12.2 ? 'text-amber-300' : 'text-rose-400')}`;
+          step = 2;
+          promptEl.innerHTML = 'Step 2: Tap <strong>Run Step 2</strong>, then <strong>start the engine</strong> within 8 seconds to capture cranking drop.';
+          actBtn.textContent = 'Run Step 2 (Crank Test)';
+        } else if (step === 2) {
+          promptEl.innerHTML = '<strong>Start the engine NOW!</strong> Capturing lowest cranking dip (8s)...';
+          let minV = getCurV() ?? 12.0;
+          for (let i = 0; i < 32; i++) {
+            const v = getCurV();
+            if (v != null && v >= 6.0 && v < minV) minV = v;
+            s2El.textContent = `${minV.toFixed(2)} V`;
+            await new Promise(r => setTimeout(r, 250));
+          }
+          crankMinV = minV;
+          s2El.className = `font-mono font-bold mt-0.5 ${crankMinV >= 10.0 ? 'text-emerald-400' : (crankMinV >= 9.6 ? 'text-amber-300' : 'text-rose-400')}`;
+          step = 3;
+          promptEl.innerHTML = 'Step 3: Turn on headlights/A/C, hold <strong>~2,000 RPM</strong>, and tap <strong>Run Step 3</strong>.';
+          actBtn.textContent = 'Run Step 3 (Alternator)';
+        } else if (step === 3) {
+          promptEl.textContent = 'Measuring loaded alternator charging voltage (4s)...';
+          const vals = [];
+          for (let i = 0; i < 12; i++) { const v = getCurV(); if (v != null) vals.push(v); await new Promise(r => setTimeout(r, 330)); }
+          chargeV = vals.reduce((a, b) => a + b, 0) / Math.max(1, vals.length);
+          s3El.textContent = `${chargeV.toFixed(2)} V`;
+          s3El.className = `font-mono font-bold mt-0.5 ${(chargeV >= 13.4 && chargeV <= 14.9) ? 'text-emerald-400' : 'text-amber-300'}`;
+          const issues = [];
+          if (restV < 12.2) issues.push(`Low resting voltage (${restV.toFixed(2)}V — battery aging or discharged)`);
+          if (crankMinV < 9.6) issues.push(`Deep cranking dip (${crankMinV.toFixed(2)}V — weak battery or heavy starter draw)`);
+          if (chargeV < 13.3) issues.push(`Low charging output (${chargeV.toFixed(2)}V — check alternator / ELD)`);
+          if (chargeV > 15.0) issues.push(`High charging voltage (${chargeV.toFixed(2)}V — check voltage regulator)`);
+          verdictEl.classList.remove('hidden');
+          if (!issues.length) {
+            verdictEl.className = 'rounded-xl p-3 text-xs font-semibold bg-emerald-500/15 border border-emerald-500/40 text-emerald-200';
+            verdictEl.textContent = `✓ Healthy Battery, Starter & Alternator (Rest ${restV.toFixed(2)}V • Crank ${crankMinV.toFixed(2)}V • Charge ${chargeV.toFixed(2)}V).`;
+          } else {
+            verdictEl.className = 'rounded-xl p-3 text-xs font-semibold bg-amber-500/15 border border-amber-500/40 text-amber-200';
+            verdictEl.textContent = `⚠ Attention: ${issues.join(' • ')}`;
+          }
+          promptEl.textContent = 'Test complete! Tap Reset to run again.';
+          actBtn.textContent = 'Test Complete';
+        }
+        sampling = false;
+        if (step <= 3 && actBtn.textContent !== 'Test Complete') actBtn.disabled = false;
+      });
+    })();
+
+  
+    // ==================== CLOUD LIFETIME HEALTH LOG PDF (v4.8.0) ====================
+    async function generateCloudHealthLogPdf(carKey, vehicleName) {
+      const driveUrl = (state.driveSync && state.driveSync.url) || (typeof DEFAULT_DRIVE_SYNC_URL !== 'undefined' ? DEFAULT_DRIVE_SYNC_URL : '');
+      let data = null;
+      let sourceLabel = 'Local Device History';
+
+      if (driveUrl && !driveUrl.includes('DEMO_DISABLED')) {
+        showToast(`Fetching ${vehicleName} health log from Google Drive...`);
+        try {
+          const vinParam = (state.vehicle && state.vehicle.id === carKey && state.detectedVin) ? `&vin=${encodeURIComponent(state.detectedVin)}` : '';
+          const resp = await fetch(`${driveUrl}?action=health_history&carKey=${encodeURIComponent(carKey)}${vinParam}`, { cache: 'no-store' });
+          if (resp.ok) {
+            const j = await resp.json();
+            if (j && j.status === 'ok' && ((j.permanent && j.permanent.length) || (j.rolling && j.rolling.length))) {
+              data = j;
+              sourceLabel = 'Google Drive Cloud Summary';
+            }
+          }
+        } catch (e) {}
+      }
+
+      if (!data) {
+        try {
+          const all = JSON.parse(localStorage.getItem('obd2_smart_health_history_v2') || '{}');
+          const localMatch = all[carKey] || Object.values(all).find(x => x && x.vehicleName && x.vehicleName.toLowerCase().includes((vehicleName || '').toLowerCase().slice(0, 10)));
+          if (localMatch) data = localMatch;
+        } catch (e) {}
+      }
+
+      const perm = (data && Array.isArray(data.permanent)) ? data.permanent : [];
+      const roll = (data && Array.isArray(data.rolling)) ? data.rolling : [];
+      const vinStr = (data && data.vin) || (state.vehicle && state.vehicle.id === carKey ? state.detectedVin : '') || 'Not recorded yet';
+      const titleName = (data && data.vehicleName) || vehicleName || 'Fleet Vehicle';
+
+      const escPdf = s => String(s || '').replace(/[^\x20-\x7E]/g, ' ').replace(/\\/g, '\\\\').replace(/\(/g, '\\(').replace(/\)/g, '\\)');
+      const ops = [];
+      ops.push('0.06 0.10 0.18 rg 0 715 612 77 re f');
+      ops.push('1 1 1 rg BT /F2 16 Tf 36 758 Td (OBD2 Pro Link - Lifetime Vehicle Health Log) Tj ET');
+      ops.push('0.70 0.85 0.95 rg BT /F1 10 Tf 36 740 Td (' + escPdf(`${titleName}   |   VIN: ${vinStr}`) + ') Tj ET');
+      ops.push('0.65 0.72 0.80 rg BT /F1 9 Tf 36 725 Td (' + escPdf(`Generated: ${new Date().toLocaleString()}   |   Source: ${sourceLabel}`) + ') Tj ET');
+
+      let y = 690;
+      const drawHeader = (txt) => {
+        ops.push(`0.08 0.45 0.58 rg BT /F2 11 Tf 36 ${y} Td (${escPdf(txt)}) Tj ET`);
+        y -= 6;
+        ops.push(`0.82 0.86 0.90 RG 0.7 w 36 ${y} m 576 ${y} l S`);
+        y -= 15;
+      };
+      const drawRow = (e) => {
+        if (y < 52) return;
+        const dt = e.date || (e.ts ? new Date(e.ts).toISOString().slice(0, 10) : '--');
+        const odo = e.odo != null ? `${Number(e.odo).toLocaleString()} mi` : 'No Odo';
+        const evMap = { manifested: 'ISSUE MANIFESTED', resolved: 'ISSUE RESOLVED', milestone_5k: '5k MILESTONE', milestone_6m: '6-MO BASELINE', rolling_1k: '1k CHECKPOINT', rolling_mo: 'MONTHLY CHECK' };
+        const ev = evMap[e.eventType] || String(e.eventType || 'ENTRY').toUpperCase();
+        const st = String(e.status || 'healthy').toUpperCase();
+        const dtcStr = (e.dtcs && e.dtcs.length) ? `Codes: ${e.dtcs.join(',')}` : '0 Codes';
+        const line1 = `${dt}  |  ${odo}  |  ${ev}  |  ${st}  |  ${dtcStr}`;
+        const line2 = e.metrics ? `    Metrics: ${e.metrics}` : '';
+        ops.push(`0.10 0.12 0.18 rg BT /F2 9 Tf 36 ${y} Td (${escPdf(line1)}) Tj ET`);
+        y -= 12;
+        if (line2) {
+          ops.push(`0.35 0.40 0.48 rg BT /F1 8.5 Tf 36 ${y} Td (${escPdf(line2)}) Tj ET`);
+          y -= 13;
+        } else {
+          y -= 4;
+        }
+      };
+
+      drawHeader(`1. PERMANENT LIFETIME LOG (${perm.length} entries - 5,000-mi Milestones & Issue Events)`);
+      if (!perm.length) {
+        ops.push(`0.40 0.45 0.52 rg BT /F1 9 Tf 36 ${y} Td (No permanent entries recorded yet. Deploy Drive Logger v3.0 & run backfillAllHealthSummaries.) Tj ET`);
+        y -= 20;
+      } else {
+        perm.slice(0, 20).forEach(drawRow);
+      }
+
+      y -= 8;
+      drawHeader(`2. RECENT ROLLING CHECKPOINTS (${roll.length} entries - Every 1,000 mi, Last 5)`);
+      if (!roll.length) {
+        ops.push(`0.40 0.45 0.52 rg BT /F1 9 Tf 36 ${y} Td (No rolling checkpoints recorded yet.) Tj ET`);
+      } else {
+        roll.slice(0, 5).forEach(drawRow);
+      }
+
+      const streamStr = ops.join('\n');
+      const objs = [
+        '1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj',
+        '2 0 obj << /Type /Pages /Kids [3 0 R] /Count 1 >> endobj',
+        '3 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 4 0 R /F2 5 0 R >> >> /Contents 6 0 R >> endobj',
+        '4 0 obj << /Type /Font /Subtype /Type1 /BaseFont /Helvetica >> endobj',
+        '5 0 obj << /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >> endobj',
+        `6 0 obj << /Length ${streamStr.length} >> stream\n${streamStr}\nendstream endobj`
+      ];
+      let pdf = '%PDF-1.4\n';
+      const offsets = [0];
+      objs.forEach(o => { offsets.push(pdf.length); pdf += o + '\n'; });
+      const xrefPos = pdf.length;
+      pdf += `xref\n0 ${objs.length + 1}\n0000000000 65535 f \n`;
+      for (let i = 1; i <= objs.length; i++) pdf += String(offsets[i]).padStart(10, '0') + ' 00000 n \n';
+      pdf += `trailer << /Size ${objs.length + 1} /Root 1 0 R >>\nstartxref\n${xrefPos}\n%%EOF`;
+
+      const slug = titleName.replace(/[^a-zA-Z0-9]+/g, '_').replace(/^_|_$/g, '').slice(0, 32);
+      const fileName = `OBD2_Health_Log_${slug}_${new Date().toISOString().slice(0, 10)}.pdf`;
+      const b64 = btoa(unescape(encodeURIComponent(pdf)));
+      if (window.AndroidObd && typeof window.AndroidObd.savePdfBase64 === 'function') {
+        window.AndroidObd.savePdfBase64(fileName, b64);
+        showToast(`Saved ${fileName} (${sourceLabel})`);
+      } else {
+        const blob = new Blob([pdf], { type: 'application/pdf' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url; a.download = fileName; a.click();
+        setTimeout(() => URL.revokeObjectURL(url), 4000);
+        showToast(`Downloaded ${fileName} (${sourceLabel})`);
+      }
+    }
+
   </script>
 
   <!-- Bluetooth Scanner Picker Modal (auto-opens if Capture 20m doesn't find a known fob) -->

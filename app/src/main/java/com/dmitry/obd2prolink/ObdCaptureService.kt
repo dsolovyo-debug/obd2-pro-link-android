@@ -21,6 +21,8 @@ class ObdCaptureService : Service() {
     companion object {
         const val ACTION_START = "com.dmitry.obd2prolink.ACTION_START"
         const val ACTION_STOP = "com.dmitry.obd2prolink.ACTION_STOP"
+        const val ACTION_SNIFF_START = "com.dmitry.obd2prolink.ACTION_SNIFF_START"
+        const val ACTION_SNIFF_STOP = "com.dmitry.obd2prolink.ACTION_SNIFF_STOP"
         const val CHANNEL_ID = "obd2_capture_channel"
         const val NOTIF_ID = 4201
         const val SUMMARY_NOTIF_ID = 4202
@@ -40,6 +42,30 @@ class ObdCaptureService : Service() {
         @Volatile var diagSnapshotJson = "{}"
         @Volatile var interactivePauseUntilMs = 0L
         @Volatile var needsScannerPicker = false
+        @Volatile var sniffRunning = false
+        @Volatile var sniffBusMode = "11bit"
+        @Volatile var sniffStatus = "Idle"
+        @Volatile var sniffFrameCount = 0
+        @Volatile var sniffSessionId = ""
+        val sniffRecentLines = java.util.Collections.synchronizedList(mutableListOf<String>())
+        val sniffPendingRows = java.util.Collections.synchronizedList(mutableListOf<JSONObject>())
+
+        fun addSniffMarker(label: String) {
+            val clean = label.trim()
+            if (clean.isEmpty()) return
+            val ts = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", Locale.US).apply {
+                timeZone = TimeZone.getTimeZone("UTC")
+            }.format(Date())
+            sniffPendingRows.add(JSONObject().apply {
+                put("type", "t10_marker")
+                put("ts", ts)
+                put("label", clean)
+            })
+            synchronized(sniffRecentLines) {
+                sniffRecentLines.add("[MARKER] $clean")
+                while (sniffRecentLines.size > 30) sniffRecentLines.removeAt(0)
+            }
+        }
 
         suspend fun sendLiveCommand(cmd: String): String {
             val inst = activeInstance ?: return "NOT CONNECTED"
@@ -67,11 +93,22 @@ class ObdCaptureService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        if (intent?.action == ACTION_STOP) {
-            stopCaptureAndSelf("Stopped by user")
+        if (intent?.action == ACTION_SNIFF_STOP) {
+            stopT10SniffAndFlush()
             return START_NOT_STICKY
         }
-        if (isRunning) return START_STICKY
+        if (intent?.action == ACTION_SNIFF_START) {
+            val busMode = intent.getStringExtra("bus_mode") ?: "11bit"
+            val note = intent.getStringExtra("note") ?: "ICON T10 Sniff"
+            startT10SniffSession(busMode, note)
+            return START_STICKY
+        }
+        if (intent?.action == ACTION_STOP) {
+            if (sniffRunning) stopT10SniffAndFlush()
+            else stopCaptureAndSelf("Stopped by user")
+            return START_NOT_STICKY
+        }
+        if (isRunning || sniffRunning) return START_STICKY
 
         isRunning = true
         isBleConnected = false
@@ -962,4 +999,166 @@ class ObdCaptureService : Service() {
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
+
+    private var sniffJob: Job? = null
+
+    private fun startT10SniffSession(busMode: String, note: String) {
+        if (isRunning) {
+            captureJob?.cancel()
+            isRunning = false
+        }
+        sniffJob?.cancel()
+        sniffRunning = true
+        sniffBusMode = busMode
+        sniffFrameCount = 0
+        sniffRecentLines.clear()
+        sniffPendingRows.clear()
+        val sessionId = "T10SNIFF_" + SimpleDateFormat("yyyy-MM-dd_HHmmss", Locale.US).format(Date())
+        sniffSessionId = sessionId
+        sniffStatus = "Connecting to Vgate (passive $busMode)..."
+        startForegroundCompat("ICON T10 Passive Sniffer ($busMode)")
+
+        val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
+        wakeLock?.let { if (it.isHeld) runCatching { it.release() } }
+        wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "OBD2ProLink::SniffLock").apply {
+            acquire(30 * 60_000L)
+        }
+
+        sniffJob = scope.launch {
+            runT10SniffLoop(sessionId, busMode, note)
+        }
+    }
+
+    private suspend fun runT10SniffLoop(sessionId: String, busMode: String, note: String) {
+        val isoFmt = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", Locale.US).apply {
+            timeZone = TimeZone.getTimeZone("UTC")
+        }
+        try {
+            if (!ble.isConnected) {
+                if (!ble.scanAndConnect(7000L)) {
+                    sniffStatus = "Vgate not found — plug into Y-splitter and retry"
+                    sniffRunning = false
+                    stopForegroundCompat()
+                    stopSelf()
+                    return
+                }
+            }
+            isBleConnected = true
+            sniffStatus = "Configuring passive CAN filter ($busMode)..."
+            ble.onPassiveLine = null
+            ble.sendCommand("ATZ", 1600)
+            delay(900)
+            ble.sendCommand("ATE0", 1000)
+            ble.sendCommand("ATL0", 1000)
+            ble.sendCommand("ATS1", 1000)
+            ble.sendCommand("ATH1", 1000)
+            ble.sendCommand("ATCAF0", 1000)
+            ble.sendCommand("ATAL", 1000)
+
+            if (busMode == "29bit") {
+                ble.sendCommand("ATSP7", 1200)
+                ble.sendCommand("ATCF18DA0000", 1000)
+                ble.sendCommand("ATCMFFFF0000", 1000)
+            } else {
+                ble.sendCommand("ATSP6", 1200)
+                ble.sendCommand("ATCF700", 1000)
+                ble.sendCommand("ATCM700", 1000)
+            }
+
+            sniffPendingRows.add(JSONObject().apply {
+                put("type", "t10_sniff_meta")
+                put("ts", isoFmt.format(Date()))
+                put("busMode", busMode)
+                put("note", note)
+                put("filter", if (busMode == "29bit") "18DA0000/FFFF0000" else "700/700")
+            })
+
+            var needsRestart = false
+            ble.onPassiveLine = { rawLine ->
+                val up = rawLine.uppercase()
+                if (up.contains("BUFFER FULL") || up.contains("STOPPED")) {
+                    needsRestart = true
+                } else if (!up.startsWith("AT") && !up.startsWith("OK") && !up.startsWith("SEARCHING") && up.length >= 5) {
+                    sniffFrameCount += 1
+                    sniffPendingRows.add(JSONObject().apply {
+                        put("type", "t10_frame")
+                        put("ts", isoFmt.format(Date()))
+                        put("raw", rawLine)
+                    })
+                    synchronized(sniffRecentLines) {
+                        sniffRecentLines.add(rawLine)
+                        while (sniffRecentLines.size > 30) sniffRecentLines.removeAt(0)
+                    }
+                }
+            }
+
+            sniffStatus = "Listening passively ($busMode) — operate ICON T10 now"
+            ble.writeRawNoWait("ATMA")
+
+            var lastFlushMs = System.currentTimeMillis()
+            while (currentCoroutineContext().isActive && sniffRunning) {
+                delay(400)
+                if (needsRestart && sniffRunning) {
+                    needsRestart = false
+                    delay(150)
+                    ble.writeRawNoWait("ATMA")
+                }
+                val now = System.currentTimeMillis()
+                if (now - lastFlushMs >= 8000L && sniffPendingRows.size >= 10) {
+                    flushSniffBatch(sessionId, note)
+                    lastFlushMs = now
+                }
+            }
+        } catch (t: Throwable) {
+            sniffStatus = "Sniffer error: ${t.message ?: t::class.java.simpleName}"
+        }
+    }
+
+    private fun flushSniffBatch(sessionId: String, note: String) {
+        val batch = mutableListOf<JSONObject>()
+        synchronized(sniffPendingRows) {
+            if (sniffPendingRows.isEmpty()) return
+            batch.addAll(sniffPendingRows)
+            sniffPendingRows.clear()
+        }
+        val arr = JSONArray()
+        for (r in batch) arr.put(r)
+        val payload = JSONObject().apply {
+            put("sessionId", sessionId)
+            put("vehicle", "ICON_T10_Sniff_${sniffBusMode}")
+            put("vin", "T10SNIFF")
+            put("note", note)
+            put("rows", arr)
+        }.toString()
+        db.enqueueBatch(sessionId, payload, batch.size)
+        if (AppConfig.isCloudSyncEnabled(this)) {
+            DriveSyncManager.flushQueue(this, db)
+        }
+    }
+
+    private fun stopT10SniffAndFlush() {
+        sniffRunning = false
+        sniffStatus = "Stopping & uploading captured frames..."
+        scope.launch {
+            runCatching {
+                ble.onPassiveLine = null
+                ble.writeRawNoWait("")
+                delay(250)
+                ble.sendCommand("ATCAF1", 800)
+                ble.sendCommand("ATCM000", 800)
+                ble.sendCommand("ATH0", 800)
+                ble.sendCommand("ATSP0", 800)
+            }
+            sniffJob?.cancel()
+            flushSniffBatch(sniffSessionId, "Final flush")
+            sniffStatus = "Saved $sniffFrameCount frames to Google Drive"
+            ble.disconnect()
+            isBleConnected = false
+            wakeLock?.let { if (it.isHeld) runCatching { it.release() } }
+            wakeLock = null
+            stopForegroundCompat()
+            stopSelf()
+        }
+    }
+
 }

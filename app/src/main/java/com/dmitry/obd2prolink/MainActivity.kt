@@ -540,6 +540,53 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
+
+        @JavascriptInterface
+        fun startT10Sniff(busMode: String, note: String) {
+            runOnUiThread {
+                if (!hasBluetoothPermissions()) {
+                    requestRequiredPermissions()
+                    return@runOnUiThread
+                }
+                val intent = Intent(this@MainActivity, ObdCaptureService::class.java).apply {
+                    action = ObdCaptureService.ACTION_SNIFF_START
+                    putExtra("bus_mode", if (busMode == "29bit") "29bit" else "11bit")
+                    putExtra("note", note.ifBlank { "ICON T10 Sniff" })
+                }
+                runCatching { ContextCompat.startForegroundService(this@MainActivity, intent) }
+            }
+        }
+
+        @JavascriptInterface
+        fun addT10SniffMarker(label: String) {
+            ObdCaptureService.addSniffMarker(label)
+        }
+
+        @JavascriptInterface
+        fun stopT10Sniff() {
+            runOnUiThread {
+                val intent = Intent(this@MainActivity, ObdCaptureService::class.java).apply {
+                    action = ObdCaptureService.ACTION_SNIFF_STOP
+                }
+                runCatching { startService(intent) }
+            }
+        }
+
+        @JavascriptInterface
+        fun getT10SniffStateJson(): String {
+            val lines = JSONArray()
+            synchronized(ObdCaptureService.sniffRecentLines) {
+                for (l in ObdCaptureService.sniffRecentLines) lines.put(l)
+            }
+            return JSONObject().apply {
+                put("running", ObdCaptureService.sniffRunning)
+                put("busMode", ObdCaptureService.sniffBusMode)
+                put("status", ObdCaptureService.sniffStatus)
+                put("frameCount", ObdCaptureService.sniffFrameCount)
+                put("recentLines", lines)
+            }.toString()
+        }
+
         @JavascriptInterface
         fun getStateJson(): String {
             val (qBatches, qRows) = db.countPendingBatches()

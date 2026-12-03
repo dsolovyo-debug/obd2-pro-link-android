@@ -27,6 +27,7 @@ class VgateBleClient(private val context: Context) {
     private val rxBuffer = StringBuilder()
     private var pendingDeferred: CompletableDeferred<String>? = null
     private var readyDeferred: CompletableDeferred<Boolean>? = null
+    @Volatile var onPassiveLine: ((String) -> Unit)? = null
 
     val isConnected: Boolean get() = gatt != null && writeChar != null
 
@@ -272,6 +273,20 @@ class VgateBleClient(private val context: Context) {
 
     private fun handleIncoming(bytes: ByteArray) {
         val text = String(bytes, Charsets.UTF_8)
+        val passiveCb = onPassiveLine
+        if (passiveCb != null) {
+            synchronized(rxBuffer) {
+                rxBuffer.append(text)
+                var nl = rxBuffer.indexOfAny(charArrayOf('\r', '\n'))
+                while (nl >= 0) {
+                    val line = rxBuffer.substring(0, nl).replace(">", "").trim()
+                    rxBuffer.delete(0, nl + 1)
+                    if (line.isNotEmpty()) runCatching { passiveCb(line) }
+                    nl = rxBuffer.indexOfAny(charArrayOf('\r', '\n'))
+                }
+            }
+            return
+        }
         synchronized(rxBuffer) {
             rxBuffer.append(text)
             if (rxBuffer.contains(">")) {
@@ -279,6 +294,26 @@ class VgateBleClient(private val context: Context) {
                 rxBuffer.clear()
                 pendingDeferred?.complete(full)
             }
+        }
+    }
+
+    suspend fun writeRawNoWait(cmd: String) {
+        val g = gatt ?: return
+        val ch = writeChar ?: return
+        val payload = (cmd + "\r").toByteArray(Charsets.UTF_8)
+        val writeType = if ((ch.properties and BluetoothGattCharacteristic.PROPERTY_WRITE_NO_RESPONSE) != 0)
+            BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE
+        else
+            BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            runCatching { g.writeCharacteristic(ch, payload, writeType) }
+        } else {
+            @Suppress("DEPRECATION")
+            ch.writeType = writeType
+            @Suppress("DEPRECATION")
+            ch.value = payload
+            @Suppress("DEPRECATION")
+            runCatching { g.writeCharacteristic(ch) }
         }
     }
 
@@ -333,6 +368,7 @@ class VgateBleClient(private val context: Context) {
     }
 
     fun disconnect() {
+        onPassiveLine = null
         runCatching { gatt?.disconnect() }
         runCatching { gatt?.close() }
         gatt = null
