@@ -603,8 +603,6 @@
       <div class="flex items-center gap-1.5 overflow-x-auto pb-1">
         <button type="button" data-fleet-sub="tools" class="subtab-btn active shrink-0 px-3 py-1.5 rounded-lg text-xs font-semibold border border-slate-800 text-slate-300">Tool Settings</button>
         <button type="button" data-fleet-sub="specs" class="subtab-btn shrink-0 px-3 py-1.5 rounded-lg text-xs font-semibold border border-slate-800 text-slate-300">Vehicle Profiles</button>
-        <button type="button" data-fleet-sub="service" class="subtab-btn shrink-0 px-3 py-1.5 rounded-lg text-xs font-semibold border border-slate-800 text-slate-300">Service Guide</button>
-        <button type="button" data-fleet-sub="logs" class="subtab-btn shrink-0 px-3 py-1.5 rounded-lg text-xs font-semibold border border-slate-800 text-slate-300">Logs &amp; Terminal</button>
       </div>
 
       <!-- Fleet Subtab 1: Tool Settings & App Controls (Clean, Zero Redundancy) -->
@@ -614,7 +612,7 @@
           <div>
             <div class="flex flex-wrap items-center justify-between gap-2">
             <h2 class="text-base font-bold text-white">Tool &amp; Scanner Controls</h2>
-            <span id="appVersionBadge" class="px-2.5 py-0.5 rounded-full text-[11px] font-mono font-semibold bg-cyan-500/15 text-cyan-300 border border-cyan-500/35">UI v4.4.1 • 2026-12-01 21:14</span>
+            <span id="appVersionBadge" class="px-2.5 py-0.5 rounded-full text-[11px] font-mono font-semibold bg-cyan-500/15 text-cyan-300 border border-cyan-500/35">UI v4.5.0 • 2026-12-03</span>
           </div>
             <p class="text-xs text-slate-400">Connect a new OBD2 fob, sync cloud logs, or pull the latest app build (old install files auto-delete after update)</p>
           </div>
@@ -669,7 +667,7 @@
 
         <!-- Advanced / One-Time Setup Drawer (Tucked out of sight) -->
         <details class="rounded-2xl bg-[#111827] border border-slate-800 p-4 sm:p-5">
-          <summary class="text-sm font-semibold text-slate-300 cursor-pointer select-none">Advanced Setup &amp; Permissions</summary>
+          <summary class="text-sm font-semibold text-slate-300 cursor-pointer select-none">Advanced Setup, Session Logs &amp; Raw Terminal</summary>
           <div class="mt-4 space-y-4">
             <div class="space-y-1.5">
               <div class="text-xs text-slate-400">One-time Android permissions (only needed after a fresh install or OS reset):</div>
@@ -685,66 +683,8 @@
                 <button id="saveDriveEndpointBtn" type="button" class="px-4 py-2 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700">Update URL</button>
               </div>
             </div>
-          </div>
-        </details>
-      </div>
-
-      <!-- Fleet Subtab 2: Vehicle Profiles & Dyno Calibration -->
-      <div id="fleet-sub-specs" class="fleet-sub-panel hidden rounded-2xl bg-[#111827] border border-slate-800 p-4 sm:p-5 space-y-5">
-        <div>
-          <h2 class="text-base font-bold text-white">Vehicle Profile &amp; Dyno Calibration</h2>
-          <p class="text-xs text-slate-400">Select a fleet preset or customize specs for accurate HP/Torque, VE %, and redline scaling</p>
-        </div>
-        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5" id="presetCardsContainer"></div>
-        <form id="vehicleSpecsForm" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5 pt-2 border-t border-slate-800">
-          <div><label for="specName" class="block text-xs text-slate-400 mb-1">Vehicle Name</label><input id="specName" type="text" class="w-full rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-sm text-white" /></div>
-          <div><label for="specWeight" class="block text-xs text-slate-400 mb-1">Curb Weight (lbs)</label><input id="specWeight" type="number" min="1000" max="12000" step="10" class="w-full rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-sm font-mono text-white" /></div>
-          <div><label for="specLoss" class="block text-xs text-slate-400 mb-1">Drivetrain Loss (%)</label><input id="specLoss" type="number" min="5" max="35" step="1" class="w-full rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-sm font-mono text-white" /></div>
-          <div><label for="specRedline" class="block text-xs text-slate-400 mb-1">Redline (RPM)</label><input id="specRedline" type="number" min="4000" max="10000" step="100" class="w-full rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-sm font-mono text-white" /></div>
-          <div><label for="specDisp" class="block text-xs text-slate-400 mb-1">Displacement (L)</label><input id="specDisp" type="number" min="0.6" max="8.0" step="0.1" class="w-full rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-sm font-mono text-white" /></div>
-          <div>
-            <label for="specFuel" class="block text-xs text-slate-400 mb-1">Powertrain / Fuel</label>
-            <select id="specFuel" class="w-full rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-sm text-white">
-              <option value="Gasoline Hybrid">Gasoline Hybrid</option>
-              <option value="Gasoline">Gasoline</option>
-              <option value="Diesel">Diesel</option>
-              <option value="E85">E85</option>
-            </select>
-          </div>
-          <div class="sm:col-span-2 lg:col-span-3 flex justify-end">
-            <button type="submit" class="px-5 py-2 rounded-xl text-xs font-semibold bg-cyan-600 hover:bg-cyan-500 text-white">Save Vehicle Specs</button>
-          </div>
-        </form>
-      </div>
-
-      <!-- Fleet Subtab B: Service Resets & Bi-Directional Capability Matrix -->
-      <div id="fleet-sub-service" class="fleet-sub-panel hidden rounded-2xl bg-[#111827] border border-slate-800 p-4 sm:p-5 space-y-4">
-        <div>
-          <h2 class="text-base font-bold text-white">Pro Service Resets &amp; Bi-Directional Capability Matrix</h2>
-          <p class="text-xs text-slate-400">Honest breakdown of what Vgate iCar Pro BLE can do live vs. OEM seed-key routines that require ICON T10 / TopScan</p>
-        </div>
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
-          <div class="rounded-xl bg-emerald-500/10 border border-emerald-500/30 p-4 space-y-1.5">
-            <div class="font-bold text-emerald-300">Supported Live in OBD2 Pro Link (Vgate iCar Pro BLE)</div>
-            <ul class="list-disc pl-4 text-slate-300 space-y-1">
-              <li><strong>All 10 OBD-II Modes:</strong> Live PIDs, Freeze Frame (02), Stored/Pending/Permanent DTCs (03/07/0A), Clear DTCs (04), Mode 06 Misfire/O2 tests, I/M Smog Readiness (0101), Auto-VIN (0902).</li>
-              <li><strong>ECU Topology &amp; UDS Read:</strong> 15+ CAN module sweep, Part #/SW versions, UDS DTCs (`19 02 FF`), and OBDb Mode 21/22 extended sensors (Elantra HV Battery, Subaru TPMS/MAF, E350 ATF/Oil, Honda CVT).</li>
-              <li><strong>Battery Health, Performance &amp; VE:</strong> Voltage drop tracking, 0–60 &amp; 1/4 mile timer, Virtual Dyno, Volumetric Efficiency %, and automatic Google Drive `.jsonl` logging.</li>
-            </ul>
-          </div>
-          <div class="rounded-xl bg-amber-500/10 border border-amber-500/30 p-4 space-y-1.5">
-            <div class="font-bold text-amber-300">Requires ICON T10 / TopScan (OEM Seed-Key / Active Controls)</div>
-            <ul class="list-disc pl-4 text-slate-300 space-y-1">
-              <li><strong>Subaru Legacy TR580 CVT:</strong> AT/CVT Learning &amp; CVTF Deterioration Reset (<em>TCM → Special Functions → AT Learning</em>); check overflow plug at 95–113°F idling in Park.</li>
-              <li><strong>Mercedes E350 W212:</strong> FSCU N118 M3 fuel pump current/PWM (2.15–3.65A healthy baseline) &amp; active fuel pump actuation.</li>
-              <li><strong>All 4 Cars (Bi-Directional / Resets):</strong> EPB Brake Caliper Retraction, ABS Automated Bleed, Steering Angle Sensor (SAS) Zero-Point Calibration, Cylinder Injector Cutout, Oil/BMS Resets, Key/IMMO &amp; ECU Coding.</li>
-            </ul>
-          </div>
-        </div>
-      </div>
-
-      <!-- Fleet Subtab D: Logs & ELM327 Terminal -->
-      <div id="fleet-sub-logs" class="fleet-sub-panel hidden space-y-4">
+            <div class="pt-3 border-t border-slate-800 space-y-4">
+              
         <div class="rounded-2xl bg-[#111827] border border-slate-800 p-4 sm:p-5 space-y-3">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <div>
@@ -790,6 +730,37 @@
             <button type="submit" class="px-4 py-2 rounded-xl text-xs font-semibold bg-cyan-600 hover:bg-cyan-500 text-white">Send</button>
           </form>
         </div>
+            </div>
+          </div>
+        </details>
+      </div>
+
+      <!-- Fleet Subtab 2: Vehicle Profiles & Dyno Calibration -->
+      <div id="fleet-sub-specs" class="fleet-sub-panel hidden rounded-2xl bg-[#111827] border border-slate-800 p-4 sm:p-5 space-y-5">
+        <div>
+          <h2 class="text-base font-bold text-white">Vehicle Profile &amp; Dyno Calibration</h2>
+          <p class="text-xs text-slate-400">Select a fleet preset or customize specs for accurate HP/Torque, VE %, and redline scaling</p>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5" id="presetCardsContainer"></div>
+        <form id="vehicleSpecsForm" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5 pt-2 border-t border-slate-800">
+          <div><label for="specName" class="block text-xs text-slate-400 mb-1">Vehicle Name</label><input id="specName" type="text" class="w-full rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-sm text-white" /></div>
+          <div><label for="specWeight" class="block text-xs text-slate-400 mb-1">Curb Weight (lbs)</label><input id="specWeight" type="number" min="1000" max="12000" step="10" class="w-full rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-sm font-mono text-white" /></div>
+          <div><label for="specLoss" class="block text-xs text-slate-400 mb-1">Drivetrain Loss (%)</label><input id="specLoss" type="number" min="5" max="35" step="1" class="w-full rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-sm font-mono text-white" /></div>
+          <div><label for="specRedline" class="block text-xs text-slate-400 mb-1">Redline (RPM)</label><input id="specRedline" type="number" min="4000" max="10000" step="100" class="w-full rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-sm font-mono text-white" /></div>
+          <div><label for="specDisp" class="block text-xs text-slate-400 mb-1">Displacement (L)</label><input id="specDisp" type="number" min="0.6" max="8.0" step="0.1" class="w-full rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-sm font-mono text-white" /></div>
+          <div>
+            <label for="specFuel" class="block text-xs text-slate-400 mb-1">Powertrain / Fuel</label>
+            <select id="specFuel" class="w-full rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-sm text-white">
+              <option value="Gasoline Hybrid">Gasoline Hybrid</option>
+              <option value="Gasoline">Gasoline</option>
+              <option value="Diesel">Diesel</option>
+              <option value="E85">E85</option>
+            </select>
+          </div>
+          <div class="sm:col-span-2 lg:col-span-3 flex justify-end">
+            <button type="submit" class="px-5 py-2 rounded-xl text-xs font-semibold bg-cyan-600 hover:bg-cyan-500 text-white">Save Vehicle Specs</button>
+          </div>
+        </form>
       </div>
     </section>
   </main>
@@ -1184,7 +1155,7 @@
         const bSt = document.getElementById('batStatusText'); if (bSt) bSt.textContent = 'Connect adapter to monitor voltage';
         renderHvBmsCard();
         resetTelemetryNull();
-        renderVehicleSpecs();
+        renderVehicleSpecs(); renderDiagHealthSummary(null);
         renderTopologyView();
         document.getElementById('connText').textContent = isAndroidNative() ? 'Auto Standby' : 'Disconnected';
         document.getElementById('connBadge').className = 'inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-slate-800 text-slate-300 border border-slate-700';
@@ -1992,6 +1963,222 @@
       }).join('');
     }
 
+    
+    // ==================== ICON T10 MODULE LIVE DATA & CUSTOM GRAPHER (v4.5.0) ====================
+    const topoGraph = {
+      selected: [], // [{ id, label, unit, ecuHdr, color }]
+      history: {},  // id -> number[]
+      labels: [],
+      chart: null,
+      open: false,
+      paused: false,
+      colors: ['#22d3ee', '#10b981', '#f59e0b', '#a855f7', '#f43f5e', '#38bdf8']
+    };
+
+    function getLiveSignalsForEcu(hdr) {
+      const u = (hdr || '').toUpperCase();
+      const t = state.telemetry || {};
+      const ex = state.extraSensors || {};
+      const hb = state.hvBms || {};
+      const uds = ex.udsModules || {};
+      const imp = state.units !== 'metric';
+      const isHybridEv = !!(state.vehicle && /hybrid/i.test(state.vehicle.fuel || '') && t.rpm === 0);
+      const toF = c => c == null ? null : Math.round(((c * 9 / 5) + 32) * 10) / 10;
+      const out = [];
+      const add = (id, label, val, unit = '') => {
+        if (val === undefined || val === null || Number.isNaN(val)) return;
+        const num = typeof val === 'number' ? val : null;
+        const disp = typeof val === 'number' ? `${Math.round(val * 100) / 100}${unit ? ' ' + unit : ''}` : String(val);
+        out.push({ id, label, disp, num, unit, ecuHdr: u });
+      };
+
+      if (['7E0', 'DA0E', 'DA10', '7A2'].includes(u)) {
+        add('eng_rpm', 'Engine Speed', t.rpm, 'RPM');
+        add('eng_spd', 'Vehicle Speed', t.speedKmh != null ? (imp ? Math.round(t.speedKmh * 0.621371 * 10) / 10 : Math.round(t.speedKmh * 10) / 10) : null, imp ? 'MPH' : 'km/h');
+        add('eng_thr', isHybridEv ? 'Throttle (EV Rest)' : 'Throttle Position', isHybridEv ? 0 : t.throttle, '%');
+        add('eng_load', 'Engine Load', t.load, '%');
+        add('eng_clt', 'Coolant Temp', imp ? toF(t.coolantC) : t.coolantC, imp ? '°F' : '°C');
+        add('eng_iat', 'Intake Air Temp', imp ? toF(t.iatC) : t.iatC, imp ? '°F' : '°C');
+        add('eng_maf', 'Mass Air Flow (MAF)', t.mafGs, 'g/s');
+        add('eng_map', 'Intake Manifold (MAP)', t.mapKpa, 'kPa');
+        add('eng_stft', 'Short-Term Fuel Trim', t.stft, '%');
+        add('eng_ltft', 'Long-Term Fuel Trim', t.ltft, '%');
+        add('eng_ign', 'Ignition Timing Advance', t.timingDeg, '°');
+        add('eng_rail', 'Fuel Rail Pressure', t.fuelRailPsi, 'psi');
+        add('eng_o2', 'Wideband O2 Lambda', t.o2Lambda, 'λ');
+        add('eng_cat', 'Catalyst Temp', t.catTemp1F, '°F');
+        add('eng_oil', 'Engine Oil Temp', ex.oilTempF, '°F');
+        add('eng_v12', '12V Bus Voltage', t.voltage, 'V');
+        if (ex.ibs12v) {
+          add('ibs_soh', '12V Battery SOH', ex.ibs12v.sohPct, '%');
+          add('ibs_soc', '12V Battery SOC', ex.ibs12v.socPct, '%');
+          add('ibs_amp', '12V Battery Current', ex.ibs12v.currentA, 'A');
+        }
+        add('eng_hp', 'Estimated Power', t.hp, 'HP');
+        add('eng_tq', 'Estimated Torque', t.tq, 'lb-ft');
+        add('eng_ve', 'Volumetric Efficiency', t.ve, '%');
+        // Include Honda/Mercedes ECM UDS extras if present
+        Object.entries(uds).forEach(([k, v]) => {
+          if (v && typeof v === 'object') {
+            if (v.generatorPct != null) add('uds_gen', 'Alternator Load', v.generatorPct, '%');
+            if (v.vtcDutyPct != null) add('uds_vtc', 'VTC Duty Cycle', v.vtcDutyPct, '%');
+            if (v.knockControl != null) add('uds_knock', 'Knock Control', v.knockControl, '');
+            if (v.railPsi != null && t.fuelRailPsi == null) add('uds_rail', 'Fuel Rail Pressure (UDS)', v.railPsi, 'psi');
+          }
+        });
+      } else if (['7E4', '7E2', '7E3'].includes(u)) {
+        add('hv_soc', 'HV Battery SOC', hb.socPct, '%');
+        add('hv_v', 'HV Pack DC Voltage', hb.packV, 'V');
+        add('hv_a', 'HV Pack Current', hb.currentA, 'A');
+        add('hv_delta', 'HV Cell Imbalance Δ', hb.cellDeltaMv, 'mV');
+        add('hv_maxc', 'Max Cell Voltage', hb.maxCellV, 'V');
+        add('hv_minc', 'Min Cell Voltage', hb.minCellV, 'V');
+        add('hv_mrpm', 'Drive Motor RPM', hb.motorRpm, 'RPM');
+        add('hv_iso', 'HV Isolation Resistance', hb.isolationKohm, 'kΩ');
+        add('hv_inv', 'Inverter Capacitor V', hb.inverterV, 'V');
+        add('hv_soh', 'HV Battery SOH', ex.hvSohPct, '%');
+        if (ex.hvCooling) {
+          add('hv_fan', 'HV Cooling Fan Duty', ex.hvCooling.fanDutyPct, '%');
+          add('hv_inlet', 'HV Cooling Inlet Temp', ex.hvCooling.inletTempF, '°F');
+        }
+      } else if (['7E1', 'DA1E'].includes(u)) {
+        if (ex.atf) {
+          add('tcm_atf', 'Transmission / CVT Fluid Temp', ex.atf.atfTempF, '°F');
+          if (ex.atf.currentGear != null) add('tcm_gear', 'Engaged Gear', ex.atf.currentGear, '');
+          else if (ex.atf.engagedGear != null) add('tcm_gear', 'Engaged Gear', ex.atf.engagedGear, '');
+          if (ex.atf.shifterPos != null) add('tcm_shift', 'Shifter Position', ex.atf.shifterPos, '');
+        }
+        if (ex.dct) {
+          add('dct_c1', 'DCT Clutch 1 Pressure', ex.dct.clutch1Bar, 'bar');
+        }
+      } else if (['7A0', '753', 'DA26'].includes(u)) {
+        if (ex.tpms) {
+          add('tpms_fl', 'Tire Pressure FL', ex.tpms.flPsi ?? ex.tpms.tpmsFlPsi, 'psi');
+          add('tpms_fr', 'Tire Pressure FR', ex.tpms.frPsi ?? ex.tpms.tpmsFrPsi, 'psi');
+          add('tpms_rl', 'Tire Pressure RL', ex.tpms.rlPsi ?? ex.tpms.tpmsRlPsi, 'psi');
+          add('tpms_rr', 'Tire Pressure RR', ex.tpms.rrPsi ?? ex.tpms.tpmsRrPsi, 'psi');
+          add('tpms_tfl', 'Tire Temp FL', ex.tpms.flTempF, '°F');
+          add('tpms_tfr', 'Tire Temp FR', ex.tpms.frTempF, '°F');
+          add('tpms_trl', 'Tire Temp RL', ex.tpms.rlTempF, '°F');
+          add('tpms_trr', 'Tire Temp RR', ex.tpms.rrTempF, '°F');
+        }
+      } else if (['7D1', '7E7', 'DA28', '746', '7B0'].includes(u)) {
+        if (ex.chassis) {
+          add('ch_fl', 'Wheel Speed FL', ex.chassis.flMph, 'MPH');
+          add('ch_fr', 'Wheel Speed FR', ex.chassis.frMph, 'MPH');
+          add('ch_rl', 'Wheel Speed RL', ex.chassis.rlMph, 'MPH');
+          add('ch_rr', 'Wheel Speed RR', ex.chassis.rrMph, 'MPH');
+          add('ch_str', 'Steering Angle', ex.chassis.steeringDeg, '°');
+          add('ch_brk', 'Brake Pressure', ex.chassis.brakePct, '%');
+        }
+        Object.entries(uds).forEach(([k, v]) => {
+          if (v && v.brakeBar != null) add('vsa_brk', 'Brake Hydraulic Pressure', v.brakeBar, 'bar');
+        });
+      } else if (['770', '7B3', '7C6', 'DA60', '7E5'].includes(u)) {
+        add('clu_odo', 'Odometer', ex.odometerMi, 'mi');
+        add('clu_amb', 'Outside Air Temp', t.ambientF, '°F');
+        add('clu_fuel', 'Fuel Level', t.fuelLevelPct, '%');
+        if (ex.hvac) {
+          add('hvac_evap', 'HVAC Evap Temp', ex.hvac.evapTempF, '°F');
+          add('hvac_cab', 'Cabin Interior Temp', ex.hvac.interiorTempF, '°F');
+        }
+        Object.entries(uds).forEach(([k, v]) => {
+          if (v && v.auxBattV != null) add('sam_aux', 'Aux Battery Voltage', v.auxBattV, 'V');
+          if (v && v.fuelGal != null) add('clu_gal', 'Fuel Remaining', v.fuelGal, 'gal');
+        });
+      }
+      return out;
+    }
+
+    function toggleTopoGraphSignal(sigObj) {
+      const idx = topoGraph.selected.findIndex(s => s.id === sigObj.id);
+      if (idx >= 0) {
+        topoGraph.selected.splice(idx, 1);
+      } else {
+        if (topoGraph.selected.length >= 6) { showToast('Max 6 sensors on the live graph at once.'); return; }
+        const usedColors = new Set(topoGraph.selected.map(s => s.color));
+        const color = topoGraph.colors.find(c => !usedColors.has(c)) || '#22d3ee';
+        topoGraph.selected.push({ ...sigObj, color });
+        if (!topoGraph.history[sigObj.id]) topoGraph.history[sigObj.id] = new Array(topoGraph.labels.length).fill(null);
+      }
+      updateTopoLiveValuesAndGraph(true);
+    }
+
+    function renderTopoCustomGraph() {
+      const wrap = document.getElementById('topoCustomGraphWrap');
+      if (!wrap) return;
+      if (!topoGraph.open || topoGraph.selected.length === 0) {
+        wrap.classList.add('hidden');
+        return;
+      }
+      wrap.classList.remove('hidden');
+      const canvas = document.getElementById('topoCustomGraphCanvas');
+      if (!canvas || typeof Chart === 'undefined') return;
+      const datasets = topoGraph.selected.map(s => ({
+        label: `${s.label}${s.unit ? ' (' + s.unit + ')' : ''}`,
+        data: topoGraph.history[s.id] || [],
+        borderColor: s.color,
+        backgroundColor: s.color + '22',
+        borderWidth: 2,
+        tension: 0.25,
+        pointRadius: 0
+      }));
+      if (!topoGraph.chart) {
+        topoGraph.chart = new Chart(canvas.getContext('2d'), {
+          type: 'line',
+          data: { labels: topoGraph.labels, datasets },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            animation: false,
+            interaction: { mode: 'index', intersect: false },
+            plugins: { legend: { labels: { color: '#cbd5e1', font: { size: 11 } } } },
+            scales: {
+              x: { ticks: { color: '#64748b', maxTicksLimit: 6, font: { size: 10 } }, grid: { color: '#1e293b' } },
+              y: { ticks: { color: '#94a3b8', font: { size: 10 } }, grid: { color: '#1e293b' } }
+            }
+          }
+        });
+      } else {
+        topoGraph.chart.data.labels = topoGraph.labels;
+        topoGraph.chart.data.datasets = datasets;
+        topoGraph.chart.update('none');
+      }
+    }
+
+    function updateTopoLiveValuesAndGraph(forceUiOnly = false) {
+      // Sample history for all selected sensors (even across ECUs)
+      if (!forceUiOnly && !topoGraph.paused && topoGraph.selected.length > 0) {
+        const ts = new Date().toLocaleTimeString([], { hour12: false, minute: '2-digit', second: '2-digit' });
+        topoGraph.labels.push(ts);
+        if (topoGraph.labels.length > 60) topoGraph.labels.shift();
+        const byEcu = {};
+        topoGraph.selected.forEach(s => {
+          if (!byEcu[s.ecuHdr]) byEcu[s.ecuHdr] = getLiveSignalsForEcu(s.ecuHdr);
+          const match = byEcu[s.ecuHdr].find(x => x.id === s.id);
+          if (!topoGraph.history[s.id]) topoGraph.history[s.id] = [];
+          topoGraph.history[s.id].push(match && match.num != null ? match.num : null);
+          while (topoGraph.history[s.id].length > topoGraph.labels.length) topoGraph.history[s.id].shift();
+          while (topoGraph.history[s.id].length < topoGraph.labels.length) topoGraph.history[s.id].unshift(null);
+        });
+      }
+
+      // Update live numbers in currently open Level 2 ECU drill-down without rebuilding DOM
+      if (topoNav.level === 2 && topoNav.ecu) {
+        const sigs = getLiveSignalsForEcu(topoNav.ecu.hdr);
+        sigs.forEach(s => {
+          const el = document.getElementById(`topoLiveVal_${s.id}`);
+          if (el) el.textContent = s.disp;
+        });
+        const cntBtn = document.getElementById('topoGraphToggleBtn');
+        if (cntBtn) {
+          cntBtn.textContent = topoGraph.open ? `Hide Live Graph (${topoGraph.selected.length})` : `Graph Selected Live (${topoGraph.selected.length})`;
+          cntBtn.disabled = topoGraph.selected.length === 0;
+        }
+      }
+      if (topoGraph.open) renderTopoCustomGraph();
+    }
+
     function renderTopologyView() {
       const grid = document.getElementById('topologyGrid');
       const drill = document.getElementById('ecuDrillPanel');
@@ -2029,7 +2216,39 @@
                 <button id="ecuReadDtcBtn" type="button" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-amber-600/80 hover:bg-amber-500 text-white">Read Module DTCs</button>
               </div>
             </div>
-            <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 pt-1">Diveable Sensor Subcategories (${catNames.length})</div>
+            <div class="space-y-2.5 pt-2 border-t border-slate-800">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="text-[11px] font-semibold uppercase tracking-wider text-emerald-400">Live Module Values — Check Any 1–6 to Graph Live</div>
+                <div class="flex items-center gap-1.5">
+                  <button id="topoGraphToggleBtn" type="button" class="px-3 py-1 rounded-lg text-[11px] font-semibold bg-cyan-600 hover:bg-cyan-500 disabled:opacity-40 text-white" ${topoGraph.selected.length === 0 ? 'disabled' : ''}>${topoGraph.open ? 'Hide Live Graph' : 'Graph Selected Live'} (${topoGraph.selected.length})</button>
+                  <button id="topoGraphClearBtn" type="button" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700">Clear</button>
+                </div>
+              </div>
+              <div id="topoCustomGraphWrap" class="${topoGraph.open && topoGraph.selected.length ? '' : 'hidden'} rounded-xl bg-slate-950/90 border border-cyan-500/35 p-3 space-y-2">
+                <div class="flex items-center justify-between text-[11px]">
+                  <span class="font-semibold text-cyan-300">Live Custom Multi-Sensor Graph</span>
+                  <button id="topoGraphPauseBtn" type="button" class="px-2 py-0.5 rounded bg-slate-800 text-slate-200 border border-slate-700">${topoGraph.paused ? 'Resume' : 'Pause'}</button>
+                </div>
+                <div class="h-52"><canvas id="topoCustomGraphCanvas"></canvas></div>
+              </div>
+              <div id="topoLiveSignalsGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                ${(() => {
+                  const liveSigs = getLiveSignalsForEcu(ecu.hdr);
+                  if (!liveSigs.length) return '<div class="col-span-full text-xs text-slate-400 p-3 rounded-xl bg-slate-950/60 border border-slate-800">Connect to the car (or tap Demo / Replay) to see live decoded values for this module.</div>';
+                  return liveSigs.map(s => {
+                    const checked = topoGraph.selected.some(x => x.id === s.id);
+                    return `<label class="flex items-center justify-between gap-2 rounded-xl bg-slate-950/80 border ${checked ? 'border-cyan-500/60 bg-cyan-500/10' : 'border-slate-800'} px-3 py-2 cursor-pointer hover:border-cyan-500/40 transition">
+                      <span class="flex items-center gap-2 min-w-0">
+                        <input type="checkbox" class="topo-sig-chk w-3.5 h-3.5 accent-cyan-500 rounded shrink-0" data-sig-id="${s.id}" ${checked ? 'checked' : ''} ${s.num == null ? 'disabled' : ''} />
+                        <span class="text-xs text-slate-200 truncate">${s.label}</span>
+                      </span>
+                      <span id="topoLiveVal_${s.id}" class="font-mono text-xs font-bold text-cyan-300 whitespace-nowrap">${s.disp}</span>
+                    </label>`;
+                  }).join('');
+                })()}
+              </div>
+            </div>
+            <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 pt-2 border-t border-slate-800">OBDb Raw Sensor Catalog (${catNames.length})</div>
             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
               ${catNames.length ? catNames.map(cn => `
                 <button type="button" data-cat-name="${cn}" class="topo-cat-btn text-left rounded-xl bg-slate-950/80 hover:bg-slate-800/80 border border-slate-800 hover:border-cyan-500/50 p-3.5 transition flex items-center justify-between gap-2">
@@ -2044,6 +2263,36 @@
           </div>
         `;
         drill.querySelectorAll('.topo-cat-btn').forEach(b => b.addEventListener('click', () => openCategoryDrill(b.dataset.catName)));
+        const curLiveSigs = getLiveSignalsForEcu(ecu.hdr);
+        drill.querySelectorAll('.topo-sig-chk').forEach(chk => {
+          chk.addEventListener('change', () => {
+            const sig = curLiveSigs.find(x => x.id === chk.dataset.sigId);
+            if (sig) {
+              toggleTopoGraphSignal(sig);
+              if (topoGraph.selected.length > 0 && !topoGraph.open) topoGraph.open = true;
+              renderTopologyView();
+            }
+          });
+        });
+        document.getElementById('topoGraphToggleBtn')?.addEventListener('click', () => {
+          topoGraph.open = !topoGraph.open;
+          if (topoGraph.chart) { topoGraph.chart.destroy(); topoGraph.chart = null; }
+          renderTopologyView();
+        });
+        document.getElementById('topoGraphClearBtn')?.addEventListener('click', () => {
+          topoGraph.selected = []; topoGraph.history = {}; topoGraph.labels = []; topoGraph.open = false;
+          if (topoGraph.chart) { topoGraph.chart.destroy(); topoGraph.chart = null; }
+          renderTopologyView();
+        });
+        document.getElementById('topoGraphPauseBtn')?.addEventListener('click', () => {
+          topoGraph.paused = !topoGraph.paused;
+          const pb = document.getElementById('topoGraphPauseBtn');
+          if (pb) pb.textContent = topoGraph.paused ? 'Resume' : 'Pause';
+        });
+        if (topoGraph.open && topoGraph.selected.length > 0) {
+          if (topoGraph.chart) { topoGraph.chart.destroy(); topoGraph.chart = null; }
+          renderTopoCustomGraph();
+        }
         document.getElementById('ecuReadDtcBtn')?.addEventListener('click', async () => {
           if (state.mode === 'disconnected') { showToast('Connect to OBD2 scanner first.'); return; }
           let outBox = document.getElementById('ecuUdsDtcResultBox');
@@ -2726,8 +2975,17 @@
       document.getElementById('liveHpValue').textContent = t.hp === null ? '--' : Math.round(t.hp);
       document.getElementById('liveTqValue').textContent = t.tq === null ? '--' : Math.round(t.tq);
       document.getElementById('liveVeBadge').textContent = t.ve === null ? 'VE: --%' : `VE: ${Math.round(t.ve)}%`;
-      document.getElementById('throttleBarText').textContent = t.throttle === null ? '--' : `${Math.round(t.throttle)}%`;
-      document.getElementById('throttleBar').style.width = t.throttle === null ? '0%' : `${Math.min(100, Math.round(t.throttle))}%`;
+      const isHybridEv = !!(state.vehicle && /hybrid/i.test(state.vehicle.fuel || '') && t.rpm !== null && t.rpm === 0);
+      const thrTextEl = document.getElementById('throttleBarText');
+      if (isHybridEv) {
+        thrTextEl.textContent = '0% (EV)';
+        thrTextEl.className = 'font-mono text-emerald-300 font-semibold';
+        document.getElementById('throttleBar').style.width = '0%';
+      } else {
+        thrTextEl.textContent = t.throttle === null ? '--' : `${Math.round(t.throttle)}%`;
+        thrTextEl.className = 'font-mono text-slate-200';
+        document.getElementById('throttleBar').style.width = t.throttle === null ? '0%' : `${Math.min(100, Math.round(t.throttle))}%`;
+      }
       document.getElementById('loadBarText').textContent = t.load === null ? '--' : `${Math.round(t.load)}%`;
       document.getElementById('loadBar').style.width = t.load === null ? '0%' : `${Math.min(100, Math.round(t.load))}%`;
 
@@ -2758,6 +3016,7 @@
       }
 
       document.getElementById('mafVal').textContent = t.mafGs === null ? '--' : `${t.mafGs.toFixed(1)} g/s`;
+      if (typeof updateTopoLiveValuesAndGraph === 'function') updateTopoLiveValuesAndGraph(false);
       const mmMaf = trackMinMax('maf', t.mafGs);
       if (mmMaf) document.getElementById('mafMinMax').textContent = `Min ${mmMaf.min.toFixed(1)} / Max ${mmMaf.max.toFixed(1)}`;
 
@@ -3255,6 +3514,23 @@
       }
 
       if (!state.vehicleIdentified && !state.demoActive && !dg) {
+        try {
+          const savedMap = JSON.parse(localStorage.getItem('obd2_last_diag_snapshot_v1') || '{}');
+          const carId = (state.vehicle && state.vehicle.id) || 'latest';
+          const snap = savedMap[carId] || savedMap.latest;
+          if (snap && snap.verdictTitle) {
+            verdictTitle.textContent = snap.verdictTitle;
+            verdictTitle.className = snap.verdictClass || 'text-lg font-bold text-emerald-400 mt-0.5';
+            const dtStr = snap.savedAt ? new Date(snap.savedAt).toLocaleString([], { month:'short', day:'numeric', hour:'numeric', minute:'2-digit' }) : '';
+            verdictSub.textContent = `Last Recorded Drive (${snap.vehicleName || 'Fleet Vehicle'}${dtStr ? ' • ' + dtStr : ''}) — ${snap.verdictSub || ''}`;
+            listEl.innerHTML = snap.itemsHtml || '<div class="rounded-xl bg-slate-900/70 border border-slate-800 p-3 text-slate-400">No findings recorded.</div>';
+            if (imCompact && snap.imText) {
+              imCompact.textContent = snap.imText;
+              imCompact.className = snap.imClass || 'text-sm font-bold font-mono mt-0.5 text-emerald-400';
+            }
+            return;
+          }
+        } catch (e) {}
         verdictTitle.textContent = 'Waiting for Vehicle Connection';
         verdictTitle.className = 'text-lg font-bold text-white mt-0.5';
         verdictSub.textContent = 'All fault codes, smog monitors, misfires, and vitals scan automatically in the background.';
@@ -3359,6 +3635,25 @@
         ...goods.map(g => `<div class="rounded-xl bg-emerald-500/10 border border-emerald-500/25 p-3 text-emerald-200">✓ ${g}</div>`)
       ];
       listEl.innerHTML = itemsHtml.join('') || '<div class="rounded-xl bg-slate-900/70 border border-slate-800 p-3 text-slate-400">Waiting for sensor readings...</div>';
+      if (itemsHtml.length > 0 && !state.demoActive) {
+        try {
+          const savedMap = JSON.parse(localStorage.getItem('obd2_last_diag_snapshot_v1') || '{}');
+          const snap = {
+            savedAt: Date.now(),
+            vehicleName: (state.vehicle && state.vehicle.name) || 'Vehicle',
+            vin: vin || '',
+            verdictTitle: verdictTitle.textContent,
+            verdictClass: verdictTitle.className,
+            verdictSub: verdictSub.textContent,
+            itemsHtml: itemsHtml.join(''),
+            imText: imCompact ? imCompact.textContent : '',
+            imClass: imCompact ? imCompact.className : ''
+          };
+          if (state.vehicle && state.vehicle.id) savedMap[state.vehicle.id] = snap;
+          savedMap.latest = snap;
+          localStorage.setItem('obd2_last_diag_snapshot_v1', JSON.stringify(savedMap));
+        } catch (e) {}
+      }
 
       if (trendEl && vin && !state.demoActive) {
         const prev = loadVinBaseline(vin);
