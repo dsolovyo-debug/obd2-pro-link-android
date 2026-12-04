@@ -19,9 +19,9 @@ import androidx.car.app.model.CarIcon
 import androidx.car.app.model.GridItem
 import androidx.car.app.model.GridTemplate
 import androidx.car.app.model.ItemList
-import androidx.car.app.model.Tab
-import androidx.car.app.model.TabContents
-import androidx.car.app.model.TabTemplate
+import androidx.car.app.model.Pane
+import androidx.car.app.model.PaneTemplate
+import androidx.car.app.model.Row
 import androidx.car.app.model.Template
 import androidx.car.app.validation.HostValidator
 import androidx.core.content.ContextCompat
@@ -130,8 +130,9 @@ class ObdCarDashboardScreen(carContext: CarContext) : Screen(carContext) {
         }
     }
 
+    // 128x128 ARGB_8888 = 64 KB per tile (6 tiles = 384 KB, safely under Android's 1 MB Binder IPC limit)
     private fun renderGaugeTileBitmap(valueText: String, badgeSub: String, ringColor: Int): Bitmap {
-        val size = 256
+        val size = 128
         val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
         val c = Canvas(bmp)
 
@@ -139,28 +140,28 @@ class ObdCarDashboardScreen(carContext: CarContext) : Screen(carContext) {
             color = 0xFF0F172A.toInt()
             style = Paint.Style.FILL
         }
-        c.drawRoundRect(RectF(8f, 8f, size - 8f, size - 8f), 44f, 44f, bgPaint)
+        c.drawRoundRect(RectF(4f, 4f, size - 4f, size - 4f), 22f, 22f, bgPaint)
 
         val trackPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = 0xFF1E293B.toInt()
             style = Paint.Style.STROKE
-            strokeWidth = 14f
+            strokeWidth = 7f
         }
-        val ringRect = RectF(26f, 26f, size - 26f, size - 26f)
+        val ringRect = RectF(13f, 13f, size - 13f, size - 13f)
         c.drawOval(ringRect, trackPaint)
 
         val ringPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = ringColor
             style = Paint.Style.STROKE
-            strokeWidth = 14f
+            strokeWidth = 7f
             strokeCap = Paint.Cap.ROUND
         }
         c.drawArc(ringRect, -225f, 270f, false, ringPaint)
 
         val textSizePx = when {
-            valueText.length <= 4 -> 62f
-            valueText.length <= 6 -> 48f
-            else -> 38f
+            valueText.length <= 4 -> 31f
+            valueText.length <= 6 -> 24f
+            else -> 19f
         }
         val valPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.WHITE
@@ -168,37 +169,17 @@ class ObdCarDashboardScreen(carContext: CarContext) : Screen(carContext) {
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
             textAlign = Paint.Align.CENTER
         }
-        c.drawText(valueText, size / 2f, size / 2f + 10f, valPaint)
+        c.drawText(valueText, size / 2f, size / 2f + 5f, valPaint)
 
         val subPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = ringColor
-            textSize = 24f
+            textSize = 12f
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
             textAlign = Paint.Align.CENTER
         }
-        c.drawText(badgeSub.take(10), size / 2f, size - 44f, subPaint)
+        c.drawText(badgeSub.take(10), size / 2f, size - 22f, subPaint)
 
         return bmp
-    }
-
-    private fun renderTabIconBitmap(glyph: String): CarIcon {
-        val size = 64
-        val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
-        val c = Canvas(bmp)
-        val ring = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.WHITE
-            style = Paint.Style.STROKE
-            strokeWidth = 4f
-        }
-        c.drawCircle(size / 2f, size / 2f, 26f, ring)
-        val txt = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.WHITE
-            textSize = 28f
-            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-            textAlign = Paint.Align.CENTER
-        }
-        c.drawText(glyph, size / 2f, size / 2f + 10f, txt)
-        return CarIcon.Builder(IconCompat.createWithBitmap(bmp)).build()
     }
 
     private fun buildMetric(
@@ -375,58 +356,50 @@ class ObdCarDashboardScreen(carContext: CarContext) : Screen(carContext) {
         }
     }
 
-    private fun buildGridForTab(
-        tabId: String,
-        carKey: String,
-        isHybrid: Boolean,
-        live: JSONObject,
-        hv: JSONObject,
-        extra: JSONObject,
-        diag: JSONObject,
-        standalone: Boolean
-    ): GridTemplate {
-        val keys: List<String> = when (tabId) {
-            TAB_LIVE -> {
-                val saved = AppConfig.getCarAutoParams(carContext, carKey)
-                if (saved.isNotEmpty() && saved.first() != "auto") saved.take(6)
-                else if (isHybrid) listOf("hv_bms", "hv_delta", "coolant", "oil_temp", "volts", "rpm_speed")
-                else listOf("coolant", "oil_temp", "fuel_trims", "volts", "tpms", "rpm_speed")
+    override fun onGetTemplate(): Template {
+        return try {
+            val live = runCatching { JSONObject(ObdCaptureService.liveSnapshotJson) }.getOrElse { JSONObject() }
+            val hv = runCatching { JSONObject(ObdCaptureService.hvBmsJson) }.getOrElse { JSONObject() }
+            val extra = runCatching { JSONObject(ObdCaptureService.extraSensorsJson) }.getOrElse { JSONObject() }
+            val diag = runCatching { JSONObject(ObdCaptureService.diagSnapshotJson) }.getOrElse { JSONObject() }
+
+            val veh = ObdCaptureService.currentVehicle.ifBlank { "OBD2 Pro Link" }
+            val carKey = detectCarKey(ObdCaptureService.currentVin, veh)
+            val isHybrid = hv.length() > 0 || veh.contains("Hybrid", ignoreCase = true)
+
+            val keys: List<String> = when (activeTabId) {
+                TAB_LIVE -> {
+                    val saved = AppConfig.getCarAutoParams(carContext, carKey)
+                    if (saved.isNotEmpty() && saved.first() != "auto") saved.take(6)
+                    else if (isHybrid) listOf("hv_bms", "hv_delta", "coolant", "oil_temp", "volts", "rpm_speed")
+                    else listOf("coolant", "oil_temp", "fuel_trims", "volts", "tpms", "rpm_speed")
+                }
+                TAB_HEALTH -> listOf("faults", "im_readiness", "misfires", "volts", "fuel_trims", "tpms")
+                else -> {
+                    if (isHybrid) listOf("hv_bms", "hv_delta", "oil_temp", "throttle_timing", "maf_load", "odometer")
+                    else listOf("oil_temp", "maf_load", "throttle_timing", "coolant", "odometer", "tpms")
+                }
             }
-            TAB_HEALTH -> listOf("faults", "im_readiness", "misfires", "volts", "fuel_trims", "tpms")
-            else -> {
-                if (isHybrid) listOf("hv_bms", "hv_delta", "oil_temp", "throttle_timing", "maf_load", "odometer")
-                else listOf("oil_temp", "maf_load", "throttle_timing", "coolant", "odometer", "tpms")
+
+            val listBuilder = ItemList.Builder()
+            keys.take(6).forEach { k ->
+                val m = buildMetric(k, live, hv, extra, diag)
+                val icon = CarIcon.Builder(
+                    IconCompat.createWithBitmap(renderGaugeTileBitmap(m.valueText, m.badgeSub, m.ringColor))
+                ).build()
+                listBuilder.addItem(
+                    GridItem.Builder()
+                        .setTitle(m.title)
+                        .setText(m.detailText)
+                        .setImage(icon, GridItem.IMAGE_TYPE_LARGE)
+                        .setOnClickListener { invalidate() }
+                        .build()
+                )
             }
-        }
 
-        val listBuilder = ItemList.Builder()
-        keys.take(6).forEach { k ->
-            val m = buildMetric(k, live, hv, extra, diag)
-            val icon = CarIcon.Builder(
-                IconCompat.createWithBitmap(renderGaugeTileBitmap(m.valueText, m.badgeSub, m.ringColor))
-            ).build()
-            listBuilder.addItem(
-                GridItem.Builder()
-                    .setTitle(m.title)
-                    .setText(m.detailText)
-                    .setImage(icon, GridItem.IMAGE_TYPE_LARGE)
-                    .setOnClickListener { invalidate() }
-                    .build()
-            )
-        }
-
-        val running = ObdCaptureService.isRunning
-        val connected = ObdCaptureService.isBleConnected
-        val capLabel = if (running) (if (connected) "Stop" else "Scanning") else "Start"
-        val stripBuilder = ActionStrip.Builder()
-            .addAction(
-                Action.Builder()
-                    .setTitle(capLabel)
-                    .setOnClickListener { toggleCapture() }
-                    .build()
-            )
-
-        if (standalone) {
+            val running = ObdCaptureService.isRunning
+            val connected = ObdCaptureService.isBleConnected
+            val capLabel = if (running) (if (connected) "Stop" else "Scanning") else "Start"
             val nextTab = when (activeTabId) {
                 TAB_LIVE -> TAB_HEALTH
                 TAB_HEALTH -> TAB_DEEP
@@ -437,81 +410,45 @@ class ObdCarDashboardScreen(carContext: CarContext) : Screen(carContext) {
                 TAB_DEEP -> "Deep"
                 else -> "Live"
             }
-            stripBuilder.addAction(
-                Action.Builder()
-                    .setTitle(nextLabel)
-                    .setOnClickListener {
-                        activeTabId = nextTab
-                        invalidate()
-                    }
-                    .build()
-            )
-        }
-
-        val gridBuilder = GridTemplate.Builder()
-            .setSingleList(listBuilder.build())
-            .setActionStrip(stripBuilder.build())
-
-        if (standalone) {
-            val veh = ObdCaptureService.currentVehicle.ifBlank { "OBD2 Pro Link" }
-            val tabLbl = when (tabId) {
+            val tabLbl = when (activeTabId) {
                 TAB_HEALTH -> "Health"
                 TAB_DEEP -> "Deep"
                 else -> "Live"
             }
-            gridBuilder.setTitle("$veh • $tabLbl")
-            gridBuilder.setHeaderAction(Action.APP_ICON)
+
+            val actionStrip = ActionStrip.Builder()
+                .addAction(
+                    Action.Builder()
+                        .setTitle(capLabel)
+                        .setOnClickListener { toggleCapture() }
+                        .build()
+                )
+                .addAction(
+                    Action.Builder()
+                        .setTitle(nextLabel)
+                        .setOnClickListener {
+                            activeTabId = nextTab
+                            invalidate()
+                        }
+                        .build()
+                )
+                .build()
+
+            GridTemplate.Builder()
+                .setTitle("$veh • $tabLbl")
+                .setHeaderAction(Action.APP_ICON)
+                .setActionStrip(actionStrip)
+                .setSingleList(listBuilder.build())
+                .build()
+        } catch (t: Throwable) {
+            val pane = Pane.Builder()
+                .addRow(Row.Builder().setTitle("OBD2 Pro Link").addText("Reconnecting car display...").build())
+                .addAction(Action.Builder().setTitle("Retry").setOnClickListener { invalidate() }.build())
+                .build()
+            PaneTemplate.Builder(pane)
+                .setTitle("OBD2 Pro Link")
+                .setHeaderAction(Action.APP_ICON)
+                .build()
         }
-
-        return gridBuilder.build()
-    }
-
-    override fun onGetTemplate(): Template {
-        val live = runCatching { JSONObject(ObdCaptureService.liveSnapshotJson) }.getOrElse { JSONObject() }
-        val hv = runCatching { JSONObject(ObdCaptureService.hvBmsJson) }.getOrElse { JSONObject() }
-        val extra = runCatching { JSONObject(ObdCaptureService.extraSensorsJson) }.getOrElse { JSONObject() }
-        val diag = runCatching { JSONObject(ObdCaptureService.diagSnapshotJson) }.getOrElse { JSONObject() }
-
-        val veh = ObdCaptureService.currentVehicle.ifBlank { "OBD2 Pro Link" }
-        val carKey = detectCarKey(ObdCaptureService.currentVin, veh)
-        val isHybrid = hv.length() > 0 || veh.contains("Hybrid", ignoreCase = true)
-
-        if (carContext.carAppApiLevel < 6) {
-            return buildGridForTab(activeTabId, carKey, isHybrid, live, hv, extra, diag, standalone = true)
-        }
-
-        val embeddedGrid = buildGridForTab(activeTabId, carKey, isHybrid, live, hv, extra, diag, standalone = false)
-
-        return TabTemplate.Builder(object : TabTemplate.TabCallback {
-            override fun onTabSelected(tabContentId: String) {
-                activeTabId = tabContentId
-                invalidate()
-            }
-        })
-            .setHeaderAction(Action.APP_ICON)
-            .addTab(
-                Tab.Builder()
-                    .setTitle("Live")
-                    .setIcon(renderTabIconBitmap("L"))
-                    .setContentId(TAB_LIVE)
-                    .build()
-            )
-            .addTab(
-                Tab.Builder()
-                    .setTitle("Health")
-                    .setIcon(renderTabIconBitmap("H"))
-                    .setContentId(TAB_HEALTH)
-                    .build()
-            )
-            .addTab(
-                Tab.Builder()
-                    .setTitle("Deep")
-                    .setIcon(renderTabIconBitmap("D"))
-                    .setContentId(TAB_DEEP)
-                    .build()
-            )
-            .setActiveTabContentId(activeTabId)
-            .setTabContents(TabContents.Builder(embeddedGrid).build())
-            .build()
     }
 }

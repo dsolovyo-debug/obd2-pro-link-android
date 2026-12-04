@@ -637,7 +637,7 @@
           <div>
             <div class="flex flex-wrap items-center justify-between gap-2">
             <h2 class="text-base font-bold text-white">Tool &amp; Scanner Controls</h2>
-            <span id="appVersionBadge" class="px-2.5 py-0.5 rounded-full text-[11px] font-mono font-semibold bg-cyan-500/15 text-cyan-300 border border-cyan-500/35">UI v4.11.0 • 2026-12-03</span>
+            <span id="appVersionBadge" class="px-2.5 py-0.5 rounded-full text-[11px] font-mono font-semibold bg-cyan-500/15 text-cyan-300 border border-cyan-500/35">UI v4.12.0 • 2026-12-03</span>
           </div>
             <p class="text-xs text-slate-400">Connect a new OBD2 fob, sync cloud logs, or pull the latest app build (old install files auto-delete after update)</p>
           </div>
@@ -716,13 +716,7 @@
                 <button id="nativeBatteryBtn" type="button" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700">Unrestrict Battery</button>
               </div>
             </div>
-            <div class="space-y-1.5 pt-3 border-t border-slate-800">
-              <div class="text-xs text-slate-400">Google Drive Logger Endpoint (pre-configured for ODB2 FDD / 02 Logs):</div>
-              <div class="flex flex-col sm:flex-row gap-2">
-                <input id="driveEndpointInput" type="url" class="flex-1 rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-xs font-mono text-white" />
-                <button id="saveDriveEndpointBtn" type="button" class="px-4 py-2 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700">Update URL</button>
-              </div>
-            </div>
+
             <div class="space-y-1.5 pt-3 border-t border-slate-800">
               <div class="text-xs text-slate-400">Master Admin Access (Owner Only — unlocks Cloud Vehicle Import in Fleet):</div>
               <div class="flex flex-col sm:flex-row gap-2">
@@ -805,6 +799,21 @@
           <div id="cloudFleetResultsList" class="space-y-1.5 text-xs"></div>
         </div>
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5" id="presetCardsContainer"></div>
+        <!-- 1-Tap Service & Wear Tracker (v4.12.0) -->
+        <div id="serviceTrackerCard" class="rounded-2xl bg-slate-900/60 border border-slate-800 p-4 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 class="text-sm font-bold text-white">Service &amp; Wear Tracker</h3>
+              <p id="serviceTrackerSubtitle" class="text-xs text-slate-400">1-tap mileage logging using live OBD2 odometer — zero typing needed</p>
+            </div>
+            <div class="flex items-center gap-2">
+              <span id="serviceOdoPill" class="px-2.5 py-1 rounded-full text-[11px] font-mono bg-slate-800 text-cyan-300 border border-slate-700">Odo: --</span>
+              <button id="serviceOdoEditBtn" type="button" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700">Edit Odo</button>
+            </div>
+          </div>
+          <div id="serviceTrackerList" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs"></div>
+        </div>
+
         <form id="vehicleSpecsForm" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5 pt-2 border-t border-slate-800">
           <div><label for="specName" class="block text-xs text-slate-400 mb-1">Vehicle Name</label><input id="specName" type="text" class="w-full rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-sm text-white" /></div>
           <div><label for="specWeight" class="block text-xs text-slate-400 mb-1">Curb Weight (lbs)</label><input id="specWeight" type="number" min="1000" max="12000" step="10" class="w-full rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-sm font-mono text-white" /></div>
@@ -2201,7 +2210,16 @@
           add('dct_c1', 'DCT Clutch 1 Pressure', ex.dct.clutch1Bar, 'bar');
         }
       } else if (['7A0', '753', 'DA26'].includes(u)) {
-        if (ex.tpms) {
+        if (typeof window.__getServiceAlertsForActiveCar === 'function') {
+        try {
+          const svcAlerts = window.__getServiceAlertsForActiveCar();
+          svcAlerts.forEach(a => {
+            if (a.level === 'alert') alerts.push(a.html);
+            else watches.push(a.html);
+          });
+        } catch (e) {}
+      }
+      if (ex.tpms) {
           add('tpms_fl', 'Tire Pressure FL', ex.tpms.flPsi ?? ex.tpms.tpmsFlPsi, 'psi');
           add('tpms_fr', 'Tire Pressure FR', ex.tpms.frPsi ?? ex.tpms.tpmsFrPsi, 'psi');
           add('tpms_rl', 'Tire Pressure RL', ex.tpms.rlPsi ?? ex.tpms.tpmsRlPsi, 'psi');
@@ -3602,6 +3620,8 @@
             renderVehicleSpecs();
             renderDynoChart();
             renderDiagHealthSummary(null);
+            if (typeof window.__renderServiceTracker === 'function') window.__renderServiceTracker();
+            if (typeof window.__refreshAndroidAutoCustomizer === 'function') window.__refreshAndroidAutoCustomizer();
             showToast(`Selected: ${found.name}`);
           }
         });
@@ -5903,6 +5923,222 @@
 
       loadSaved();
       render();
+    })();
+
+  
+    // ==================== 1-TAP SERVICE & WEAR TRACKER (v4.12.0) ====================
+    (function initServiceTracker() {
+      const SVC_STORE_KEY = 'obd2_service_tracker_v1';
+      const SVC_ITEMS = [
+        { id: 'oil', name: 'Engine Oil & Filter', defaultMi: 5000, presets: [3000, 5000, 7500, 10000] },
+        { id: 'engine_filter', name: 'Engine Air Filter', defaultMi: 30000, presets: [15000, 30000, 50000, 75000], labels: { 75000: '75,000 mi (K&N Washable)' } },
+        { id: 'cabin_filter', name: 'Cabin Air Filter', defaultMi: 20000, presets: [15000, 20000, 25000, 30000], labels: { 25000: '25,000 mi (K&N Washable)' } },
+        { id: 'tires', name: 'Tires (Set / Rotation)', defaultMi: 50000, presets: [5000, 7500, 30000, 50000, 60000, 80000], labels: { 5000: '5,000 mi (Rotation)', 7500: '7,500 mi (Rotation)' } },
+        { id: 'brakes_rotors', name: 'Brakes & Rotors', defaultMi: 50000, presets: [30000, 45000, 50000, 60000, 75000] },
+        { id: 'brake_fluid', name: 'Brake Fluid Flush', defaultMi: 30000, presets: [20000, 30000, 45000, 60000] },
+        { id: 'trans_fluid', name: 'Transmission / CVT / DCT Fluid', defaultMi: 60000, presets: [30000, 45000, 60000, 75000] },
+        { id: 'coolant', name: 'Engine Coolant Flush', defaultMi: 60000, presets: [50000, 60000, 100000] },
+        { id: 'spark_plugs', name: 'Spark Plugs', defaultMi: 75000, presets: [60000, 75000, 100000] },
+        { id: 'battery_12v', name: '12V Battery', defaultMi: 50000, presets: [36000, 50000, 60000] },
+        { id: 'wipers', name: 'Wiper Blades', defaultMi: 15000, presets: [10000, 15000, 20000] }
+      ];
+
+      function getCarStoreKey() {
+        const vin = ((state.vehicle && state.vehicle.vin) || state.detectedVin || '').toUpperCase().trim();
+        if (vin.length >= 11) return vin;
+        return (state.vehicle && state.vehicle.id) || 'elantra';
+      }
+
+      function loadAllSvc() {
+        try { return JSON.parse(localStorage.getItem(SVC_STORE_KEY) || '{}'); } catch (e) { return {}; }
+      }
+      function saveAllSvc(obj) {
+        try { localStorage.setItem(SVC_STORE_KEY, JSON.stringify(obj || {})); } catch (e) {}
+      }
+
+      function getBestKnownOdo() {
+        if (state.extraSensors && typeof state.extraSensors.odometerMi === 'number' && state.extraSensors.odometerMi > 0) {
+          return Math.round(state.extraSensors.odometerMi);
+        }
+        const key = getCarStoreKey();
+        const all = loadAllSvc();
+        if (all[key] && typeof all[key].lastOdo === 'number' && all[key].lastOdo > 0) return Math.round(all[key].lastOdo);
+        try {
+          const hist = JSON.parse(localStorage.getItem('obd2_smart_health_history_v2') || '{}');
+          const h = hist[key] || hist[(state.vehicle && state.vehicle.id) || ''];
+          const rows = [...((h && h.rolling) || []), ...((h && h.permanent) || [])];
+          const withOdo = rows.find(r => r && typeof r.odo === 'number' && r.odo > 0);
+          if (withOdo) return Math.round(withOdo.odo);
+        } catch (e) {}
+        return null;
+      }
+
+      async function syncServiceLogToDrive(carKey, record) {
+        if (IS_PUBLIC_SHOWCASE) return;
+        const driveUrl = (state.driveSync && state.driveSync.url) || (typeof DEFAULT_DRIVE_SYNC_URL !== 'undefined' ? DEFAULT_DRIVE_SYNC_URL : '');
+        if (!driveUrl || driveUrl.includes('DEMO_DISABLED')) return;
+        try {
+          await fetch(driveUrl, {
+            method: 'POST',
+            headers: { 'Content-Type': 'text/plain' },
+            body: JSON.stringify({
+              type: 'service_log',
+              vin: carKey,
+              vehicle: (state.vehicle && state.vehicle.name) || carKey,
+              serviceLog: record
+            })
+          });
+        } catch (e) {}
+      }
+
+      function renderServiceTracker() {
+        const listEl = document.getElementById('serviceTrackerList');
+        const subEl = document.getElementById('serviceTrackerSubtitle');
+        const odoPill = document.getElementById('serviceOdoPill');
+        if (!listEl) return;
+
+        const key = getCarStoreKey();
+        const vehName = (state.vehicle && state.vehicle.name) || 'Active Vehicle';
+        const curOdo = getBestKnownOdo();
+        const all = loadAllSvc();
+        const carData = all[key] || { items: {}, lastOdo: curOdo || null };
+        if (curOdo && curOdo !== carData.lastOdo) {
+          carData.lastOdo = curOdo;
+          all[key] = carData;
+          saveAllSvc(all);
+        }
+
+        if (subEl) subEl.textContent = `${vehName} — tap Log Done to stamp current mileage automatically`;
+        if (odoPill) odoPill.textContent = curOdo != null ? `Odo: ${curOdo.toLocaleString()} mi` : 'Odo: Connect or Edit';
+
+        listEl.innerHTML = SVC_ITEMS.map(item => {
+          const rec = (carData.items && carData.items[item.id]) || null;
+          const intervalMi = (rec && rec.intervalMi) || item.defaultMi;
+          const opts = item.presets.includes(intervalMi) ? item.presets : [...item.presets, intervalMi].sort((a, b) => a - b);
+          const optionsHtml = opts.map(v => {
+            const lbl = (item.labels && item.labels[v]) ? item.labels[v] : `${v.toLocaleString()} mi`;
+            return `<option value="${v}" ${v === intervalMi ? 'selected' : ''}>${lbl}</option>`;
+          }).join('') + `<option value="custom">Custom miles...</option>`;
+
+          let statusHtml = '<div class="text-[11px] text-slate-500">Not logged yet</div>';
+          let barHtml = '';
+          if (rec) {
+            const doneOdo = rec.doneOdo;
+            const dt = rec.date || '--';
+            if (doneOdo != null && curOdo != null) {
+              const dueOdo = doneOdo + intervalMi;
+              const rem = dueOdo - curOdo;
+              const pctUsed = Math.max(0, Math.min(100, Math.round(((curOdo - doneOdo) / Math.max(1, intervalMi)) * 100)));
+              const barCol = rem <= 0 ? 'bg-rose-500' : (rem <= 1000 ? 'bg-amber-400' : 'bg-emerald-400');
+              const txtCol = rem <= 0 ? 'text-rose-300' : (rem <= 1000 ? 'text-amber-300' : 'text-emerald-300');
+              const remLbl = rem <= 0 ? `OVERDUE by ${Math.abs(rem).toLocaleString()} mi` : `${rem.toLocaleString()} mi left (due ${dueOdo.toLocaleString()})`;
+              statusHtml = `<div class="text-[11px] text-slate-300">Done ${doneOdo.toLocaleString()} mi (${dt})</div><div class="text-[11px] font-semibold ${txtCol}">${remLbl}</div>`;
+              barHtml = `<div class="w-full h-1.5 rounded-full bg-slate-800 overflow-hidden"><div class="h-full ${barCol}" style="width:${100 - pctUsed}%"></div></div>`;
+            } else {
+              statusHtml = `<div class="text-[11px] text-emerald-300">Logged ${dt}${doneOdo != null ? ' at ' + doneOdo.toLocaleString() + ' mi' : ''}</div>`;
+            }
+          }
+
+          return `<div class="rounded-xl bg-[#0d1320] border border-slate-800 p-3 flex flex-col justify-between gap-2">
+            <div class="space-y-1">
+              <div class="flex items-center justify-between gap-2">
+                <span class="font-semibold text-white">${escHtmlSafe(item.name)}</span>
+                <button type="button" data-svc-log="${item.id}" class="svc-log-btn shrink-0 px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-cyan-600/25 hover:bg-cyan-600/40 text-cyan-200 border border-cyan-500/40">Log Done</button>
+              </div>
+              ${statusHtml}
+              ${barHtml}
+            </div>
+            <div class="flex items-center justify-between gap-2 pt-1 border-t border-slate-800/80">
+              <span class="text-[10px] text-slate-400">Interval:</span>
+              <select data-svc-int="${item.id}" class="svc-int-sel rounded-lg bg-slate-900 border border-slate-700 px-2 py-1 text-[11px] text-slate-200">${optionsHtml}</select>
+            </div>
+          </div>`;
+        }).join('');
+
+        listEl.querySelectorAll('.svc-int-sel').forEach(sel => {
+          sel.addEventListener('change', () => {
+            const id = sel.dataset.svcInt;
+            let val = sel.value === 'custom' ? Number(prompt('Enter service interval in miles (e.g. 25000):', '10000')) : Number(sel.value);
+            if (!val || isNaN(val) || val < 500) { renderServiceTracker(); return; }
+            const allNow = loadAllSvc();
+            const c = allNow[key] || { items: {}, lastOdo: curOdo || null };
+            c.items = c.items || {};
+            c.items[id] = { ...(c.items[id] || {}), intervalMi: Math.round(val) };
+            allNow[key] = c;
+            saveAllSvc(allNow);
+            syncServiceLogToDrive(key, c);
+            renderServiceTracker();
+          });
+        });
+
+        listEl.querySelectorAll('.svc-log-btn').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const id = btn.dataset.svcLog;
+            const itemDef = SVC_ITEMS.find(x => x.id === id);
+            const selEl = listEl.querySelector(`select[data-svc-int="${id}"]`);
+            const intervalMi = (selEl && selEl.value !== 'custom') ? Number(selEl.value) : (itemDef ? itemDef.defaultMi : 5000);
+            let stampOdo = getBestKnownOdo();
+            if (stampOdo == null) {
+              const typed = prompt(`No live odometer cached for ${vehName} yet. Enter current mileage (or leave blank to log date only):`, '');
+              if (typed === null) return;
+              const n = Number(String(typed).replace(/[^0-9.]/g, ''));
+              if (n > 0) stampOdo = Math.round(n);
+            }
+            const today = new Date().toISOString().slice(0, 10);
+            const allNow = loadAllSvc();
+            const c = allNow[key] || { items: {}, lastOdo: stampOdo || null };
+            c.items = c.items || {};
+            if (stampOdo != null) c.lastOdo = stampOdo;
+            c.items[id] = { doneOdo: stampOdo, date: today, intervalMi };
+            allNow[key] = c;
+            saveAllSvc(allNow);
+            syncServiceLogToDrive(key, c);
+            renderServiceTracker();
+            showToast(`Logged ${itemDef ? itemDef.name : id}${stampOdo != null ? ' at ' + stampOdo.toLocaleString() + ' mi' : ''} (${intervalMi.toLocaleString()} mi interval).`);
+          });
+        });
+      }
+
+      document.getElementById('serviceOdoEditBtn')?.addEventListener('click', () => {
+        const cur = getBestKnownOdo();
+        const val = prompt('Set current odometer (miles) for this vehicle:', cur != null ? String(cur) : '');
+        if (val === null) return;
+        const n = Number(String(val).replace(/[^0-9.]/g, ''));
+        if (!n || n <= 0) return;
+        const key = getCarStoreKey();
+        const allNow = loadAllSvc();
+        const c = allNow[key] || { items: {} };
+        c.lastOdo = Math.round(n);
+        allNow[key] = c;
+        saveAllSvc(allNow);
+        renderServiceTracker();
+        showToast(`Odometer updated to ${Math.round(n).toLocaleString()} mi.`);
+      });
+
+      window.__renderServiceTracker = renderServiceTracker;
+      window.__getServiceAlertsForActiveCar = () => {
+        const key = getCarStoreKey();
+        const curOdo = getBestKnownOdo();
+        if (curOdo == null) return [];
+        const all = loadAllSvc();
+        const c = all[key];
+        if (!c || !c.items) return [];
+        const out = [];
+        SVC_ITEMS.forEach(item => {
+          const rec = c.items[item.id];
+          if (!rec || rec.doneOdo == null) return;
+          const intervalMi = rec.intervalMi || item.defaultMi;
+          const rem = (rec.doneOdo + intervalMi) - curOdo;
+          if (rem <= 0) {
+            out.push({ level: 'alert', html: `<strong>Service Overdue (${escHtmlSafe(item.name)}):</strong> Past due by ${Math.abs(rem).toLocaleString()} mi (last done ${rec.doneOdo.toLocaleString()} mi).` });
+          } else if (rem <= 1000) {
+            out.push({ level: 'watch', html: `<strong>Service Due Soon (${escHtmlSafe(item.name)}):</strong> ${rem.toLocaleString()} mi remaining (due at ${(rec.doneOdo + intervalMi).toLocaleString()} mi).` });
+          }
+        });
+        return out;
+      };
+
+      renderServiceTracker();
     })();
 
   </script>
