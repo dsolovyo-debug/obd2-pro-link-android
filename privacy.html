@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Privacy Policy — OBD2 Pro Link</title>
+  <style>
+    body { font-family: system-ui, -apple-system, sans-serif; background: #080c15; color: #e2e8f0; max-width: 740px; margin: 0 auto; padding: 32px 20px; line-height: 1.65; }
+    h1 { color: #38bdf8; margin-bottom: 4px; }
+    h2 { color: #f8fafc; margin-top: 28px; font-size: 1.15rem; }
+    .meta { color: #94a3b8; font-size: 0.9rem; margin-bottom: 24px; }
+    ul { padding-left: 20px; }
+    li { margin-bottom: 8px; }
+    .card { background: #111827; border: 1px solid #1e293b; border-radius: 12px; padding: 20px; margin-top: 16px; }
+  </style>
+</head>
+<body>
+  <h1>OBD2 Pro Link — Privacy Policy</h1>
+  <div class="meta">Effective Date: December 4, 2026 &nbsp;•&nbsp; Package: <code>com.dmitry.obd2prolink</code></div>
+
+  <div class="card">
+    <strong>Summary:</strong> OBD2 Pro Link is a private automotive diagnostics tool. It does not display ads, does not include third-party analytics or tracking SDKs, and never sells your data or shares it with advertisers or data brokers.
+  </div>
+
+  <h2>1. Data Collected &amp; How It Is Used</h2>
+  <ul>
+    <li><strong>Vehicle Diagnostics &amp; VIN:</strong> When connected to an OBD-II Bluetooth adapter, the app reads vehicle telemetry (such as RPM, speed, temperatures, fuel trims, battery metrics, fault codes) and the Vehicle Identification Number (VIN) solely to display live diagnostics and maintain vehicle health logs.</li>
+    <li><strong>Optional Cloud Sync:</strong> If Cloud Sync is enabled in app settings, vehicle logs (telemetry, fault codes, VIN and the time of each reading) are uploaded over HTTPS to the Google Drive logging endpoint configured in the app. By default this is the developer's private Google Drive, used to maintain the vehicles of the family members who test the app; the endpoint can be changed in settings. Cloud Sync can be turned off at any time to keep all logs only on the device.</li>
+    <li><strong>App interface and libraries:</strong> The dashboard downloads interface updates from GitHub and loads fonts and code libraries from public content servers (Google Fonts, jsDelivr, unpkg and the Tailwind CSS CDN). Like any website, these servers receive standard request information such as your IP address. No vehicle data is sent to them.</li>
+    <li><strong>VIN Lookup:</strong> When identifying an unfamiliar vehicle, the app may query the public NHTSA vPIC API with the VIN to retrieve year, make, and model specifications.</li>
+  </ul>
+
+  <h2>2. Device Permissions</h2>
+  <ul>
+    <li><strong>Bluetooth / Nearby Devices:</strong> Used exclusively to discover and communicate with your OBD-II Bluetooth scanner.</li>
+    <li><strong>Location (Android 8–11 Only):</strong> Requested on older Android versions solely because Android requires Location permission to scan for Bluetooth Low Energy (BLE) devices. OBD2 Pro Link does <strong>not</strong> collect, store, or transmit your GPS location.</li>
+    <li><strong>Notifications:</strong> Used to display the active drive-capture status and end-of-drive health summary.</li>
+  </ul>
+
+  <h2>3. Data Sharing, Retention &amp; Deletion</h2>
+  <ul>
+    <li><strong>No Third-Party Sharing:</strong> Data is never sold, rented, or shared with advertisers or data brokers.</li>
+    <li><strong>User Control &amp; Deletion:</strong> Local data can be removed at any time by clearing the app's storage in Android settings or by uninstalling the app. Logs synced to Google Drive are kept in the Drive folder of the configured endpoint. If your logs were synced to the developer's Drive, email the address below to have them deleted.</li>
+  </ul>
+
+  <h2>4. Contact</h2>
+  <p>For questions or data deletion requests, contact the developer at <strong>dsolovyo@gmail.com</strong>.</p>
+</body>
+</html>
