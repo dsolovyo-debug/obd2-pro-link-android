@@ -1,15 +1,12 @@
-name: Build Android APK
+name: Build & Publish to Google Play
 
 on:
   push:
     branches: [ main ]
   workflow_dispatch:
 
-permissions:
-  contents: write
-
 jobs:
-  build:
+  build-and-publish:
     runs-on: ubuntu-latest
     env:
       KS_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
@@ -29,61 +26,28 @@ jobs:
         with:
           gradle-version: '8.7'
 
-      - name: Restore permanent signing key (if the secrets are set)
-        if: env.KS_B64 != ''
+      - name: Restore permanent signing key
         run: |
+          if [ -z "$KS_B64" ]; then
+            echo "::error::ANDROID_KEYSTORE_B64 secret is required to sign the Play Store bundle"
+            exit 1
+          fi
           echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/obd2prolink.jks"
           echo "ANDROID_KEYSTORE_FILE=$RUNNER_TEMP/obd2prolink.jks" >> "$GITHUB_ENV"
 
-      - name: Build APK & Play Store AAB (signed with permanent key when available)
+      - name: Build signed Play Store AAB
         env:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
-          gradle assembleDebug --no-daemon \
-            -PciVersionCode=$((100 + GITHUB_RUN_NUMBER)) \
-            -PciVersionName=3.3.$GITHUB_RUN_NUMBER
-          if [ -n "$ANDROID_KEYSTORE_FILE" ]; then
-            echo "Signed with permanent key — building signed Play Store .aab bundle..."
-            gradle bundleRelease --no-daemon \
-              -PciVersionCode=$((100 + GITHUB_RUN_NUMBER)) \
-              -PciVersionName=3.3.$GITHUB_RUN_NUMBER
-          else
-            echo "::warning::Signed with throwaway debug key (add ANDROID_KEYSTORE_* secrets)"
-          fi
-
-      - name: Upload APK artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: obd2-pro-link-android-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
-
-      - name: Upload Play Store AAB artifact
-        if: env.KS_B64 != ''
-        uses: actions/upload-artifact@v4
-        with:
-          name: obd2-pro-link-play-aab
-          path: app/build/outputs/bundle/release/app-release.aab
+          gradle bundleRelease --no-daemon             -PciVersionCode=$((100 + GITHUB_RUN_NUMBER))             -PciVersionName=4.11.$GITHUB_RUN_NUMBER
 
       - name: Publish to Google Play (Internal Testing)
-        if: env.KS_B64 != '' && env.PLAY_SA_JSON != ''
-        continue-on-error: true
         uses: r0adkll/upload-google-play@v1
         with:
           serviceAccountJsonPlainText: ${{ secrets.GDRIVE_SERVICE_ACCOUNT_JSON }}
           packageName: com.dmitry.obd2prolink
           releaseFiles: app/build/outputs/bundle/release/app-release.aab
-          track: internal
+          tracks: internal
           status: completed
-
-      - name: Publish to GitHub Release (latest)
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: latest
-          name: OBD2 Pro Link Android (Latest APK)
-          body: |
-            Automated cloud build of **OBD2 Pro Link** for Android 8+ phones (Galaxy S25, S21/S22 and others).
-            Download `app-debug.apk` on your phone to install or update.
-          files: app/build/outputs/apk/debug/app-debug.apk
-          make_latest: true

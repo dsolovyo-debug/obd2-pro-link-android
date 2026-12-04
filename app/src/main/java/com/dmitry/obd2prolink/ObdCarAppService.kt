@@ -32,7 +32,16 @@ import org.json.JSONObject
 import java.util.Locale
 
 class ObdCarAppService : CarAppService() {
-    override fun createHostValidator(): HostValidator = HostValidator.ALLOW_ALL_HOSTS_VALIDATOR
+    // Only Google's approved Android Auto hosts may bind in the Play build, so other apps on the
+    // phone can't read live vehicle data. A debuggable build still allows any host for DHU testing.
+    // (Claude: re-applied 2026-12-04 after v4.11.0 reverted it — keep this when editing the file.)
+    override fun createHostValidator(): HostValidator {
+        val debuggable = (applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0
+        return if (debuggable) HostValidator.ALLOW_ALL_HOSTS_VALIDATOR
+        else HostValidator.Builder(applicationContext)
+            .addAllowedHosts(androidx.car.app.R.array.hosts_allowlist_sample)
+            .build()
+    }
     override fun onCreateSession(): Session = ObdCarSession()
 }
 
