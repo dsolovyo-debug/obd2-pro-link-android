@@ -27,6 +27,26 @@ jobs:
           GDRIVE_SERVICE_ACCOUNT_JSON: ${{ secrets.GDRIVE_SERVICE_ACCOUNT_JSON }}
         run: python3 .github/scripts/sync_from_drive.py
 
+      # Safety guard (Claude, 2026-12-04, Dmitry's request): build the synced code BEFORE
+      # committing. If anything fails, this job stops here: main, the 'latest' APK and the
+      # UI the app loads from main all stay on the last good version.
+      - name: "Safety guard: app UI scripts parse"
+        run: node .github/scripts/check_ui_scripts.js app/src/main/assets/index.html index.html
+
+      - name: Set up JDK 17 for the safety guard
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Gradle 8.7 for the safety guard
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+
+      - name: "Safety guard: the synced app compiles (assembleDebug)"
+        run: gradle assembleDebug --no-daemon
+
       - name: Commit and push changes
         id: git_push
         run: |
