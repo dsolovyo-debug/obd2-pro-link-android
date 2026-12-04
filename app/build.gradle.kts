@@ -5,12 +5,12 @@ plugins {
 
 android {
     namespace = "com.dmitry.obd2prolink"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "com.dmitry.obd2prolink"
         minSdk = 26
-        targetSdk = 35
+        targetSdk = 36
         // CI passes -PciVersionCode / -PciVersionName so every build installs as an update.
         versionCode = (project.findProperty("ciVersionCode") as String?)?.toIntOrNull() ?: 7
         versionName = (project.findProperty("ciVersionName") as String?) ?: "3.3.0"
