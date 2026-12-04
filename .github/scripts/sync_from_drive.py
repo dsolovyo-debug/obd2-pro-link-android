@@ -97,7 +97,15 @@ def main() -> int:
         for m in CONFIG["mappings"]:
             files = list_folder_files(service, m["folder_id"])
             dest_dir = repo_root / m["dest_dir"]
+            # Same name twice in one Drive folder (e.g. a corrected re-upload next to a file this
+            # connector can't overwrite): keep only the newest, so the result doesn't depend on
+            # Drive's listing order (Claude 2026-12-04).
+            newest_by_name = {}
             for f in files:
+                cur = newest_by_name.get(f["name"])
+                if cur is None or f["modifiedTime"] > cur["modifiedTime"]:
+                    newest_by_name[f["name"]] = f
+            for f in newest_by_name.values():
                 if f["mimeType"].startswith("application/vnd.google-apps."):
                     continue
                 target = _inside(repo_root, dest_dir / f["name"])
