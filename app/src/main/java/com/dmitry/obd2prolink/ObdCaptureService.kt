@@ -26,6 +26,12 @@ class ObdCaptureService : Service() {
         const val CHANNEL_ID = "obd2_capture_channel"
         const val NOTIF_ID = 4201
         const val SUMMARY_NOTIF_ID = 4202
+        const val FAULT_NOTIF_ID = 4203
+        // Watch mode (Claude 2026-12-04): after the timed session, stay connected and check for NEW
+        // fault codes every 2 minutes; a new code resumes full logging until the end of the drive.
+        const val WATCH_CHECK_INTERVAL_MS = 120_000L
+        const val MAX_DRIVE_MS = 4 * 60 * 60_000L          // hard cap for a single drive
+        const val IGNITION_OFF_SILENCE_MS = 60_000L        // ECU silent this long while logging = car off
 
         @Volatile var activeInstance: ObdCaptureService? = null
         @Volatile var isRunning = false
@@ -122,6 +128,7 @@ class ObdCaptureService : Service() {
 
         val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
         wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "OBD2ProLink::CaptureLock").apply {
+            setReferenceCounted(false)   // watch/fault mode re-acquires to extend the timeout
             acquire((durationMin + 2) * 60_000L)
         }
 
@@ -229,13 +236,39 @@ class ObdCaptureService : Service() {
             var cycle = 0
             // Per-drive state lives in one object so runCaptureLoop stays under the JVM 64 KB method limit (Claude 2026-12-01)
             val st = CaptureState()
+            st.baselineDtcs.addAll(dtcList)   // codes already present at start don't trigger watch mode
+            val driveCapMs = System.currentTimeMillis() + MAX_DRIVE_MS
 
-            while (currentCoroutineContext().isActive && ble.isConnected && System.currentTimeMillis() < endAtMs) {
+            while (currentCoroutineContext().isActive && ble.isConnected && System.currentTimeMillis() < driveCapMs) {
                 val now = System.currentTimeMillis()
                 if (now < interactivePauseUntilMs) {
                     delay(250L)
                     continue
                 }
+                if (!st.watchMode && !st.faultMode && now >= endAtMs) {
+                    // Timed session done: save what we have, then drop to low-duty watch mode.
+                    if (pendingRows.isNotEmpty() || !metaSent) {
+                        persistAndSyncBatch(
+                            sessionId, vehicleName, detectedVin, triggerName,
+                            pendingRows, !metaSent, if (!metaSent) dtcList else emptyList(),
+                            if (!metaSent) rawReplies else null, totalRows, dtcList.size
+                        )
+                        appendReplayRows(replayTmpFile, pendingRows)
+                        commitReplayFile(replayTmpFile, replayCarKey, totalRows)
+                        metaSent = true
+                        pendingRows.clear()
+                        lastFlushMs = System.currentTimeMillis()
+                    }
+                    st.baselineDtcs.addAll(dtcList)
+                    liveSnapshotJson = "{}"   // car screen / dashboard show "--" instead of stale live values
+                    st.watchMode = true
+                    st.lastWatchCheckMs = now   // first check 2 min after the session ends
+                }
+                if (st.watchMode) {
+                    if (!runWatchTick(st, vehicleName)) break
+                    continue
+                }
+                refreshWakeLockIfNeeded(st, now)
                 val remSec = ((endAtMs - now) / 1000L).coerceAtLeast(0L)
                 remainingSeconds = remSec
                 val remMin = remSec / 60
@@ -269,7 +302,19 @@ class ObdCaptureService : Service() {
                 currentTotalRows = totalRows
                 cycle++
 
-                updateStatus(String.format(Locale.US, "Recording %s (%02d:%02d left) • %d rows", vehicleName, remMin, remS, totalRows))
+                if (st.faultMode) {
+                    // Logging the rest of the drive: stop once the engine computer goes quiet (ignition off).
+                    if (rpm == null && spd == null) {
+                        if (st.silentSinceMs == 0L) st.silentSinceMs = now
+                        else if (now - st.silentSinceMs >= IGNITION_OFF_SILENCE_MS) {
+                            updateStatus("$vehicleName ignition off — fault-mode logging ended")
+                            break
+                        }
+                    } else st.silentSinceMs = 0L
+                    updateStatus(String.format(Locale.US, "Fault %s — logging %s until end of drive • %d rows", st.faultCode, vehicleName, totalRows))
+                } else {
+                    updateStatus(String.format(Locale.US, "Recording %s (%02d:%02d left) • %d rows", vehicleName, remMin, remS, totalRows))
+                }
 
                 if (System.currentTimeMillis() - lastFlushMs >= 10_000L && pendingRows.isNotEmpty()) {
                     persistAndSyncBatch(
@@ -380,6 +425,83 @@ class ObdCaptureService : Service() {
         var ltftCount = 0
         var maxHvDeltaMv = 0L
         var maxMisfires = 0
+        // Watch mode / fault mode (Claude 2026-12-04)
+        var watchMode = false
+        var faultMode = false
+        val baselineDtcs = mutableSetOf<String>()
+        var lastWatchCheckMs = 0L
+        var silentChecks = 0
+        var silentSinceMs = 0L
+        var faultCode = ""
+        var lastWakeRefreshMs = 0L
+    }
+
+    /** Extends the wake lock while a drive outlasts the original session length. */
+    private fun refreshWakeLockIfNeeded(st: CaptureState, now: Long) {
+        if ((st.watchMode || st.faultMode) && now - st.lastWakeRefreshMs >= 60_000L) {
+            st.lastWakeRefreshMs = now
+            runCatching { wakeLock?.acquire(WATCH_CHECK_INTERVAL_MS + 3 * 60_000L) }
+        }
+    }
+
+    /**
+     * One second of watch mode. Every 2 minutes: check the car is still on and look for stored or
+     * pending codes that weren't present earlier in this drive. Returns false when the drive is over.
+     */
+    private suspend fun runWatchTick(st: CaptureState, vehicleName: String): Boolean {
+        val now = System.currentTimeMillis()
+        remainingSeconds = 0L
+        refreshWakeLockIfNeeded(st, now)
+        if (now - st.lastWatchCheckMs >= WATCH_CHECK_INTERVAL_MS) {
+            st.lastWatchCheckMs = now
+            val alive = ObdDecoders.decodeSpeedMph(ble.sendCommand("010D", 1500)) != null
+            if (!alive) {
+                st.silentChecks++
+                if (st.silentChecks >= 2) {
+                    updateStatus("$vehicleName ignition off — watch mode ended")
+                    return false
+                }
+            } else {
+                st.silentChecks = 0
+                val cur = mutableSetOf<String>()
+                cur.addAll(ObdDecoders.decodeDtcs(ble.sendCommand("03", 2000), "43"))
+                cur.addAll(ObdDecoders.decodeDtcs(ble.sendCommand("07", 2000), "47"))
+                val newCodes = cur - st.baselineDtcs
+                if (newCodes.isNotEmpty()) {
+                    st.watchMode = false
+                    st.faultMode = true
+                    st.faultCode = newCodes.sorted().joinToString(", ")
+                    st.lastDiagPollMs = 0L          // next cycle runs the full diagnostic tier + freeze frame
+                    st.silentSinceMs = 0L
+                    postFaultNotification(vehicleName, st.faultCode)
+                    return true
+                }
+            }
+            val t = SimpleDateFormat("h:mm a", Locale.US).format(Date())
+            updateStatus("Watching $vehicleName for new fault codes • last check $t, none new")
+        }
+        delay(1000L)
+        return true
+    }
+
+    private fun postFaultNotification(vehicleName: String, codes: String) {
+        runCatching {
+            val openIntent = Intent(this, MainActivity::class.java).apply {
+                flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            }
+            val pi = PendingIntent.getActivity(this, 11, openIntent, PendingIntent.FLAG_IMMUTABLE)
+            val body = "New fault code $codes — full logging resumed for the rest of this drive."
+            val notif = NotificationCompat.Builder(this, CHANNEL_ID)
+                .setSmallIcon(android.R.drawable.stat_sys_warning)
+                .setContentTitle("$vehicleName — new fault code")
+                .setContentText(body)
+                .setStyle(NotificationCompat.BigTextStyle().bigText(body))
+                .setAutoCancel(true)
+                .setContentIntent(pi)
+                .build()
+            val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            nm.notify(FAULT_NOTIF_ID, notif)
+        }
     }
 
     private suspend fun pollFastMaf(): Double? =
