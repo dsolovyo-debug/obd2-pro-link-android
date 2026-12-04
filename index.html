@@ -27,6 +27,10 @@
     };
   </script>
   <style>
+    html, body {
+      max-width: 100vw;
+      overflow-x: hidden;
+    }
     body {
       background-color: #080c15;
       color: #f1f5f9;
@@ -459,15 +463,14 @@
     <section id="view-diag" class="view-panel hidden space-y-4">
       <!-- Overall Health Verdict & Actions -->
       <div class="rounded-2xl bg-[#111827] border border-slate-800 p-4 sm:p-5 space-y-4">
-        <div class="flex flex-wrap items-start justify-between gap-3">
-          <div>
+        <div class="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
+          <div class="min-w-0">
             <div class="text-[11px] uppercase tracking-wider font-semibold text-cyan-400">Automated Health Review</div>
             <div id="diagVerdictTitle" class="text-lg font-bold text-white mt-0.5">Waiting for Vehicle Connection</div>
-            <p id="diagVerdictSub" class="text-xs text-slate-400 mt-0.5">All fault codes, smog monitors, misfires, and vitals scan automatically in the background.</p>
+            <p id="diagVerdictSub" class="text-xs text-slate-400 mt-0.5">Auto-scans faults, readiness &amp; vitals while connected.</p>
           </div>
-          <div class="flex flex-wrap items-center gap-1.5 shrink-0">
-            <button id="openBattTestBtn" type="button" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-300 border border-emerald-500/40">Battery &amp; Charging Test</button>
-            <button id="diagPdfBtn" type="button" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700">Export PDF</button>
+          <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+            <button id="openBattTestBtn" type="button" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-300 border border-emerald-500/40">Battery Test</button>
             <button id="clearDtcBtn" type="button" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-rose-600/20 hover:bg-rose-600/30 text-rose-300 border border-rose-500/40">Clear Codes (04)</button>
           </div>
         </div>
@@ -497,7 +500,7 @@
       <div class="rounded-2xl bg-[#111827] border border-slate-800 p-4 sm:p-5 space-y-3">
         <div>
           <h2 class="text-base font-bold text-white">Key Findings &amp; Advisories</h2>
-          <p class="text-xs text-slate-400">Plain-English summary of active faults, flags to watch, and core system health</p>
+          <p class="text-xs text-slate-400">Active faults, watch items &amp; core health</p>
         </div>
         <div id="diagHighlightsList" class="space-y-2 text-xs">
           <div class="rounded-xl bg-slate-900/70 border border-slate-800 p-3.5 text-slate-400">Connect to a vehicle (or tap <strong>Demo</strong>) to see automated diagnostic highlights. Full multi-drive analysis runs automatically on your Google Drive logs.</div>
@@ -514,10 +517,10 @@
       <div class="rounded-2xl bg-[#111827] border border-slate-800 p-4 sm:p-5 space-y-3">
         <div>
           <h2 class="text-base font-bold text-white">Trend vs. Previous Drive</h2>
-          <p class="text-xs text-slate-400">Compares current vitals against your last saved baseline for this VIN</p>
+          <p class="text-xs text-slate-400">Changes since last recorded drive for this VIN</p>
         </div>
         <div id="diagTrendBox" class="space-y-2 text-xs text-slate-400">
-          <div class="rounded-xl bg-slate-900/70 border border-slate-800 p-3.5">Baseline will save automatically on your next drive so future drives can flag shifts in battery voltage, fuel trims, coolant, HV cell balance, or misfires.</div>
+          <div class="rounded-xl bg-slate-900/70 border border-slate-800 p-3">Saves automatically on your next drive.</div>
         </div>
       </div>
 
@@ -526,17 +529,17 @@
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h2 class="text-base font-bold text-white">Vehicle Health History</h2>
-            <p class="text-xs text-slate-400">Permanent 5,000-mi milestones & issue events (kept forever) + rolling 1,000-mi checkpoints (last 5; falls back to 6-mo/monthly if no odometer)</p>
+            <p class="text-xs text-slate-400">Initial baseline, 5k-mi milestones, issues &amp; recent checkpoints</p>
           </div>
           <span id="healthHistoryCountBadge" class="px-2 py-0.5 rounded-full text-[10px] font-mono bg-slate-800 text-slate-300 border border-slate-700">0 saved</span>
         </div>
         <div id="diagHealthHistoryList" class="space-y-2 text-xs text-slate-400">
-          <div class="rounded-xl bg-slate-900/70 border border-slate-800 p-3.5">Permanent milestones save every 5,000 mi and whenever an issue manifests or resolves; rolling checkpoints save every 1,000 mi.</div>
+          <div class="rounded-xl bg-slate-900/70 border border-slate-800 p-3">Initial baseline logs automatically on first drive.</div>
         </div>
       </div>
 
       <!-- Optional Collapsible Technical Detail (Zero Clutter Unless Opened) -->
-      <details class="rounded-2xl bg-[#111827] border border-slate-800 p-4 sm:p-5">
+      <details id="rawMonitorDetailsCard" class="hidden rounded-2xl bg-[#111827] border border-slate-800 p-4 sm:p-5">
         <summary class="text-sm font-semibold text-slate-200 cursor-pointer select-none">Raw Monitor Details (I/M Readiness &amp; Mode 06 Misfires)</summary>
         <div class="mt-4 space-y-4">
           <div class="space-y-2">
@@ -721,6 +724,15 @@
                 <button id="saveDriveEndpointBtn" type="button" class="px-4 py-2 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700">Update URL</button>
               </div>
             </div>
+            <div class="space-y-1.5 pt-3 border-t border-slate-800">
+              <div class="text-xs text-slate-400">Master Admin Access (Owner Only — unlocks Cloud Vehicle Import in Fleet):</div>
+              <div class="flex flex-col sm:flex-row gap-2">
+                <input id="masterAdminKeyInput" type="password" placeholder="Enter Master Admin Key (optional)" class="flex-1 rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-xs font-mono text-white" />
+                <button id="saveMasterAdminBtn" type="button" class="px-4 py-2 rounded-xl text-xs font-semibold bg-cyan-600/25 hover:bg-cyan-600/40 text-cyan-200 border border-cyan-500/40">Unlock Master</button>
+                <button id="lockMasterAdminBtn" type="button" class="hidden px-3 py-2 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700">Lock</button>
+              </div>
+              <div id="masterAdminStatus" class="text-[11px] text-slate-400">Standard mode: Fleet only shows vehicles scanned on this phone.</div>
+            </div>
             <div class="pt-3 border-t border-slate-800 space-y-4">
               
         <div class="rounded-2xl bg-[#111827] border border-slate-800 p-4 sm:p-5 space-y-3">
@@ -775,11 +787,34 @@
 
       <!-- Fleet Subtab 2: Vehicle Profiles & Dyno Calibration -->
       <div id="fleet-sub-specs" class="fleet-sub-panel hidden rounded-2xl bg-[#111827] border border-slate-800 p-4 sm:p-5 space-y-5">
-        <div>
-          <h2 class="text-base font-bold text-white">Vehicle Profile &amp; Dyno Calibration</h2>
-          <p class="text-xs text-slate-400">Select a fleet preset or customize specs for accurate HP/Torque, VE %, and redline scaling</p>
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="text-base font-bold text-white">My Scanned Vehicles</h2>
+            <p class="text-xs text-slate-400">Only vehicles scanned on this phone appear here automatically</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <select id="demoPresetSelect" class="rounded-lg bg-slate-900 border border-slate-700 px-2.5 py-1.5 text-xs text-slate-200">
+              <option value="">Demo Preview...</option>
+              <option value="elantra">Demo: 2024 Elantra Hybrid</option>
+              <option value="legacy">Demo: 2015 Subaru Legacy</option>
+              <option value="e350">Demo: 2016 Mercedes E350</option>
+              <option value="crv">Demo: 2015 Honda CR-V</option>
+              <option value="crv2017">Demo: 2017 Honda CR-V</option>
+            </select>
+          </div>
         </div>
-        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5" id="presetCardsContainer"></div>
+        <div id="masterCloudImportCard" class="hidden rounded-xl bg-cyan-950/30 border border-cyan-500/35 p-3.5 space-y-2.5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <div class="text-xs font-bold text-cyan-300">Master Cloud Fleet Lookup</div>
+              <div class="text-[11px] text-slate-400">Import any vehicle from your Google Drive backend ledger onto this device</div>
+            </div>
+            <button id="fetchCloudFleetBtn" type="button" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-cyan-600 hover:bg-cyan-500 text-white">Load Drive Vehicles</button>
+          </div>
+          <input id="cloudFleetSearchInput" type="text" placeholder="Filter by VIN or vehicle name..." class="hidden w-full rounded-lg bg-slate-900 border border-slate-700 px-3 py-1.5 text-xs text-white" />
+          <div id="cloudFleetResultsList" class="space-y-1.5 text-xs"></div>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5" id="presetCardsContainer"></div>
         <form id="vehicleSpecsForm" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5 pt-2 border-t border-slate-800">
           <div><label for="specName" class="block text-xs text-slate-400 mb-1">Vehicle Name</label><input id="specName" type="text" class="w-full rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-sm text-white" /></div>
           <div><label for="specWeight" class="block text-xs text-slate-400 mb-1">Curb Weight (lbs)</label><input id="specWeight" type="number" min="1000" max="12000" step="10" class="w-full rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-sm font-mono text-white" /></div>
@@ -804,7 +839,7 @@
   </main>
 
   <!-- Mobile Bottom Navigation Bar -->
-  <nav id="mobileBottomNav" class="md:hidden fixed bottom-0 inset-x-0 z-40 bg-[#0d1320]/95 backdrop-blur-md border-t border-slate-800 grid grid-cols-5 px-1 py-1.5">
+  <nav id="mobileBottomNav" class="md:hidden fixed bottom-0 left-0 right-0 w-full max-w-[100vw] overflow-hidden z-40 bg-[#0d1320]/95 backdrop-blur-md border-t border-slate-800 grid grid-cols-5 px-1 py-1.5">
     <button type="button" data-view="home" class="bottom-nav-btn active flex flex-col items-center justify-center py-1 text-slate-400">
       <i data-lucide="layout-grid" class="w-5 h-5"></i><span class="text-[10px] font-medium mt-0.5">Home</span>
     </button>
@@ -1421,6 +1456,9 @@
       }
 
       // Fallback simulated demo when this car has no local recording yet
+      state.extraSensors = {};
+      state.detectedVin = '';
+      document.getElementById('rawMonitorDetailsCard')?.classList.add('hidden');
       const nameEl = document.getElementById('homeVehicleName');
       const vinEl = document.getElementById('homeVinDisplay');
       const activeLbl = document.getElementById('activeVehicleLabel');
@@ -3493,27 +3531,136 @@
       while (tbody.children.length > 80) tbody.removeChild(tbody.lastChild);
     }
 
+    const MY_FLEET_KEY = 'obd2_my_fleet_v1';
+    const MASTER_ADMIN_KEY_STORE = 'obd2_master_admin_key_v1';
+    const IS_PUBLIC_SHOWCASE = true;
+    const escHtmlSafe = s => String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+
+    function loadMyFleet() {
+      if (IS_PUBLIC_SHOWCASE) {
+        return FLEET_PRESETS.filter(p => p.id !== 'custom').map(p => ({ ...p, vin: '', source: 'showcase' }));
+      }
+      try {
+        const raw = localStorage.getItem(MY_FLEET_KEY);
+        if (raw) {
+          const arr = JSON.parse(raw);
+          if (Array.isArray(arr)) return arr;
+        }
+        // One-time seamless migration: only add vehicles that ALREADY have real local drive data on this phone
+        const migrated = [];
+        const seen = new Set();
+        const addIfMatch = (carId, vin, vName) => {
+          const key = (vin && vin.length >= 11) ? vin : carId;
+          if (!key || key === 'latest' || key === 'custom' || seen.has(key)) return;
+          seen.add(key);
+          const preset = FLEET_PRESETS.find(p => p.id === carId) || (vin ? matchFleetPresetByVin(vin) : null) || FLEET_PRESETS[FLEET_PRESETS.length - 1];
+          migrated.push({ ...preset, name: vName || preset.name, vin: vin || '', source: 'scanned', lastSeenAt: Date.now() });
+        };
+        try {
+          const snaps = JSON.parse(localStorage.getItem('obd2_last_diag_snapshot_v1') || '{}');
+          Object.entries(snaps).forEach(([k, v]) => {
+            if (k !== 'latest' && v && v.vehicleName) addIfMatch(k, v.vin || '', v.vehicleName);
+          });
+        } catch (e) {}
+        try {
+          const hist = JSON.parse(localStorage.getItem('obd2_smart_health_history_v2') || '{}');
+          Object.entries(hist).forEach(([k, v]) => {
+            if (!v) return;
+            const perm = Array.isArray(v.permanent) ? v.permanent : [];
+            const firstName = (perm[0] && perm[0].vehicleName) || v.vehicleName || '';
+            const vin = k.length >= 11 ? k : (v.vin || '');
+            const carId = k.length >= 11 ? (matchFleetPresetByVin(k)?.id || 'custom') : k;
+            if (perm.length || (v.rolling && v.rolling.length)) addIfMatch(carId, vin, firstName);
+          });
+        } catch (e) {}
+        localStorage.setItem(MY_FLEET_KEY, JSON.stringify(migrated));
+        return migrated;
+      } catch (e) { return []; }
+    }
+
+    function saveMyFleet(arr) {
+      if (IS_PUBLIC_SHOWCASE) return;
+      try { localStorage.setItem(MY_FLEET_KEY, JSON.stringify(arr || [])); } catch (e) {}
+    }
+
+    function registerScannedVehicle(vin, vehicleObj, sourceTag) {
+      if (IS_PUBLIC_SHOWCASE) return;
+      const v = String(vin || '').toUpperCase().trim();
+      if (!v || v.length < 8) return;
+      const fleet = loadMyFleet();
+      const preset = matchFleetPresetByVin(v) || vehicleObj || FLEET_PRESETS[FLEET_PRESETS.length - 1];
+      const idx = fleet.findIndex(x => (x.vin && x.vin === v) || (!x.vin && x.id === preset.id));
+      const entry = {
+        id: (vehicleObj && vehicleObj.id) || preset.id || 'custom',
+        name: (vehicleObj && vehicleObj.name) || preset.name || `Vehicle (${v.slice(0, 8)})`,
+        weight: (vehicleObj && vehicleObj.weight) || preset.weight || 3500,
+        loss: (vehicleObj && vehicleObj.loss) || preset.loss || 15,
+        redline: (vehicleObj && vehicleObj.redline) || preset.redline || 6500,
+        disp: (vehicleObj && vehicleObj.disp) || preset.disp || 2.0,
+        fuel: (vehicleObj && vehicleObj.fuel) || preset.fuel || 'Gasoline',
+        vin: v,
+        source: sourceTag || 'scanned',
+        lastSeenAt: Date.now()
+      };
+      if (idx >= 0) fleet[idx] = { ...fleet[idx], ...entry };
+      else fleet.unshift(entry);
+      saveMyFleet(fleet);
+    }
+
     function renderVehicleSpecs() {
       const box = document.getElementById('presetCardsContainer');
-      box.innerHTML = FLEET_PRESETS.map(p => `
-        <div data-preset-id="${p.id}" class="preset-card cursor-pointer text-left rounded-xl p-3 border transition flex flex-col justify-between gap-2 ${state.vehicle.id === p.id ? 'bg-cyan-500/15 border-cyan-500/50' : 'bg-slate-900/70 border-slate-800 hover:border-slate-700'}">
-          <div>
-            <div class="text-xs font-bold text-white">${p.name}</div>
-            <div class="text-[10px] font-mono text-slate-400 mt-1">${p.weight} lbs • ${p.disp}L • ${p.loss}% loss</div>
-          </div>
-          ${p.id !== 'custom' ? `<button type="button" data-cloud-pdf-car="${p.id}" data-cloud-pdf-name="${p.name}" class="cloud-health-pdf-btn w-full mt-1 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold bg-emerald-600/20 hover:bg-emerald-600/35 text-emerald-300 border border-emerald-500/40 transition">Cloud Health Log PDF</button>` : ''}
-        </div>
-      `).join('');
-      box.querySelectorAll('.preset-card').forEach(btn => {
-        btn.addEventListener('click', () => {
-          const found = FLEET_PRESETS.find(x => x.id === btn.dataset.presetId);
-          if (found) { state.vehicle = { ...found }; saveSpecsToStorage(); renderVehicleSpecs(); renderDynoChart(); showToast(`Loaded: ${found.name}`); }
+      const myFleet = loadMyFleet();
+      if (!myFleet.length) {
+        box.innerHTML = `<div class="col-span-full rounded-xl bg-slate-900/70 border border-slate-800 p-4 text-xs text-slate-400">No vehicles scanned on this phone yet. Plug into your car and connect — it will appear here automatically. You can also preview any vehicle using the <strong>Demo Preview</strong> dropdown above.</div>`;
+      } else {
+        box.innerHTML = myFleet.map((p, idx) => {
+          const isActive = (state.detectedVin && p.vin && state.detectedVin === p.vin) || (!p.vin && state.vehicle.id === p.id) || (state.vehicle.vin && p.vin && state.vehicle.vin === p.vin) || (!state.detectedVin && !state.vehicle.vin && state.vehicle.id === p.id);
+          const vinBadge = p.vin ? `<div class="text-[10px] font-mono text-cyan-300/80 truncate mt-0.5">${escHtmlSafe(p.vin)}</div>` : '';
+          const importedTag = p.source === 'imported' ? '<span class="ml-1 px-1.5 py-0.5 rounded bg-cyan-500/20 text-cyan-300 text-[9px]">Cloud</span>' : '';
+          return `
+            <div data-fleet-idx="${idx}" class="preset-card cursor-pointer text-left rounded-xl p-3 border transition flex flex-col justify-between gap-2 ${isActive ? 'bg-cyan-500/15 border-cyan-500/50' : 'bg-slate-900/70 border-slate-800 hover:border-slate-700'}">
+              <div>
+                <div class="flex items-start justify-between gap-1.5">
+                  <div class="text-xs font-bold text-white leading-snug">${escHtmlSafe(p.name)}${importedTag}</div>
+                  ${!IS_PUBLIC_SHOWCASE ? `<button type="button" data-remove-fleet-idx="${idx}" title="Hide from My Fleet" class="remove-fleet-btn shrink-0 px-1.5 py-0.5 rounded text-[10px] text-slate-400 hover:text-rose-300 hover:bg-rose-500/15">✕</button>` : ''}
+                </div>
+                ${vinBadge}
+                <div class="text-[10px] font-mono text-slate-400 mt-1">${p.weight} lbs • ${p.disp}L • ${p.loss}% loss</div>
+              </div>
+              <button type="button" data-cloud-pdf-car="${escHtmlSafe(p.id)}" data-cloud-pdf-vin="${escHtmlSafe(p.vin || '')}" data-cloud-pdf-name="${escHtmlSafe(p.name)}" class="cloud-health-pdf-btn w-full mt-1 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold bg-emerald-600/20 hover:bg-emerald-600/35 text-emerald-300 border border-emerald-500/40 transition">Cloud Health Log PDF</button>
+            </div>
+          `;
+        }).join('');
+      }
+      box.querySelectorAll('.preset-card').forEach(card => {
+        card.addEventListener('click', () => {
+          const idx = Number(card.dataset.fleetIdx);
+          const found = myFleet[idx];
+          if (found) {
+            state.vehicle = { ...found };
+            saveSpecsToStorage();
+            renderVehicleSpecs();
+            renderDynoChart();
+            renderDiagHealthSummary(null);
+            showToast(`Selected: ${found.name}`);
+          }
+        });
+      });
+      box.querySelectorAll('.remove-fleet-btn').forEach(btn => {
+        btn.addEventListener('click', (ev) => {
+          ev.stopPropagation();
+          const idx = Number(btn.dataset.removeFleetIdx);
+          const cur = loadMyFleet();
+          const removed = cur.splice(idx, 1)[0];
+          saveMyFleet(cur);
+          renderVehicleSpecs();
+          if (removed) showToast(`Removed ${removed.name} from this phone's Fleet (Drive logs kept).`);
         });
       });
       box.querySelectorAll('.cloud-health-pdf-btn').forEach(btn => {
         btn.addEventListener('click', (ev) => {
           ev.stopPropagation();
-          generateCloudHealthLogPdf(btn.dataset.cloudPdfCar, btn.dataset.cloudPdfName);
+          generateCloudHealthLogPdf(btn.dataset.cloudPdfCar, btn.dataset.cloudPdfName, btn.dataset.cloudPdfVin || '');
         });
       });
       document.getElementById('specName').value = state.vehicle.name;
@@ -3804,7 +3951,7 @@
     }
 
     function recordSmartHealthHistory(statusLevel, dtcArr, summaryMetrics) {
-      if (state.demoActive) return;
+      if (state.demoActive || state.mode === 'disconnected' || (!state.detectedVin && !state.vehicleIdentified)) return;
       try {
         const all = JSON.parse(localStorage.getItem(HEALTH_HIST_KEY) || '{}');
         const key = getHealthHistoryKey();
@@ -3836,11 +3983,17 @@
 
         let changed = false;
 
+        // 0. Initial Baseline on Very First Recorded Drive for this Vehicle
+        if (store.permanent.length === 0) {
+          store.permanent.unshift(mkEntry('initial_baseline', odo != null ? `init_${odo}` : `init_${ym}`));
+          changed = true;
+        }
+
         // 1. Immediate Permanent Event: Issue Manifested or Issue Resolved
-        if (curRank > prevRank || (curDtcs && curDtcs !== prevDtcs && curDtcs.length > prevDtcs.length)) {
+        if (store.permanent.length > 0 && (curRank > prevRank || (curDtcs && curDtcs !== prevDtcs && curDtcs.length > prevDtcs.length))) {
           store.permanent.unshift(mkEntry('manifested', odo != null ? `${odo.toLocaleString()} mi` : ym));
           changed = true;
-        } else if (curRank < prevRank || (prevDtcs && !curDtcs)) {
+        } else if (store.permanent.length > 0 && (curRank < prevRank || (prevDtcs && !curDtcs))) {
           store.permanent.unshift(mkEntry('resolved', odo != null ? `${odo.toLocaleString()} mi` : ym));
           changed = true;
         }
@@ -3887,9 +4040,15 @@
       const box = document.getElementById('diagHealthHistoryList');
       const badge = document.getElementById('healthHistoryCountBadge');
       if (!box) return;
+      if (state.demoActive) {
+        if (badge) badge.textContent = 'Demo Preview';
+        box.innerHTML = `<div class="rounded-xl bg-slate-900/70 border border-slate-800 p-3">Demo mode active for <strong>${escHtmlSafe((state.vehicle && state.vehicle.name) || 'Vehicle')}</strong>. Real per-VIN health history stays isolated from Demo playback.</div>`;
+        return;
+      }
       try {
         const all = JSON.parse(localStorage.getItem(HEALTH_HIST_KEY) || '{}');
-        const key = getHealthHistoryKey();
+        const vVin = (state.vehicle && state.vehicle.vin) || state.detectedVin || '';
+        const key = (vVin && vVin.length >= 11 && all[vVin]) ? vVin : getHealthHistoryKey();
         const store = all[key];
         const perm = (store && Array.isArray(store.permanent)) ? store.permanent : [];
         const roll = (store && Array.isArray(store.rolling)) ? store.rolling : [];
@@ -3903,7 +4062,10 @@
           const odoStr = e.odo != null ? ` • ${Number(e.odo).toLocaleString()} mi` : '';
           let tag = '<span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-800 text-slate-300 border border-slate-700">1k Rolling</span>';
           let border = 'border-slate-800';
-          if (e.eventType === 'manifested') {
+          if (e.eventType === 'initial_baseline') {
+            tag = '<span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-cyan-500/20 text-cyan-200 border border-cyan-500/40">Initial Baseline • Permanent</span>';
+            border = 'border-cyan-500/35';
+          } else if (e.eventType === 'manifested') {
             tag = '<span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-rose-500/20 text-rose-300 border border-rose-500/40">Issue Manifested • Permanent</span>';
             border = 'border-rose-500/35';
           } else if (e.eventType === 'resolved') {
@@ -3968,8 +4130,9 @@
       if (!state.vehicleIdentified && !state.demoActive && !dg) {
         try {
           const savedMap = JSON.parse(localStorage.getItem('obd2_last_diag_snapshot_v1') || '{}');
-          const carId = (state.vehicle && state.vehicle.id) || 'latest';
-          const snap = savedMap[carId] || savedMap.latest;
+          const vVin = (state.vehicle && state.vehicle.vin) || '';
+          const carId = (state.vehicle && state.vehicle.id) || '';
+          const snap = (vVin && savedMap[vVin]) || (carId && savedMap[carId]) || null;
           if (snap && snap.verdictTitle) {
             verdictTitle.textContent = snap.verdictTitle;
             verdictTitle.className = snap.verdictClass || 'text-lg font-bold text-emerald-400 mt-0.5';
@@ -4103,8 +4266,8 @@
             imText: imCompact ? imCompact.textContent : '',
             imClass: imCompact ? imCompact.className : ''
           };
+          if (vin && vin.length >= 11) savedMap[vin] = snap;
           if (state.vehicle && state.vehicle.id) savedMap[state.vehicle.id] = snap;
-          savedMap.latest = snap;
           localStorage.setItem('obd2_last_diag_snapshot_v1', JSON.stringify(savedMap));
         } catch (e) {}
         const stLvl = alerts.length > 0 ? 'attention' : (watches.length > 0 ? 'watch' : 'healthy');
@@ -5099,6 +5262,7 @@
                 milEl.className = 'text-sm sm:text-base font-bold font-mono mt-0.5 ' + (dg.im.milOn ? 'text-rose-400' : 'text-emerald-400');
               }
               if (homeIm) homeIm.textContent = `${dg.im.readyCount}/${dg.im.supportedCount} Ready`;
+              document.getElementById('rawMonitorDetailsCard')?.classList.remove('hidden');
               const imBanner = document.getElementById('imSummaryBanner');
               if (imBanner) imBanner.innerHTML = `<strong>Auto-Scanned (${dg.ts}):</strong> ${dg.im.readyCount}/${dg.im.supportedCount} emissions monitors READY | MIL: <strong>${dg.im.milOn ? 'ON' : 'OFF'}</strong>`;
               const imGrid = document.getElementById('imMonitorsGrid');
@@ -5121,6 +5285,7 @@
                 ffBox.innerHTML = '<div class="text-xs text-emerald-300">No active fault codes — Freeze Frame triggers automatically if a fault occurs.</div>';
               }
             }
+            if (dg.mode06 && Object.keys(dg.mode06).length) document.getElementById('rawMonitorDetailsCard')?.classList.remove('hidden');
             const m06Box = document.getElementById('mode06Output');
             if (m06Box && dg.mode06) {
               m06Box.innerHTML = Object.entries(dg.mode06).map(([cyl, vals]) =>
@@ -5135,8 +5300,8 @@
             state.vehicleIdentified = true;
             const vinEl = document.getElementById('homeVinDisplay');
             if (vinEl) vinEl.textContent = `Auto-VIN: ${snap.vin}`;
-            const matched = matchFleetPresetByVin(snap.vin);
-            if (matched) state.vehicle = { ...matched };
+            applyAutoVehicleForVin(snap.vin, snap.vehicleName || '');
+            registerScannedVehicle(snap.vin, state.vehicle, 'scanned');
             state.topology = getTopologyForVehicle(state.vehicle.id, snap.vin);
             renderVehicleSpecs();
             renderTopologyGrid();
@@ -5424,15 +5589,16 @@
 
   
     // ==================== CLOUD LIFETIME HEALTH LOG PDF (v4.8.0) ====================
-    async function generateCloudHealthLogPdf(carKey, vehicleName) {
+    async function generateCloudHealthLogPdf(carKey, vehicleName, explicitVin) {
       const driveUrl = (state.driveSync && state.driveSync.url) || (typeof DEFAULT_DRIVE_SYNC_URL !== 'undefined' ? DEFAULT_DRIVE_SYNC_URL : '');
       let data = null;
       let sourceLabel = 'Local Device History';
+      const targetVin = (explicitVin || (state.vehicle && state.vehicle.id === carKey ? (state.vehicle.vin || state.detectedVin) : '') || '').trim();
 
       if (driveUrl && !driveUrl.includes('DEMO_DISABLED')) {
         showToast(`Fetching ${vehicleName} health log from Google Drive...`);
         try {
-          const vinParam = (state.vehicle && state.vehicle.id === carKey && state.detectedVin) ? `&vin=${encodeURIComponent(state.detectedVin)}` : '';
+          const vinParam = targetVin ? `&vin=${encodeURIComponent(targetVin)}` : '';
           const resp = await fetch(`${driveUrl}?action=health_history&carKey=${encodeURIComponent(carKey)}${vinParam}`, { cache: 'no-store' });
           if (resp.ok) {
             const j = await resp.json();
@@ -5466,7 +5632,7 @@
 
       let y = 690;
       const drawHeader = (txt) => {
-        ops.push(`0.08 0.45 0.58 rg BT /F2 11 Tf 36 ${y} Td (${escPdf(txt)}) Tj ET`);
+        ops.push(`0.08 0.45 0.58 rg BT /F2 9.5 Tf 36 ${y} Td (${escPdf(txt)}) Tj ET`);
         y -= 6;
         ops.push(`0.82 0.86 0.90 RG 0.7 w 36 ${y} m 576 ${y} l S`);
         y -= 15;
@@ -5475,7 +5641,7 @@
         if (y < 52) return;
         const dt = e.date || (e.ts ? new Date(e.ts).toISOString().slice(0, 10) : '--');
         const odo = e.odo != null ? `${Number(e.odo).toLocaleString()} mi` : 'No Odo';
-        const evMap = { manifested: 'ISSUE MANIFESTED', resolved: 'ISSUE RESOLVED', milestone_5k: '5k MILESTONE', milestone_6m: '6-MO BASELINE', rolling_1k: '1k CHECKPOINT', rolling_mo: 'MONTHLY CHECK' };
+        const evMap = { initial_baseline: 'INITIAL BASELINE', manifested: 'ISSUE MANIFESTED', resolved: 'ISSUE RESOLVED', milestone_5k: '5k MILESTONE', milestone_6m: '6-MO BASELINE', rolling_1k: '1k CHECKPOINT', rolling_mo: 'MONTHLY CHECK' };
         const ev = evMap[e.eventType] || String(e.eventType || 'ENTRY').toUpperCase();
         const st = String(e.status || 'healthy').toUpperCase();
         const dtcStr = (e.dtcs && e.dtcs.length) ? `Codes: ${e.dtcs.join(',')}` : '0 Codes';
@@ -5491,7 +5657,7 @@
         }
       };
 
-      drawHeader(`1. PERMANENT LIFETIME LOG (${perm.length} entries - 5,000-mi Milestones & Issue Events)`);
+      drawHeader(`1. PERMANENT LIFETIME LOG (${perm.length} entries - Baseline, 5k-mi & Issues)`);
       if (!perm.length) {
         ops.push(`0.40 0.45 0.52 rg BT /F1 9 Tf 36 ${y} Td (No permanent entries recorded yet. Deploy Drive Logger v3.0 & run backfillAllHealthSummaries.) Tj ET`);
         y -= 20;
@@ -5500,7 +5666,7 @@
       }
 
       y -= 8;
-      drawHeader(`2. RECENT ROLLING CHECKPOINTS (${roll.length} entries - Every 1,000 mi, Last 5)`);
+      drawHeader(`2. RECENT CHECKPOINTS (${roll.length} entries - Every 1,000 mi, Last 5)`);
       if (!roll.length) {
         ops.push(`0.40 0.45 0.52 rg BT /F1 9 Tf 36 ${y} Td (No rolling checkpoints recorded yet.) Tj ET`);
       } else {
@@ -5539,6 +5705,133 @@
         showToast(`Downloaded ${fileName} (${sourceLabel})`);
       }
     }
+
+  
+    // ==================== MASTER ADMIN CLOUD FLEET IMPORT & DEMO SELECTOR (v4.9.0) ====================
+    (function initMasterFleetAndDemoControls() {
+      const demoSel = document.getElementById('demoPresetSelect');
+      if (demoSel) {
+        demoSel.addEventListener('change', () => {
+          const id = demoSel.value;
+          if (!id) return;
+          const found = FLEET_PRESETS.find(p => p.id === id);
+          if (found) {
+            state.vehicle = { ...found, vin: '' };
+            renderVehicleSpecs();
+            renderDynoChart();
+            renderDiagHealthSummary(null);
+            if (!state.demoActive) toggleDemoMode();
+            else {
+              toggleDemoMode();
+              setTimeout(() => toggleDemoMode(), 80);
+            }
+          }
+          demoSel.value = '';
+        });
+      }
+
+      const keyInp = document.getElementById('masterAdminKeyInput');
+      const saveBtn = document.getElementById('saveMasterAdminBtn');
+      const lockBtn = document.getElementById('lockMasterAdminBtn');
+      const statusEl = document.getElementById('masterAdminStatus');
+      const importCard = document.getElementById('masterCloudImportCard');
+      const fetchBtn = document.getElementById('fetchCloudFleetBtn');
+      const searchInp = document.getElementById('cloudFleetSearchInput');
+      const resultsEl = document.getElementById('cloudFleetResultsList');
+      let cachedCloudVehicles = [];
+
+      const refreshMasterUI = () => {
+        const savedKey = IS_PUBLIC_SHOWCASE ? '' : (localStorage.getItem(MASTER_ADMIN_KEY_STORE) || '');
+        if (savedKey) {
+          if (importCard) importCard.classList.remove('hidden');
+          if (lockBtn) lockBtn.classList.remove('hidden');
+          if (keyInp) keyInp.value = savedKey;
+          if (statusEl) statusEl.textContent = 'Master Admin Mode UNLOCKED — Cloud Fleet Lookup is active in Vehicle Profiles.';
+        } else {
+          if (importCard) importCard.classList.add('hidden');
+          if (lockBtn) lockBtn.classList.add('hidden');
+          if (keyInp) keyInp.value = '';
+          if (statusEl) statusEl.textContent = 'Standard mode: Fleet only shows vehicles scanned on this phone.';
+        }
+      };
+
+      const renderCloudVehicles = (filterTxt) => {
+        if (!resultsEl) return;
+        const q = String(filterTxt || '').toLowerCase().trim();
+        const filtered = cachedCloudVehicles.filter(v => !q || String(v.vin || '').toLowerCase().includes(q) || String(v.vehicleName || '').toLowerCase().includes(q));
+        if (!filtered.length) {
+          resultsEl.innerHTML = '<div class="text-slate-400 py-1">No matching vehicles found in Google Drive ledger.</div>';
+          return;
+        }
+        const myFleet = loadMyFleet();
+        resultsEl.innerHTML = filtered.map(v => {
+          const already = myFleet.some(x => x.vin && x.vin === v.vin);
+          const odoTxt = v.latestOdo != null ? ` • ${Number(v.latestOdo).toLocaleString()} mi` : '';
+          const dtTxt = v.updatedAt ? ` • ${String(v.updatedAt).slice(0, 10)}` : '';
+          return `<div class="rounded-lg bg-slate-900/90 border border-slate-800 p-2.5 flex flex-wrap items-center justify-between gap-2">
+            <div class="min-w-0">
+              <div class="font-semibold text-white truncate">${escHtmlSafe(v.vehicleName || v.vin)}</div>
+              <div class="text-[10px] font-mono text-slate-400">${escHtmlSafe(v.vin)}${odoTxt}${dtTxt}</div>
+            </div>
+            <button type="button" data-import-vin="${escHtmlSafe(v.vin)}" data-import-name="${escHtmlSafe(v.vehicleName || v.vin)}" class="cloud-import-car-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold ${already ? 'bg-slate-800 text-slate-400 border border-slate-700' : 'bg-cyan-600/25 hover:bg-cyan-600/40 text-cyan-200 border border-cyan-500/40'}">${already ? 'In My Fleet' : '+ Import'}</button>
+          </div>`;
+        }).join('');
+        resultsEl.querySelectorAll('.cloud-import-car-btn').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const vin = btn.dataset.importVin;
+            const name = btn.dataset.importName;
+            const matched = matchFleetPresetByVin(vin) || { id: 'custom', name, weight: 3500, loss: 15, redline: 6500, disp: 2.0, fuel: 'Gasoline' };
+            registerScannedVehicle(vin, { ...matched, name }, 'imported');
+            renderVehicleSpecs();
+            renderCloudVehicles(searchInp ? searchInp.value : '');
+            showToast(`Imported ${name} into My Fleet.`);
+          });
+        });
+      };
+
+      if (saveBtn) {
+        saveBtn.addEventListener('click', () => {
+          const val = (keyInp ? keyInp.value : '').trim();
+          if (!val) { showToast('Enter your Master Admin Key first.'); return; }
+          localStorage.setItem(MASTER_ADMIN_KEY_STORE, val);
+          refreshMasterUI();
+          showToast('Master Admin Mode unlocked on this phone.');
+        });
+      }
+      if (lockBtn) {
+        lockBtn.addEventListener('click', () => {
+          localStorage.removeItem(MASTER_ADMIN_KEY_STORE);
+          refreshMasterUI();
+          showToast('Master Admin Mode locked.');
+        });
+      }
+      if (searchInp) {
+        searchInp.addEventListener('input', () => renderCloudVehicles(searchInp.value));
+      }
+      if (fetchBtn) {
+        fetchBtn.addEventListener('click', async () => {
+          const driveUrl = (state.driveSync && state.driveSync.url) || (typeof DEFAULT_DRIVE_SYNC_URL !== 'undefined' ? DEFAULT_DRIVE_SYNC_URL : '');
+          const adminKey = localStorage.getItem(MASTER_ADMIN_KEY_STORE) || '';
+          if (!driveUrl || driveUrl.includes('DEMO_DISABLED')) { showToast('Cloud endpoint not configured.'); return; }
+          if (!adminKey) { showToast('Unlock Master Admin Mode first.'); return; }
+          if (resultsEl) resultsEl.innerHTML = '<div class="text-cyan-300 py-1">Loading vehicles from Google Drive ledger...</div>';
+          try {
+            const resp = await fetch(`${driveUrl}?action=list_vehicles&adminKey=${encodeURIComponent(adminKey)}`, { cache: 'no-store' });
+            const j = await resp.json();
+            if (j && j.status === 'unauthorized') {
+              if (resultsEl) resultsEl.innerHTML = '<div class="text-rose-300 py-1">Invalid Master Admin Key — check MASTER_ADMIN_KEY in Apps Script v3.1.</div>';
+              return;
+            }
+            cachedCloudVehicles = (j && Array.isArray(j.vehicles)) ? j.vehicles : [];
+            if (searchInp) searchInp.classList.remove('hidden');
+            renderCloudVehicles(searchInp ? searchInp.value : '');
+          } catch (e) {
+            if (resultsEl) resultsEl.innerHTML = '<div class="text-rose-300 py-1">Could not reach Drive Logger v3.1 (make sure v3.1 is deployed).</div>';
+          }
+        });
+      }
+      refreshMasterUI();
+    })();
 
   </script>
 
