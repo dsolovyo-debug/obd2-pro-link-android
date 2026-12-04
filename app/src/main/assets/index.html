@@ -637,7 +637,7 @@
           <div>
             <div class="flex flex-wrap items-center justify-between gap-2">
             <h2 class="text-base font-bold text-white">Tool &amp; Scanner Controls</h2>
-            <span id="appVersionBadge" class="px-2.5 py-0.5 rounded-full text-[11px] font-mono font-semibold bg-cyan-500/15 text-cyan-300 border border-cyan-500/35">UI v4.12.0 • 2026-12-03</span>
+            <span id="appVersionBadge" class="px-2.5 py-0.5 rounded-full text-[11px] font-mono font-semibold bg-cyan-500/15 text-cyan-300 border border-cyan-500/35">UI v4.12.2 • 2026-12-03</span>
           </div>
             <p class="text-xs text-slate-400">Connect a new OBD2 fob, sync cloud logs, or pull the latest app build (old install files auto-delete after update)</p>
           </div>
@@ -5056,8 +5056,8 @@
         const ok = await checkDriveHealth(true);
         if (ok) showToast('Google Drive Auto-Sync verified OK!');
       });
-      document.getElementById('saveDriveEndpointBtn').addEventListener('click', async () => {
-        const v = document.getElementById('driveEndpointInput').value.trim();
+      document.getElementById('saveDriveEndpointBtn')?.addEventListener('click', async () => {
+        const v = (document.getElementById('driveEndpointInput')?.value || DEFAULT_DRIVE_SYNC_URL).trim();
         state.driveSync.url = v;
         try { localStorage.setItem('obd2_drive_sync_url', v); } catch (e) {}
         updateDriveSyncUI(v ? 'Saved — verifying...' : 'Cleared');

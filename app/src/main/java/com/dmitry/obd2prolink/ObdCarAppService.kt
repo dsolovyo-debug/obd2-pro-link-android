@@ -182,6 +182,28 @@ class ObdCarDashboardScreen(carContext: CarContext) : Screen(carContext) {
         return bmp
     }
 
+    private fun renderPlayStopIcon(running: Boolean): CarIcon {
+        val size = 48
+        val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        val c = Canvas(bmp)
+        val p = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = if (running) COL_ALERT else COL_OK
+            style = Paint.Style.FILL
+        }
+        if (running) {
+            c.drawRoundRect(RectF(12f, 12f, 36f, 36f), 4f, 4f, p)
+        } else {
+            val path = android.graphics.Path().apply {
+                moveTo(15f, 10f)
+                lineTo(38f, 24f)
+                lineTo(15f, 38f)
+                close()
+            }
+            c.drawPath(path, p)
+        }
+        return CarIcon.Builder(IconCompat.createWithBitmap(bmp)).build()
+    }
+
     private fun buildMetric(
         key: String,
         live: JSONObject,
@@ -416,10 +438,11 @@ class ObdCarDashboardScreen(carContext: CarContext) : Screen(carContext) {
                 else -> "Live"
             }
 
+            // Android Auto ActionStrip allows at most 1 text-titled action; 2nd action must be icon-only.
             val actionStrip = ActionStrip.Builder()
                 .addAction(
                     Action.Builder()
-                        .setTitle(capLabel)
+                        .setIcon(renderPlayStopIcon(running))
                         .setOnClickListener { toggleCapture() }
                         .build()
                 )
@@ -442,7 +465,7 @@ class ObdCarDashboardScreen(carContext: CarContext) : Screen(carContext) {
                 .build()
         } catch (t: Throwable) {
             val pane = Pane.Builder()
-                .addRow(Row.Builder().setTitle("OBD2 Pro Link").addText("Reconnecting car display...").build())
+                .addRow(Row.Builder().setTitle("OBD2 Pro Link").addText("Display error: ${t.javaClass.simpleName}: ${(t.message ?: "").take(80)}").build())
                 .addAction(Action.Builder().setTitle("Retry").setOnClickListener { invalidate() }.build())
                 .build()
             PaneTemplate.Builder(pane)
