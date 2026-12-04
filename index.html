@@ -712,7 +712,7 @@
           <div class="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h2 class="text-sm font-bold text-white">Android Auto Driving Display</h2>
-              <p class="text-xs text-slate-400">Pick up to 4 live parameters for your car screen (or use Smart Auto Preset)</p>
+              <p class="text-xs text-slate-400">Pick up to 6 live gauge tiles per vehicle for your car screen (or use Smart Auto Preset)</p>
             </div>
             <button id="aaPresetResetBtn" type="button" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-cyan-600/20 hover:bg-cyan-600/35 text-cyan-200 border border-cyan-500/40">Smart Auto Preset</button>
           </div>
@@ -806,16 +806,7 @@
             <h2 class="text-base font-bold text-white">My Scanned Vehicles</h2>
             <p class="text-xs text-slate-400">Only vehicles scanned on this phone appear here automatically</p>
           </div>
-          <div class="flex items-center gap-2">
-            <select id="demoPresetSelect" class="rounded-lg bg-slate-900 border border-slate-700 px-2.5 py-1.5 text-xs text-slate-200">
-              <option value="">Demo Preview...</option>
-              <option value="elantra">Demo: 2024 Elantra Hybrid</option>
-              <option value="legacy">Demo: 2015 Subaru Legacy</option>
-              <option value="e350">Demo: 2016 Mercedes E350</option>
-              <option value="crv">Demo: 2015 Honda CR-V</option>
-              <option value="crv2017">Demo: 2017 Honda CR-V</option>
-            </select>
-          </div>
+
         </div>
         <div id="masterCloudImportCard" class="hidden rounded-xl bg-cyan-950/30 border border-cyan-500/35 p-3.5 space-y-2.5">
           <div class="flex flex-wrap items-center justify-between gap-2">
@@ -825,7 +816,7 @@
             </div>
             <button id="fetchCloudFleetBtn" type="button" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-cyan-600 hover:bg-cyan-500 text-white">Load Drive Vehicles</button>
           </div>
-          <input id="cloudFleetSearchInput" type="text" placeholder="Filter by VIN or vehicle name..." class="hidden w-full rounded-lg bg-slate-900 border border-slate-700 px-3 py-1.5 text-xs text-white" />
+          <input id="cloudFleetSearchInput" type="text" placeholder="Search Subaru, CRV, Elantra, E350, or VIN..." class="hidden w-full rounded-lg bg-slate-900 border border-slate-700 px-3 py-1.5 text-xs text-white" />
           <div id="cloudFleetResultsList" class="space-y-1.5 text-xs"></div>
         </div>
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5" id="presetCardsContainer"></div>
@@ -3625,7 +3616,7 @@
       const box = document.getElementById('presetCardsContainer');
       const myFleet = loadMyFleet();
       if (!myFleet.length) {
-        box.innerHTML = `<div class="col-span-full rounded-xl bg-slate-900/70 border border-slate-800 p-4 text-xs text-slate-400">No vehicles scanned on this phone yet. Plug into your car and connect — it will appear here automatically. You can also preview any vehicle using the <strong>Demo Preview</strong> dropdown above.</div>`;
+        box.innerHTML = `<div class="col-span-full rounded-xl bg-slate-900/70 border border-slate-800 p-4 text-xs text-slate-400">No vehicles scanned on this phone yet. Plug into your car and connect — it will appear here automatically.</div>`;
       } else {
         box.innerHTML = myFleet.map((p, idx) => {
           const isActive = (state.detectedVin && p.vin && state.detectedVin === p.vin) || (!p.vin && state.vehicle.id === p.id) || (state.vehicle.vin && p.vin && state.vehicle.vin === p.vin) || (!state.detectedVin && !state.vehicle.vin && state.vehicle.id === p.id);
@@ -5769,10 +5760,24 @@
         }
       };
 
+      const normSearch = s => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, '');
       const renderCloudVehicles = (filterTxt) => {
         if (!resultsEl) return;
-        const q = String(filterTxt || '').toLowerCase().trim();
-        const filtered = cachedCloudVehicles.filter(v => !q || String(v.vin || '').toLowerCase().includes(q) || String(v.vehicleName || '').toLowerCase().includes(q));
+        const qRaw = String(filterTxt || '').toLowerCase().trim();
+        const qNorm = normSearch(qRaw);
+        const qTokens = qRaw.split(/\s+/).map(normSearch).filter(Boolean);
+        const filtered = cachedCloudVehicles.filter(v => {
+          if (!qTokens.length) return true;
+          const preset = v.vin ? matchFleetPresetByVin(v.vin) : null;
+          const offline = v.vin ? decodeVinOffline(v.vin) : null;
+          const hay = normSearch([
+            v.vin, v.vehicleName, v.carKey,
+            preset ? preset.name : '',
+            preset ? preset.id : '',
+            offline ? offline.name : ''
+          ].join(' '));
+          return qTokens.every(tok => hay.includes(tok)) || hay.includes(qNorm);
+        });
         if (!filtered.length) {
           resultsEl.innerHTML = '<div class="text-slate-400 py-1">No matching vehicles found in Google Drive ledger.</div>';
           return;
@@ -5871,23 +5876,31 @@
       ];
 
       let selected = [];
+      const getCurCarKey = () => (state.vehicle && state.vehicle.id && state.vehicle.id !== 'custom') ? state.vehicle.id : 'default';
       const loadSaved = () => {
+        const ck = getCurCarKey();
         let raw = '';
-        if (window.AndroidObd && typeof window.AndroidObd.getCarAutoParams === 'function') {
+        if (window.AndroidObd && typeof window.AndroidObd.getCarAutoParamsForCar === 'function') {
+          try { raw = window.AndroidObd.getCarAutoParamsForCar(ck) || ''; } catch (e) {}
+        } else if (window.AndroidObd && typeof window.AndroidObd.getCarAutoParams === 'function') {
           try { raw = window.AndroidObd.getCarAutoParams() || ''; } catch (e) {}
         } else {
-          raw = localStorage.getItem('obd2_car_auto_params_v1') || 'auto';
+          raw = localStorage.getItem('obd2_car_auto_params_' + ck) || localStorage.getItem('obd2_car_auto_params_v1') || 'auto';
         }
-        selected = (!raw || raw === 'auto') ? [] : raw.split(',').map(s => s.trim()).filter(Boolean).slice(0, 4);
+        selected = (!raw || raw === 'auto') ? [] : raw.split(',').map(s => s.trim()).filter(Boolean).slice(0, 6);
       };
 
       const saveSelected = () => {
+        const ck = getCurCarKey();
         const csv = selected.length ? selected.join(',') : 'auto';
-        localStorage.setItem('obd2_car_auto_params_v1', csv);
-        if (window.AndroidObd && typeof window.AndroidObd.setCarAutoParams === 'function') {
+        localStorage.setItem('obd2_car_auto_params_' + ck, csv);
+        if (window.AndroidObd && typeof window.AndroidObd.setCarAutoParamsForCar === 'function') {
+          try { window.AndroidObd.setCarAutoParamsForCar(ck, csv); } catch (e) {}
+        } else if (window.AndroidObd && typeof window.AndroidObd.setCarAutoParams === 'function') {
           try { window.AndroidObd.setCarAutoParams(csv); } catch (e) {}
         }
       };
+      window.__refreshAndroidAutoCustomizer = () => { loadSaved(); render(); };
 
       const render = () => {
         grid.innerHTML = AA_OPTIONS.map(o => {
@@ -5901,9 +5914,9 @@
           chk.addEventListener('change', () => {
             const k = chk.dataset.aaKey;
             if (chk.checked) {
-              if (selected.length >= 4) {
+              if (selected.length >= 6) {
                 chk.checked = false;
-                showToast('Android Auto displays up to 4 parameters per page — uncheck one first.');
+                showToast('Android Auto displays up to 6 gauge tiles per page — uncheck one first.');
                 return;
               }
               if (!selected.includes(k)) selected.push(k);
@@ -5919,7 +5932,7 @@
             statusEl.textContent = 'Active: Smart Auto Preset (Hybrid HV/Temps/12V/RPM on Elantra; Temps/Trims/12V/RPM on gas cars)';
           } else {
             const names = selected.map(k => (AA_OPTIONS.find(o => o.k === k) || {}).label || k);
-            statusEl.textContent = `Active Custom Page (${selected.length}/4): ${names.join(' • ')}`;
+            statusEl.textContent = `Active Custom 6-Tile Grid (${selected.length}/6): ${names.join(' • ')}`;
           }
         }
       };

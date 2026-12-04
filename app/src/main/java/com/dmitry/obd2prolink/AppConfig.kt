@@ -130,16 +130,20 @@ object AppConfig {
     }
 
 
-    fun getCarAutoParams(ctx: Context): List<String> {
-        val raw = ctx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            .getString("car_auto_params", "auto") ?: "auto"
-        return raw.split(",").map { it.trim() }.filter { it.isNotEmpty() }.take(4)
+    fun getCarAutoParams(ctx: Context, carKey: String = "default"): List<String> {
+        val prefs = ctx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val safeKey = carKey.lowercase(java.util.Locale.US).replace(Regex("[^a-z0-9_]"), "").ifEmpty { "default" }
+        val raw = prefs.getString("car_auto_params_$safeKey", null)
+            ?: prefs.getString("car_auto_params", "auto")
+            ?: "auto"
+        return raw.split(",").map { it.trim() }.filter { it.isNotEmpty() }.take(6)
     }
 
-    fun setCarAutoParams(ctx: Context, csv: String) {
-        val clean = csv.split(",").map { it.trim() }.filter { it.isNotEmpty() }.take(4).joinToString(",")
+    fun setCarAutoParams(ctx: Context, csv: String, carKey: String = "default") {
+        val safeKey = carKey.lowercase(java.util.Locale.US).replace(Regex("[^a-z0-9_]"), "").ifEmpty { "default" }
+        val clean = csv.split(",").map { it.trim() }.filter { it.isNotEmpty() }.take(6).joinToString(",")
         ctx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            .edit().putString("car_auto_params", clean.ifEmpty { "auto" }).apply()
+            .edit().putString("car_auto_params_$safeKey", clean.ifEmpty { "auto" }).apply()
     }
 
 }

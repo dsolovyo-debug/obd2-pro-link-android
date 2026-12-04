@@ -464,6 +464,15 @@ class MainActivity : AppCompatActivity() {
         }
 
         @JavascriptInterface
+        fun getCarAutoParamsForCar(carKey: String): String =
+            AppConfig.getCarAutoParams(this@MainActivity, carKey).joinToString(",")
+
+        @JavascriptInterface
+        fun setCarAutoParamsForCar(carKey: String, csv: String) {
+            AppConfig.setCarAutoParams(this@MainActivity, csv, carKey)
+        }
+
+        @JavascriptInterface
         fun setCloudSyncEnabled(enabled: Boolean) {
             AppConfig.setCloudSyncEnabled(this@MainActivity, enabled)
             checkDriveHealthAndFlush()
