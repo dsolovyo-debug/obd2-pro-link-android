@@ -25,7 +25,7 @@ android {
             create("permanent") {
                 storeFile = file(keystorePath!!)
                 storePassword = System.getenv("ANDROID_KEYSTORE_PASSWORD")
-                keyAlias = System.getenv("ANDROID_KEY_ALIAS")
+                keyAlias = System.getenv("ANDROID_KEY_ALIAS") ?: System.getenv("ANDROID_KEYSTORE_ALIAS")
                 keyPassword = System.getenv("ANDROID_KEY_PASSWORD")
             }
         }
@@ -36,6 +36,7 @@ android {
             if (hasPermanentKey) signingConfig = signingConfigs.getByName("permanent")
         }
         release {
+            if (hasPermanentKey) signingConfig = signingConfigs.getByName("permanent")
             isMinifyEnabled = false
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
