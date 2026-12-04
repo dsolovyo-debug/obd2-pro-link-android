@@ -637,7 +637,7 @@
           <div>
             <div class="flex flex-wrap items-center justify-between gap-2">
             <h2 class="text-base font-bold text-white">Tool &amp; Scanner Controls</h2>
-            <span id="appVersionBadge" class="px-2.5 py-0.5 rounded-full text-[11px] font-mono font-semibold bg-cyan-500/15 text-cyan-300 border border-cyan-500/35">UI v4.9.0 • 2026-12-03</span>
+            <span id="appVersionBadge" class="px-2.5 py-0.5 rounded-full text-[11px] font-mono font-semibold bg-cyan-500/15 text-cyan-300 border border-cyan-500/35">UI v4.10.0 • 2026-12-03</span>
           </div>
             <p class="text-xs text-slate-400">Connect a new OBD2 fob, sync cloud logs, or pull the latest app build (old install files auto-delete after update)</p>
           </div>
@@ -689,6 +689,20 @@
             <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Recent Recorded Drives</div>
             <div id="nativeSessionsBox" class="rounded-xl bg-slate-950/70 border border-slate-800 p-3 text-[11px] font-mono text-slate-300 space-y-1">No recorded background sessions yet.</div>
           </div>
+        </div>
+
+        
+        <!-- Android Auto Driving Display Customizer (v4.10.0) -->
+        <div class="rounded-2xl bg-[#111827] border border-slate-800 p-4 sm:p-5 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 class="text-sm font-bold text-white">Android Auto Driving Display</h2>
+              <p class="text-xs text-slate-400">Pick up to 4 live parameters for your car screen (or use Smart Auto Preset)</p>
+            </div>
+            <button id="aaPresetResetBtn" type="button" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-cyan-600/20 hover:bg-cyan-600/35 text-cyan-200 border border-cyan-500/40">Smart Auto Preset</button>
+          </div>
+          <div id="aaParamsGrid" class="grid grid-cols-2 sm:grid-cols-3 gap-2 text-xs"></div>
+          <div id="aaParamsStatus" class="text-[11px] text-slate-400">Active: Smart Auto Preset (Hybrid HV/Temps/12V/RPM on Elantra; Temps/Trims/12V/RPM on gas vehicles)</div>
         </div>
 
         <!-- Advanced / One-Time Setup Drawer (Tucked out of sight) -->
@@ -5786,6 +5800,96 @@
         });
       }
       refreshMasterUI();
+    })();
+
+  
+    // ==================== ANDROID AUTO PARAMETER CUSTOMIZER (v4.10.0) ====================
+    (function initAndroidAutoCustomizer() {
+      const grid = document.getElementById('aaParamsGrid');
+      const statusEl = document.getElementById('aaParamsStatus');
+      const resetBtn = document.getElementById('aaPresetResetBtn');
+      if (!grid) return;
+
+      const AA_OPTIONS = [
+        { k: 'rpm_speed', label: 'RPM & Speed' },
+        { k: 'coolant', label: 'Coolant & Intake' },
+        { k: 'oil_temp', label: 'Engine Oil Temp' },
+        { k: 'volts', label: '12V Battery Volts' },
+        { k: 'fuel_trims', label: 'Fuel Trims (STFT/LTFT)' },
+        { k: 'hv_bms', label: 'Hybrid HV Pack' },
+        { k: 'hv_delta', label: 'HV Cell Balance' },
+        { k: 'tpms', label: 'Tire Pressures (TPMS)' },
+        { k: 'maf_load', label: 'MAF & Engine Load' },
+        { k: 'throttle_timing', label: 'Throttle & Timing' },
+        { k: 'odometer', label: 'Odometer' },
+        { k: 'faults', label: 'Faults & Smog I/M' }
+      ];
+
+      let selected = [];
+      const loadSaved = () => {
+        let raw = '';
+        if (window.AndroidObd && typeof window.AndroidObd.getCarAutoParams === 'function') {
+          try { raw = window.AndroidObd.getCarAutoParams() || ''; } catch (e) {}
+        } else {
+          raw = localStorage.getItem('obd2_car_auto_params_v1') || 'auto';
+        }
+        selected = (!raw || raw === 'auto') ? [] : raw.split(',').map(s => s.trim()).filter(Boolean).slice(0, 4);
+      };
+
+      const saveSelected = () => {
+        const csv = selected.length ? selected.join(',') : 'auto';
+        localStorage.setItem('obd2_car_auto_params_v1', csv);
+        if (window.AndroidObd && typeof window.AndroidObd.setCarAutoParams === 'function') {
+          try { window.AndroidObd.setCarAutoParams(csv); } catch (e) {}
+        }
+      };
+
+      const render = () => {
+        grid.innerHTML = AA_OPTIONS.map(o => {
+          const on = selected.includes(o.k);
+          return `<label class="flex items-center gap-2 rounded-xl px-2.5 py-2 border cursor-pointer transition ${on ? 'bg-cyan-500/15 border-cyan-500/50 text-cyan-200' : 'bg-slate-900/70 border-slate-800 text-slate-300 hover:border-slate-700'}">
+            <input type="checkbox" data-aa-key="${o.k}" ${on ? 'checked' : ''} class="accent-cyan-400" />
+            <span class="truncate">${o.label}</span>
+          </label>`;
+        }).join('');
+        grid.querySelectorAll('input[data-aa-key]').forEach(chk => {
+          chk.addEventListener('change', () => {
+            const k = chk.dataset.aaKey;
+            if (chk.checked) {
+              if (selected.length >= 4) {
+                chk.checked = false;
+                showToast('Android Auto displays up to 4 parameters per page — uncheck one first.');
+                return;
+              }
+              if (!selected.includes(k)) selected.push(k);
+            } else {
+              selected = selected.filter(x => x !== k);
+            }
+            saveSelected();
+            render();
+          });
+        });
+        if (statusEl) {
+          if (!selected.length) {
+            statusEl.textContent = 'Active: Smart Auto Preset (Hybrid HV/Temps/12V/RPM on Elantra; Temps/Trims/12V/RPM on gas cars)';
+          } else {
+            const names = selected.map(k => (AA_OPTIONS.find(o => o.k === k) || {}).label || k);
+            statusEl.textContent = `Active Custom Page (${selected.length}/4): ${names.join(' • ')}`;
+          }
+        }
+      };
+
+      if (resetBtn) {
+        resetBtn.addEventListener('click', () => {
+          selected = [];
+          saveSelected();
+          render();
+          showToast('Android Auto reset to Smart Auto Preset.');
+        });
+      }
+
+      loadSaved();
+      render();
     })();
 
   </script>

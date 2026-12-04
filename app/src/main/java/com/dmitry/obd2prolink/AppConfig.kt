@@ -129,4 +129,17 @@ object AppConfig {
         return if (label.isNotEmpty()) "$label ($v)" else "Vehicle ($v)"
     }
 
+
+    fun getCarAutoParams(ctx: Context): List<String> {
+        val raw = ctx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .getString("car_auto_params", "auto") ?: "auto"
+        return raw.split(",").map { it.trim() }.filter { it.isNotEmpty() }.take(4)
+    }
+
+    fun setCarAutoParams(ctx: Context, csv: String) {
+        val clean = csv.split(",").map { it.trim() }.filter { it.isNotEmpty() }.take(4).joinToString(",")
+        ctx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit().putString("car_auto_params", clean.ifEmpty { "auto" }).apply()
+    }
+
 }

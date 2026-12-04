@@ -456,6 +456,14 @@ class MainActivity : AppCompatActivity() {
         }
 
         @JavascriptInterface
+        fun getCarAutoParams(): String = AppConfig.getCarAutoParams(this@MainActivity).joinToString(",")
+
+        @JavascriptInterface
+        fun setCarAutoParams(csv: String) {
+            AppConfig.setCarAutoParams(this@MainActivity, csv)
+        }
+
+        @JavascriptInterface
         fun setCloudSyncEnabled(enabled: Boolean) {
             AppConfig.setCloudSyncEnabled(this@MainActivity, enabled)
             checkDriveHealthAndFlush()
@@ -650,6 +658,7 @@ class MainActivity : AppCompatActivity() {
                     put("durationMin", AppConfig.getDurationMinutes(this@MainActivity))
                     put("keywords", AppConfig.getCarKeywords(this@MainActivity).joinToString(","))
                     put("driveUrl", AppConfig.getDriveUrl(this@MainActivity))
+                    put("carAutoParams", AppConfig.getCarAutoParams(this@MainActivity).joinToString(","))
                 })
             }.toString()
         }
