@@ -346,6 +346,22 @@ class MainActivity : AppCompatActivity() {
 
         @JavascriptInterface
         fun openApkUpdate() {
+            // Google Play build (release, not debuggable): Play policy forbids self-updating via APK
+            // downloads, so send the user to the Play listing instead. Sideloaded debug APK keeps the updater.
+            val isDebuggable = (applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0
+            if (!isDebuggable) {
+                runOnUiThread {
+                    refreshUiInBackground(forceReloadOnUpdate = true)
+                    val market = Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=$packageName"))
+                    runCatching { startActivity(market) }.onFailure {
+                        runCatching {
+                            startActivity(Intent(Intent.ACTION_VIEW,
+                                Uri.parse("https://play.google.com/store/apps/details?id=$packageName")))
+                        }
+                    }
+                }
+                return
+            }
             runOnUiThread {
                 Toast.makeText(this@MainActivity, "Downloading latest APK (old installer auto-cleaned)...", Toast.LENGTH_LONG).show()
                 refreshUiInBackground(forceReloadOnUpdate = true)
