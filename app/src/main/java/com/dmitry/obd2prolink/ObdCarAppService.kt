@@ -303,7 +303,7 @@ class ObdCarDashboardScreen(carContext: CarContext) : Screen(carContext) {
                 val ign = optD(live, "timingDeg")
                 val isEv = rpmVal != null && rpmVal == 0.0 && hv.length() > 0
                 val big = if (isEv) "EV" else "${fmtInt(thr)}%"
-                GaugeMetric("Throttle", big, "THR %", "Timing ${fmt1(ign)}°", if (thr == null) COL_IDLE else if (isEv) COL_OK else COL_CYAN)
+                GaugeMetric("Throttle", big, "THR %", if (isEv) "Engine off (EV)" else "Throttle Opening", if (thr == null) COL_IDLE else if (isEv) COL_OK else COL_CYAN)
             }
             "misfires" -> {
                 val m6 = diag.optJSONObject("mode06")
@@ -387,7 +387,7 @@ class ObdCarDashboardScreen(carContext: CarContext) : Screen(carContext) {
                 }
                 val big = ltft?.let { String.format(Locale.US, "%+.1f%%", it) } ?: "--"
                 val stStr = stft?.let { String.format(Locale.US, "%+.1f%%", it) } ?: "--"
-                GaugeMetric("Long Trim", big, "LTFT", "STFT $stStr", col)
+                GaugeMetric("Long Trim", big, "LTFT", "Learned Correction", col)
             }
             "lambda" -> {
                 val lam = optD(live, "o2Lambda")
