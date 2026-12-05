@@ -319,6 +319,24 @@
 
     <!-- ==================== VIEW 3: LIVE DATA & 4-CHANNEL GRAPH ==================== -->
     <section id="view-live" class="view-panel hidden space-y-4">
+      <!-- 6-System Organized Live Telemetry View (v4.13.0 — from Driving Notes) -->
+      <div class="rounded-2xl bg-[#111827] border border-slate-800 p-4 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="text-sm font-bold text-white">Live Systems View</h2>
+            <p class="text-xs text-slate-400">Organized by vehicle system — mirrors your Android Auto layout</p>
+          </div>
+        </div>
+        <div id="liveSystemTabs" class="flex flex-wrap gap-1.5 text-xs">
+          <button type="button" data-sys-tab="engine" class="sys-tab-btn px-2.5 py-1 rounded-lg font-semibold bg-cyan-600 text-white">1. Engine</button>
+          <button type="button" data-sys-tab="trans" class="sys-tab-btn px-2.5 py-1 rounded-lg font-semibold bg-slate-800 text-slate-300">2. Trans</button>
+          <button type="button" data-sys-tab="fuel" class="sys-tab-btn px-2.5 py-1 rounded-lg font-semibold bg-slate-800 text-slate-300">3. Fuel</button>
+          <button type="button" data-sys-tab="elec" class="sys-tab-btn px-2.5 py-1 rounded-lg font-semibold bg-slate-800 text-slate-300">4. Electrical</button>
+          <button type="button" data-sys-tab="thermal" class="sys-tab-btn px-2.5 py-1 rounded-lg font-semibold bg-slate-800 text-slate-300">5. Thermal</button>
+          <button type="button" data-sys-tab="tires" class="sys-tab-btn px-2.5 py-1 rounded-lg font-semibold bg-slate-800 text-slate-300">6. Tires</button>
+        </div>
+        <div id="liveSystemGrid" class="grid grid-cols-2 sm:grid-cols-3 gap-2.5 text-xs"></div>
+      </div>
       <!-- Primary Cluster -->
       <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
         <div class="rounded-2xl bg-[#111827] border border-slate-800 p-4 flex flex-col items-center justify-center">
@@ -637,7 +655,7 @@
           <div>
             <div class="flex flex-wrap items-center justify-between gap-2">
             <h2 class="text-base font-bold text-white">Tool &amp; Scanner Controls</h2>
-            <span id="appVersionBadge" class="px-2.5 py-0.5 rounded-full text-[11px] font-mono font-semibold bg-cyan-500/15 text-cyan-300 border border-cyan-500/35">UI v4.12.2 • 2026-12-03</span>
+            <span id="appVersionBadge" class="px-2.5 py-0.5 rounded-full text-[11px] font-mono font-semibold bg-cyan-500/15 text-cyan-300 border border-cyan-500/35">UI v4.14.0 • 2026-12-04</span>
           </div>
             <p class="text-xs text-slate-400">Connect a new OBD2 fob, sync cloud logs, or pull the latest app build (old install files auto-delete after update)</p>
           </div>
@@ -692,6 +710,36 @@
         </div>
 
         
+        
+        <!-- Automated Email Health Reports (v4.14.0) -->
+        <div class="rounded-2xl bg-[#111827] border border-slate-800 p-4 sm:p-5 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 class="text-sm font-bold text-white">Automated Email Health Reports</h2>
+              <p class="text-xs text-slate-400">Monthly last-drive summary, full health report every 5,000 miles, and immediate post-drive fault alerts</p>
+            </div>
+            <label class="inline-flex items-center gap-2 text-xs font-semibold text-emerald-300 cursor-pointer">
+              <input id="emailReportsEnabledChk" type="checkbox" checked class="w-4 h-4 accent-emerald-500 rounded" />
+              Enabled
+            </label>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <div>
+              <label class="block text-[11px] text-slate-400 mb-1">Your Email Address</label>
+              <input id="ownerEmailInput" type="email" placeholder="you@example.com" class="w-full rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-xs text-white" />
+            </div>
+            <div>
+              <label class="block text-[11px] text-slate-400 mb-1">Your Name (optional)</label>
+              <input id="ownerNameInput" type="text" placeholder="Driver name for email greeting" class="w-full rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-xs text-white" />
+            </div>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <button id="saveEmailPrefsBtn" type="button" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-cyan-600 hover:bg-cyan-500 text-white">Save &amp; Link My Cars</button>
+            <button id="sendTestEmailBtn" type="button" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700">Send Test Email</button>
+          </div>
+          <div id="emailReportsStatus" class="text-[11px] text-slate-400">Enter your email once to link all vehicles registered on this phone.</div>
+        </div>
+
         <!-- Android Auto Driving Display Customizer (v4.10.0) -->
         <div class="rounded-2xl bg-[#111827] border border-slate-800 p-4 sm:p-5 space-y-3">
           <div class="flex flex-wrap items-center justify-between gap-2">
@@ -2967,7 +3015,8 @@
       if (!rows.length && !hasExtra && state.driveSync.metaSent) return false;
       if (!state.driveSync.sessionId) state.driveSync.sessionId = makeSessionId();
       const vinPrefix = state.detectedVin ? `${state.detectedVin}_` : '';
-      const payload = { sessionId: state.driveSync.sessionId, vehicle: `${vinPrefix}${state.vehicle.name}`, vin: state.detectedVin || '', rows, ...extra };
+      const _ep = (typeof loadOwnerEmailPrefs === 'function') ? loadOwnerEmailPrefs() : { ownerEmail: '', ownerName: '', emailEnabled: false };
+      const payload = { sessionId: state.driveSync.sessionId, vehicle: `${vinPrefix}${state.vehicle.name}`, vin: state.detectedVin || '', ownerEmail: _ep.ownerEmail, ownerName: _ep.ownerName, emailEnabled: _ep.emailEnabled, rows, ...extra };
       if (!state.driveSync.metaSent) {
         payload.meta = { device: state.ble.device?.name || state.mode, vin: state.detectedVin, vehicle: state.vehicle, units: state.units };
         state.driveSync.metaSent = true;
@@ -3251,6 +3300,7 @@
     }
 
     function renderTelemetryUI() {
+      if (typeof window.__renderLiveSystemsView === "function") window.__renderLiveSystemsView();
       computePowerTorqueVe();
       const t = state.telemetry;
       const imp = state.units === 'imperial';
@@ -6141,7 +6191,249 @@
       renderServiceTracker();
     })();
 
-  </script>
+  
+    // ==================== 6-SYSTEM ORGANIZED LIVE VIEW (v4.13.0) ====================
+    (function initLiveSystemsView() {
+      const grid = document.getElementById('liveSystemGrid');
+      const tabsBox = document.getElementById('liveSystemTabs');
+      if (!grid || !tabsBox) return;
+      let activeSys = 'engine';
+
+      const f1 = v => (typeof v === 'number' && !isNaN(v)) ? v.toFixed(1) : '--';
+      const f2 = v => (typeof v === 'number' && !isNaN(v)) ? v.toFixed(2) : '--';
+      const f0 = v => (typeof v === 'number' && !isNaN(v)) ? Math.round(v).toLocaleString() : '--';
+      const cToF = c => (typeof c === 'number' && !isNaN(c)) ? ((c * 9 / 5) + 32) : null;
+
+      function renderLiveSystemsView() {
+        const t = state.telemetry || {};
+        const ex = state.extraSensors || {};
+        const hb = state.hvBms || {};
+        const dg = state.lastDiagSnap || {};
+        const tpms = ex.tpms || {};
+        const ibs = ex.ibs12v || {};
+        const dct = ex.dct || {};
+        const mph = (typeof t.speedKmh === 'number') ? (t.speedKmh * 0.621371) : null;
+        const cltF = cToF(t.coolantC);
+        const iatF = cToF(t.iatC);
+        const isEv = (t.rpm === 0 && hb && hb.socPct != null);
+
+        let misfires = '--';
+        if (dg.mode06) {
+          let tot = 0;
+          Object.values(dg.mode06).forEach(v => { tot += (v && v.current) || 0; });
+          misfires = String(tot);
+        }
+
+        let tiles = [];
+        if (activeSys === 'engine') {
+          tiles = [
+            { k: 'Engine RPM', v: isEv ? '0 (EV)' : f0(t.rpm), s: `${f0(mph)} mph` },
+            { k: 'Mode 06 Misfires', v: misfires, s: 'Total current' },
+            { k: 'Ignition Timing', v: `${f1(t.timingDeg)}°`, s: 'Spark advance' },
+            { k: 'Mass Air Flow', v: `${f1(t.mafGs)} g/s`, s: `Load ${f0(t.load)}%` },
+            { k: 'Manifold MAP', v: `${f0(t.mapKpa)} kPa`, s: 'Intake pressure' },
+            { k: 'Throttle Position', v: isEv ? '0% (EV)' : `${f0(t.throttle)}%`, s: 'Plate angle' }
+          ];
+        } else if (activeSys === 'trans') {
+          tiles = [
+            { k: 'Trans Fluid Temp', v: `${f0(ex.atfTempF ?? ex.cvtTempF)}°F`, s: 'ATF / CVT / DCT' },
+            { k: 'Current Gear', v: dct.actualGear || dct.shifter || '--', s: dct.commandedGear ? `Cmd ${dct.commandedGear}` : 'Shift status' },
+            { k: 'Clutch / Brake', v: ex.tccSlipRpm != null ? `${f0(ex.tccSlipRpm)} rpm` : (dct.brakeSwitch || '--'), s: 'Slip / Pedal' },
+            { k: 'Engine Load', v: `${f0(t.load)}%`, s: 'Drivetrain load' },
+            { k: 'Active Faults', v: String((dg.dtcs || []).length), s: (dg.dtcs && dg.dtcs.length) ? dg.dtcs.join(', ') : 'All clear' },
+            { k: 'Odometer', v: ex.odometerMi ? `${f0(ex.odometerMi)} mi` : '--', s: 'Live vehicle miles' }
+          ];
+        } else if (activeSys === 'fuel') {
+          tiles = [
+            { k: 'Fuel Rail Pressure', v: t.fuelRailPsi != null ? `${f0(t.fuelRailPsi)} psi` : '--', s: 'Pump delivery' },
+            { k: 'Fuel Flow Rate', v: t.fuelRateGs != null ? `${f2(t.fuelRateGs)} g/s` : '--', s: 'Live flow' },
+            { k: 'Short-Term Trim', v: t.stft != null ? `${t.stft > 0 ? '+' : ''}${f1(t.stft)}%` : '--', s: 'STFT' },
+            { k: 'Long-Term Trim', v: t.ltft != null ? `${t.ltft > 0 ? '+' : ''}${f1(t.ltft)}%` : '--', s: 'LTFT (spec ±8%)' },
+            { k: 'Air-Fuel (Lambda)', v: (t.o2Lambda != null && t.o2Lambda < 1.99) ? f2(t.o2Lambda) : '--', s: 'Target ~1.00' },
+            { k: 'Fuel Tank Level', v: t.fuelLevelPct != null ? `${f0(t.fuelLevelPct)}%` : '--', s: 'Remaining' }
+          ];
+        } else if (activeSys === 'elec') {
+          tiles = [
+            { k: '12V System Volts', v: `${f2(t.voltage)} V`, s: t.voltage >= 13.4 ? 'Alternator charging' : 'Resting' },
+            { k: '12V Battery Health', v: ibs.batt12vSohPct != null ? `${f0(ibs.batt12vSohPct)}%` : '--', s: ibs.batt12vSocPct != null ? `SOC ${f0(ibs.batt12vSocPct)}%` : 'IBS sensor' },
+            { k: 'HV Battery SOC', v: hb.socPct != null ? `${f1(hb.socPct)}%` : '--', s: hb.packV != null ? `${f1(hb.packV)} V` : 'Hybrid/EV' },
+            { k: 'HV Pack Current', v: hb.currentA != null ? `${hb.currentA > 0 ? '+' : ''}${f1(hb.currentA)} A` : '--', s: 'Charge / Discharge' },
+            { k: 'HV Cell Balance', v: hb.cellDeltaMv != null ? `${f0(hb.cellDeltaMv)} mV` : '--', s: 'Max-Min cell Δ' },
+            { k: 'HV Battery SOH', v: ex.hvSohPct != null ? `${f1(ex.hvSohPct)}%` : '--', s: 'State of Health' }
+          ];
+        } else if (activeSys === 'thermal') {
+          tiles = [
+            { k: 'Coolant (ECT)', v: cltF != null ? `${f0(cltF)}°F` : '--', s: 'Engine coolant' },
+            { k: 'Engine Oil Temp', v: ex.oilTempF != null ? `${f0(ex.oilTempF)}°F` : '--', s: 'Oil thermal' },
+            { k: 'Intake Air (IAT)', v: iatF != null ? `${f0(iatF)}°F` : '--', s: 'Intake / Intercooler' },
+            { k: 'Ambient Outside', v: t.ambientF != null ? `${f0(t.ambientF)}°F` : '--', s: 'Outside air' },
+            { k: 'Catalyst Temp', v: t.catTemp1F != null ? `${f0(t.catTemp1F)}°F` : '--', s: 'Exhaust cat' },
+            { k: 'HV Pack / Relay', v: hb.tempF != null ? `${f0(hb.tempF)}°F` : '--', s: 'Hybrid thermal' }
+          ];
+        } else {
+          tiles = [
+            { k: 'Front Left (FL)', v: tpms.tpmsFlPsi > 5 ? `${f1(tpms.tpmsFlPsi)} psi` : '--', s: tpms.tpmsFlF != null ? `${f0(tpms.tpmsFlF)}°F` : 'TPMS' },
+            { k: 'Front Right (FR)', v: tpms.tpmsFrPsi > 5 ? `${f1(tpms.tpmsFrPsi)} psi` : '--', s: tpms.tpmsFrF != null ? `${f0(tpms.tpmsFrF)}°F` : 'TPMS' },
+            { k: 'Rear Left (RL)', v: tpms.tpmsRlPsi > 5 ? `${f1(tpms.tpmsRlPsi)} psi` : '--', s: tpms.tpmsRlF != null ? `${f0(tpms.tpmsRlF)}°F` : 'TPMS' },
+            { k: 'Rear Right (RR)', v: tpms.tpmsRrPsi > 5 ? `${f1(tpms.tpmsRrPsi)} psi` : '--', s: tpms.tpmsRrF != null ? `${f0(tpms.tpmsRrF)}°F` : 'TPMS' },
+            { k: 'Odometer', v: ex.odometerMi ? `${f0(ex.odometerMi)} mi` : '--', s: 'Live miles' },
+            { k: 'Tire Wear Tracker', v: 'Service Tab', s: 'Log set/rotation in Fleet' }
+          ];
+        }
+
+        grid.innerHTML = tiles.map(x => `
+          <div class="rounded-xl bg-slate-900/80 border border-slate-800 p-2.5">
+            <div class="text-[10px] text-slate-400 uppercase tracking-wide">${escHtmlSafe(x.k)}</div>
+            <div class="text-sm font-bold font-mono text-white mt-0.5">${escHtmlSafe(x.v)}</div>
+            <div class="text-[10px] text-slate-400 mt-0.5 truncate">${escHtmlSafe(x.s)}</div>
+          </div>
+        `).join('');
+      }
+
+      tabsBox.querySelectorAll('.sys-tab-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          activeSys = btn.dataset.sysTab;
+          tabsBox.querySelectorAll('.sys-tab-btn').forEach(b => {
+            const on = b.dataset.sysTab === activeSys;
+            b.className = on
+              ? 'sys-tab-btn px-2.5 py-1 rounded-lg font-semibold bg-cyan-600 text-white'
+              : 'sys-tab-btn px-2.5 py-1 rounded-lg font-semibold bg-slate-800 text-slate-300';
+          });
+          renderLiveSystemsView();
+        });
+      });
+
+      window.__renderLiveSystemsView = renderLiveSystemsView;
+      renderLiveSystemsView();
+    })();
+
+  
+    // -------------------------------------------------------------------------
+    // Automated Email Health Reports Preferences (v4.14.0)
+    // -------------------------------------------------------------------------
+    const OWNER_EMAIL_PREFS_KEY = 'obd2_owner_email_prefs_v1';
+
+    function loadOwnerEmailPrefs() {
+      try {
+        const raw = localStorage.getItem(OWNER_EMAIL_PREFS_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && typeof parsed === 'object') {
+            return {
+              ownerEmail: String(parsed.ownerEmail || '').trim(),
+              ownerName: String(parsed.ownerName || '').trim(),
+              emailEnabled: parsed.emailEnabled !== false
+            };
+          }
+        }
+      } catch (e) {}
+      return { ownerEmail: '', ownerName: '', emailEnabled: true };
+    }
+
+    function saveOwnerEmailPrefsLocal(prefs) {
+      try { localStorage.setItem(OWNER_EMAIL_PREFS_KEY, JSON.stringify(prefs)); } catch (e) {}
+    }
+
+    function collectRegisteredVehiclesForEmail() {
+      const map = new Map();
+      try {
+        (loadMyFleet() || []).forEach(c => {
+          const vin = String((c && c.vin) || '').toUpperCase().trim();
+          if (vin && vin.length >= 11 && !map.has(vin)) {
+            map.set(vin, { vin, name: (c && c.name) || vin });
+          }
+        });
+      } catch (e) {}
+      if (state.detectedVin && String(state.detectedVin).length >= 11) {
+        const vin = String(state.detectedVin).toUpperCase().trim();
+        if (!map.has(vin)) map.set(vin, { vin, name: (state.vehicle && state.vehicle.name) || vin });
+      }
+      return Array.from(map.values());
+    }
+
+    function initEmailReportsUI() {
+      const emailInp = document.getElementById('ownerEmailInput');
+      const nameInp = document.getElementById('ownerNameInput');
+      const enabledChk = document.getElementById('emailReportsEnabledChk');
+      const saveBtn = document.getElementById('saveEmailPrefsBtn');
+      const testBtn = document.getElementById('sendTestEmailBtn');
+      const statusEl = document.getElementById('emailReportsStatus');
+      if (!emailInp || !enabledChk) return;
+
+      const prefs = loadOwnerEmailPrefs();
+      emailInp.value = prefs.ownerEmail;
+      if (nameInp) nameInp.value = prefs.ownerName;
+      enabledChk.checked = prefs.emailEnabled;
+      if (statusEl && prefs.ownerEmail) {
+        statusEl.textContent = prefs.emailEnabled
+          ? `Active for ${prefs.ownerEmail} — monthly digest, 5,000-mi reports & post-drive alerts.`
+          : `Paused for ${prefs.ownerEmail} — toggle Enabled to resume automated reports.`;
+      }
+
+      const postEmailAction = async (bodyObj, okMsg) => {
+        if (typeof IS_PUBLIC_SHOWCASE !== 'undefined' && IS_PUBLIC_SHOWCASE) {
+          if (statusEl) statusEl.textContent = 'Preview mode: In the live Android app, this links your cars for automated email reports.';
+          return;
+        }
+        const url = (state.driveSync && state.driveSync.url || '').trim();
+        if (!url) {
+          if (statusEl) statusEl.textContent = 'Saved locally (Cloud Sync endpoint unavailable).';
+          return;
+        }
+        try {
+          await fetch(url, {
+            method: 'POST',
+            mode: 'no-cors',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify(bodyObj)
+          });
+          if (statusEl) statusEl.textContent = okMsg;
+        } catch (err) {
+          if (statusEl) statusEl.textContent = 'Saved locally — will sync on your next drive when online.';
+        }
+      };
+
+      saveBtn?.addEventListener('click', async () => {
+        const ownerEmail = (emailInp.value || '').trim();
+        const ownerName = (nameInp?.value || '').trim();
+        const emailEnabled = Boolean(enabledChk.checked);
+        if (ownerEmail && (!ownerEmail.includes('@') || !ownerEmail.includes('.'))) {
+          if (statusEl) statusEl.textContent = 'Please enter a valid email address.';
+          return;
+        }
+        const next = { ownerEmail, ownerName, emailEnabled };
+        saveOwnerEmailPrefsLocal(next);
+        const vehicles = collectRegisteredVehiclesForEmail();
+        if (!ownerEmail) {
+          if (statusEl) statusEl.textContent = 'Email cleared — automated reports disabled on this phone.';
+        } else {
+          if (statusEl) statusEl.textContent = 'Syncing email preferences to your registered vehicles...';
+        }
+        await postEmailAction(
+          { type: 'email_prefs', ownerEmail, ownerName, emailEnabled, vehicles },
+          ownerEmail
+            ? `Saved! Linked ${ownerEmail} to ${vehicles.length} registered vehicle(s). Future scanned cars will link automatically.`
+            : 'Cleared email preferences.'
+        );
+      });
+
+      testBtn?.addEventListener('click', async () => {
+        const ownerEmail = (emailInp.value || '').trim();
+        const ownerName = (nameInp?.value || '').trim();
+        if (!ownerEmail || !ownerEmail.includes('@') || !ownerEmail.includes('.')) {
+          if (statusEl) statusEl.textContent = 'Enter and save a valid email address first.';
+          return;
+        }
+        if (statusEl) statusEl.textContent = `Sending test report to ${ownerEmail}...`;
+        await postEmailAction(
+          { type: 'send_test_email', ownerEmail, ownerName },
+          `Test email requested for ${ownerEmail} — check your inbox in ~10 seconds.`
+        );
+      });
+    }
+
+    if (document.readyState === 'loading') { document.addEventListener('DOMContentLoaded', initEmailReportsUI); } else { initEmailReportsUI(); }
+</script>
 
   <!-- Bluetooth Scanner Picker Modal (auto-opens if Capture 20m doesn't find a known fob) -->
   <div id="btPickerModal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">

@@ -5,6 +5,7 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
+import android.graphics.Path
 import android.graphics.RectF
 import android.graphics.Typeface
 import android.os.Handler
@@ -19,6 +20,7 @@ import androidx.car.app.model.CarIcon
 import androidx.car.app.model.GridItem
 import androidx.car.app.model.GridTemplate
 import androidx.car.app.model.ItemList
+import androidx.car.app.model.ListTemplate
 import androidx.car.app.model.Pane
 import androidx.car.app.model.PaneTemplate
 import androidx.car.app.model.Row
@@ -49,15 +51,57 @@ class ObdCarSession : Session() {
     override fun onCreateScreen(intent: Intent): Screen = ObdCarDashboardScreen(carContext)
 }
 
+class ObdSystemPickerScreen(
+    carContext: CarContext,
+    private val activeSystemId: String,
+    private val onSelect: (String) -> Unit
+) : Screen(carContext) {
+
+    override fun onGetTemplate(): Template {
+        val systems = listOf(
+            Triple(ObdCarDashboardScreen.SYS_CUSTOM, "Overview (Custom)", "Your 6 favorite tiles or Smart Auto Preset"),
+            Triple(ObdCarDashboardScreen.SYS_ENGINE, "1. Engine System", "RPM, Misfires, Timing, MAF, MAP, Throttle"),
+            Triple(ObdCarDashboardScreen.SYS_TRANS, "2. Transmission & Drivetrain", "Gear, Fluid Temp, Clutch/Brake, Load, Faults"),
+            Triple(ObdCarDashboardScreen.SYS_FUEL, "3. Fuel System", "Fuel Rail PSI, Flow Rate, STFT/LTFT, Lambda"),
+            Triple(ObdCarDashboardScreen.SYS_ELEC, "4. Electrical & Charging", "12V Volts/SOH, HV Battery SOC/V/A/Cell Δ"),
+            Triple(ObdCarDashboardScreen.SYS_THERMAL, "5. Thermal & Cooling", "Coolant, Oil Temp, Intake IAT, Cat, Ambient"),
+            Triple(ObdCarDashboardScreen.SYS_TIRES, "6. Tires & Wheel Dynamics", "FL/FR/RL/RR Tire Pressures & Temps")
+        )
+        val list = ItemList.Builder()
+        systems.forEach { (id, title, sub) ->
+            val mark = if (id == activeSystemId) "✓ $title" else title
+            list.addItem(
+                Row.Builder()
+                    .setTitle(mark)
+                    .addText(sub)
+                    .setOnClickListener {
+                        onSelect(id)
+                        screenManager.pop()
+                    }
+                    .build()
+            )
+        }
+        return ListTemplate.Builder()
+            .setTitle("OBD2 Systems")
+            .setHeaderAction(Action.BACK)
+            .setSingleList(list.build())
+            .build()
+    }
+}
+
 class ObdCarDashboardScreen(carContext: CarContext) : Screen(carContext) {
 
     private val handler = Handler(Looper.getMainLooper())
-    private var activeTabId = TAB_LIVE
+    private var activeSystemId = SYS_CUSTOM
 
     companion object {
-        private const val TAB_LIVE = "tab_live"
-        private const val TAB_HEALTH = "tab_health"
-        private const val TAB_DEEP = "tab_deep"
+        const val SYS_CUSTOM = "sys_custom"
+        const val SYS_ENGINE = "sys_engine"
+        const val SYS_TRANS = "sys_trans"
+        const val SYS_FUEL = "sys_fuel"
+        const val SYS_ELEC = "sys_elec"
+        const val SYS_THERMAL = "sys_thermal"
+        const val SYS_TIRES = "sys_tires"
 
         private const val COL_OK = 0xFF10B981.toInt()      // Emerald green
         private const val COL_WATCH = 0xFFF59E0B.toInt()   // Amber
@@ -76,9 +120,7 @@ class ObdCarDashboardScreen(carContext: CarContext) : Screen(carContext) {
 
     private val refreshTick = object : Runnable {
         override fun run() {
-            if (ObdCaptureService.isRunning) {
-                invalidate()
-            }
+            if (ObdCaptureService.isRunning) invalidate()
             handler.postDelayed(this, 2500L)
         }
     }
@@ -130,7 +172,7 @@ class ObdCarDashboardScreen(carContext: CarContext) : Screen(carContext) {
         }
     }
 
-    // 128x128 ARGB_8888 = 64 KB per tile (6 tiles = 384 KB, safely under Android's 1 MB Binder IPC limit)
+    // 128x128 ARGB_8888 = 64 KB per tile (6 tiles = 384 KB, safely under Android's 1 MB Binder limit)
     private fun renderGaugeTileBitmap(valueText: String, badgeSub: String, ringColor: Int): Bitmap {
         val size = 128
         val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
@@ -193,7 +235,7 @@ class ObdCarDashboardScreen(carContext: CarContext) : Screen(carContext) {
         if (running) {
             c.drawRoundRect(RectF(12f, 12f, 36f, 36f), 4f, 4f, p)
         } else {
-            val path = android.graphics.Path().apply {
+            val path = Path().apply {
                 moveTo(15f, 10f)
                 lineTo(38f, 24f)
                 lineTo(15f, 38f)
@@ -204,6 +246,21 @@ class ObdCarDashboardScreen(carContext: CarContext) : Screen(carContext) {
         return CarIcon.Builder(IconCompat.createWithBitmap(bmp)).build()
     }
 
+    private fun tireTile(label: String, psiKey: String, tempKey: String, extra: JSONObject): GaugeMetric {
+        val tpms = extra.optJSONObject("tpms") ?: JSONObject()
+        val psi = optD(tpms, psiKey)
+        val tf = optD(tpms, tempKey)
+        val col = when {
+            psi == null || psi <= 5.0 -> COL_IDLE
+            psi < 27.0 -> COL_ALERT
+            psi < 30.0 -> COL_WATCH
+            else -> COL_OK
+        }
+        val big = if (psi != null && psi > 5.0) fmt1(psi) else "--"
+        val det = if (tf != null && tf > -30) "Temp ${fmtInt(tf)}°F" else "PSI"
+        return GaugeMetric(label, big, "PSI", det, col)
+    }
+
     private fun buildMetric(
         key: String,
         live: JSONObject,
@@ -212,6 +269,7 @@ class ObdCarDashboardScreen(carContext: CarContext) : Screen(carContext) {
         diag: JSONObject
     ): GaugeMetric {
         return when (key) {
+            // 1. Engine System
             "rpm_speed" -> {
                 val rpm = optD(live, "rpm")
                 val mph = optD(live, "mph")
@@ -225,28 +283,134 @@ class ObdCarDashboardScreen(carContext: CarContext) : Screen(carContext) {
                 val big = if (rpm != null && rpm == 0.0 && hv.length() > 0) "EV" else fmtInt(rpm)
                 GaugeMetric("Engine", big, "RPM", "${fmtInt(mph)} mph • Load ${fmtInt(load)}%", col)
             }
-            "coolant" -> {
-                val clt = optD(live, "coolantF")
-                val iat = optD(live, "intakeF")
+            "timing" -> {
+                val ign = optD(live, "timingDeg")
+                GaugeMetric("Spark Timing", "${fmt1(ign)}°", "ADVANCE", "Ignition Timing", if (ign == null) COL_IDLE else COL_CYAN)
+            }
+            "maf" -> {
+                val maf = optD(live, "maf")
+                val load = optD(live, "load")
+                GaugeMetric("Mass Air Flow", fmt1(maf), "MAF g/s", "Load ${fmtInt(load)}%", if (maf == null) COL_IDLE else COL_CYAN)
+            }
+            "map" -> {
+                val map = optD(live, "mapKpa")
+                val baro = optD(live, "baroKpa")
+                GaugeMetric("Manifold MAP", fmtInt(map), "kPa", "Baro ${fmtInt(baro)} kPa", if (map == null) COL_IDLE else COL_CYAN)
+            }
+            "throttle_timing" -> {
+                val rpmVal = optD(live, "rpm")
+                val thr = optD(live, "throttle")
+                val ign = optD(live, "timingDeg")
+                val isEv = rpmVal != null && rpmVal == 0.0 && hv.length() > 0
+                val big = if (isEv) "EV" else "${fmtInt(thr)}%"
+                GaugeMetric("Throttle", big, "THR %", "Timing ${fmt1(ign)}°", if (thr == null) COL_IDLE else if (isEv) COL_OK else COL_CYAN)
+            }
+            "misfires" -> {
+                val m6 = diag.optJSONObject("mode06")
+                var total = -1
+                if (m6 != null) {
+                    total = 0
+                    val keys = m6.keys()
+                    while (keys.hasNext()) total += m6.optJSONObject(keys.next())?.optInt("current", 0) ?: 0
+                }
                 val col = when {
-                    clt == null -> COL_IDLE
-                    clt >= 225 -> COL_ALERT
-                    clt >= 212 -> COL_WATCH
+                    total < 0 -> COL_IDLE
+                    total >= 25 -> COL_WATCH
                     else -> COL_OK
                 }
-                GaugeMetric("Coolant", "${fmtInt(clt)}°", "TEMP F", "Intake ${fmtInt(iat)}°F", col)
+                GaugeMetric("Misfires", if (total < 0) "--" else "$total", "MODE 06", if (total in 0..24) "Normal" else "Watch (25+)", col)
             }
-            "oil_temp" -> {
-                val oil = optD(extra, "oilTempF")
-                val clt = optD(live, "coolantF")
+
+            // 2. Transmission & Drivetrain
+            "trans_gear" -> {
+                val dct = extra.optJSONObject("dct") ?: JSONObject()
+                val gear = dct.optString("actualGear", "").ifBlank { dct.optString("shifter", "--") }
+                val cmd = dct.optString("commandedGear", "")
+                val col = if (gear == "--") COL_IDLE else COL_CYAN
+                GaugeMetric("Gear / Shift", gear.take(5), "GEAR", if (cmd.isNotBlank()) "Cmd: $cmd" else "Drivetrain", col)
+            }
+            "trans_temp" -> {
+                val tTemp = optD(extra, "atfTempF") ?: optD(extra, "cvtTempF")
                 val col = when {
-                    oil == null -> COL_IDLE
-                    oil >= 250 -> COL_ALERT
-                    oil >= 230 -> COL_WATCH
+                    tTemp == null -> COL_IDLE
+                    tTemp >= 230 -> COL_ALERT
+                    tTemp >= 205 -> COL_WATCH
                     else -> COL_OK
                 }
-                GaugeMetric("Oil Temp", "${fmtInt(oil)}°", "OIL F", "Coolant ${fmtInt(clt)}°F", col)
+                GaugeMetric("Trans Fluid", "${fmtInt(tTemp)}°", "ATF/CVT", "Thermal", col)
             }
+            "trans_clutch" -> {
+                val dct = extra.optJSONObject("dct") ?: JSONObject()
+                val brake = dct.optString("brakeSwitch", "--")
+                val slip = optD(extra, "tccSlipRpm")
+                val big = if (slip != null) fmtInt(slip) else brake.take(5)
+                val sub = if (slip != null) "SLIP RPM" else "BRAKE"
+                GaugeMetric("Clutch / Brake", big, sub, if (slip != null) "TCC Slip" else "Pedal Status", if (big == "--") COL_IDLE else COL_CYAN)
+            }
+            "load_only" -> {
+                val load = optD(live, "load")
+                val tq = optD(live, "actualTqPct")
+                GaugeMetric("Engine Load", "${fmtInt(load)}%", "LOAD", "Torque ${fmtInt(tq)}%", if (load == null) COL_IDLE else COL_CYAN)
+            }
+
+            // 3. Fuel System
+            "fuel_rail" -> {
+                val psi = optD(live, "fuelRailPsi")
+                val big = if (psi != null && psi >= 1000) String.format(Locale.US, "%.1fk", psi / 1000.0) else fmtInt(psi)
+                GaugeMetric("Fuel Rail", big, "PSI", if (psi != null) "${fmtInt(psi)} psi" else "Pump Pressure", if (psi == null) COL_IDLE else COL_CYAN)
+            }
+            "fuel_rate" -> {
+                val rate = optD(live, "fuelRateGs")
+                GaugeMetric("Fuel Flow", fmt2(rate), "g/s", "Injector Rate", if (rate == null) COL_IDLE else COL_CYAN)
+            }
+            "stft" -> {
+                val stft = optD(live, "stft")
+                val absS = stft?.let { kotlin.math.abs(it) }
+                val col = when {
+                    absS == null -> COL_IDLE
+                    absS >= 15.0 -> COL_ALERT
+                    absS > 8.0 -> COL_WATCH
+                    else -> COL_OK
+                }
+                val big = stft?.let { String.format(Locale.US, "%+.1f%%", it) } ?: "--"
+                GaugeMetric("Short Trim", big, "STFT", "Live Correction", col)
+            }
+            "fuel_trims" -> {
+                val ltft = optD(live, "ltft")
+                val stft = optD(live, "stft")
+                val absL = ltft?.let { kotlin.math.abs(it) }
+                val col = when {
+                    absL == null -> COL_IDLE
+                    absL >= 15.0 -> COL_ALERT
+                    absL > 8.0 -> COL_WATCH
+                    else -> COL_OK
+                }
+                val big = ltft?.let { String.format(Locale.US, "%+.1f%%", it) } ?: "--"
+                val stStr = stft?.let { String.format(Locale.US, "%+.1f%%", it) } ?: "--"
+                GaugeMetric("Long Trim", big, "LTFT", "STFT $stStr", col)
+            }
+            "lambda" -> {
+                val lam = optD(live, "o2Lambda")
+                val col = when {
+                    lam == null || lam >= 1.99 -> COL_IDLE
+                    lam < 0.85 || lam > 1.15 -> COL_WATCH
+                    else -> COL_OK
+                }
+                val big = if (lam != null && lam < 1.99) fmt2(lam) else "--"
+                GaugeMetric("Air-Fuel", big, "LAMBDA", "Target ~1.00", col)
+            }
+            "fuel_level" -> {
+                val fl = optD(live, "fuelLevelPct")
+                val col = when {
+                    fl == null -> COL_IDLE
+                    fl < 12.0 -> COL_ALERT
+                    fl < 20.0 -> COL_WATCH
+                    else -> COL_OK
+                }
+                GaugeMetric("Fuel Tank", "${fmtInt(fl)}%", "LEVEL", "Remaining", col)
+            }
+
+            // 4. Electrical & Charging System
             "volts" -> {
                 val v = optD(live, "volts")
                 val col = when {
@@ -257,25 +421,22 @@ class ObdCarDashboardScreen(carContext: CarContext) : Screen(carContext) {
                 }
                 val st = when {
                     v == null -> "Standby"
-                    v >= 13.4 -> "Charging"
+                    v >= 13.4 -> "Alternator OK"
                     v >= 12.2 -> "Resting OK"
                     else -> "Low 12V"
                 }
-                GaugeMetric("12V Battery", "${fmt1(v)}V", "12V SYS", "${fmt2(v)}V • $st", col)
+                GaugeMetric("12V System", "${fmt1(v)}V", "VOLTS", "${fmt2(v)}V • $st", col)
             }
-            "fuel_trims" -> {
-                val ltft = optD(live, "ltft")
-                val stft = optD(live, "stft")
-                val absLtft = ltft?.let { kotlin.math.abs(it) }
+            "ibs_12v" -> {
+                val ibs = extra.optJSONObject("ibs12v") ?: JSONObject()
+                val soh = optD(ibs, "batt12vSohPct")
+                val soc = optD(ibs, "batt12vSocPct")
                 val col = when {
-                    absLtft == null -> COL_IDLE
-                    absLtft >= 15.0 -> COL_ALERT
-                    absLtft > 8.0 -> COL_WATCH
+                    soh == null -> COL_IDLE
+                    soh < 70.0 -> COL_WATCH
                     else -> COL_OK
                 }
-                val big = ltft?.let { String.format(Locale.US, "%+.1f%%", it) } ?: "--"
-                val stStr = stft?.let { String.format(Locale.US, "%+.1f%%", it) } ?: "--"
-                GaugeMetric("Fuel Trim", big, "LTFT", "STFT $stStr", col)
+                GaugeMetric("12V Health", "${fmtInt(soh)}%", "12V SOH", "SOC ${fmtInt(soc)}%", col)
             }
             "hv_bms" -> {
                 val soc = optD(hv, "socPct")
@@ -289,22 +450,85 @@ class ObdCarDashboardScreen(carContext: CarContext) : Screen(carContext) {
                 val aStr = pa?.let { String.format(Locale.US, "%+.0fA", it) } ?: "--"
                 GaugeMetric("HV Pack", "${fmtInt(soc)}%", "HV SOC", "${fmtInt(pv)}V • $aStr", col)
             }
+            "hv_power" -> {
+                val pv = optD(hv, "packV")
+                val pa = optD(hv, "currentA")
+                val big = pa?.let { String.format(Locale.US, "%+.0fA", it) } ?: "--"
+                GaugeMetric("HV Current", big, "PACK A", "Pack ${fmtInt(pv)}V", if (pa == null) COL_IDLE else COL_CYAN)
+            }
             "hv_delta" -> {
                 val dmv = optD(hv, "cellDeltaMv")
-                val soh = optD(extra, "hvSohPct")
+                val iso = optD(hv, "isolationKohm")
                 val col = when {
                     dmv == null -> COL_IDLE
                     dmv >= 60 -> COL_ALERT
                     dmv > 40 -> COL_WATCH
                     else -> COL_OK
                 }
-                GaugeMetric("HV Balance", "${fmtInt(dmv)}", "CELL mV", "SOH ${fmtInt(soh)}%", col)
+                GaugeMetric("HV Cell Δ", "${fmtInt(dmv)}", "mV", "Iso ${fmtInt(iso)} kΩ", col)
             }
+            "hv_soh" -> {
+                val soh = optD(extra, "hvSohPct")
+                val col = when {
+                    soh == null -> COL_IDLE
+                    soh < 80.0 -> COL_WATCH
+                    else -> COL_OK
+                }
+                GaugeMetric("HV Health", "${fmtInt(soh)}%", "HV SOH", "Battery SOH", col)
+            }
+
+            // 5. Thermal & Cooling System
+            "coolant" -> {
+                val clt = optD(live, "coolantF")
+                val col = when {
+                    clt == null -> COL_IDLE
+                    clt >= 225 -> COL_ALERT
+                    clt >= 212 -> COL_WATCH
+                    else -> COL_OK
+                }
+                GaugeMetric("Coolant (ECT)", "${fmtInt(clt)}°", "TEMP F", "Engine Coolant", col)
+            }
+            "oil_temp" -> {
+                val oil = optD(extra, "oilTempF")
+                val col = when {
+                    oil == null -> COL_IDLE
+                    oil >= 250 -> COL_ALERT
+                    oil >= 230 -> COL_WATCH
+                    else -> COL_OK
+                }
+                GaugeMetric("Oil Temp", "${fmtInt(oil)}°", "OIL F", "Engine Oil", col)
+            }
+            "intake_temp" -> {
+                val iat = optD(live, "intakeF")
+                GaugeMetric("Intake (IAT)", "${fmtInt(iat)}°", "AIR F", "Intake Air", if (iat == null) COL_IDLE else COL_CYAN)
+            }
+            "ambient_temp" -> {
+                val amb = optD(live, "ambientF")
+                GaugeMetric("Ambient Air", "${fmtInt(amb)}°", "OUT F", "Outside Temp", if (amb == null) COL_IDLE else COL_CYAN)
+            }
+            "cat_temp" -> {
+                val cat = optD(live, "catTemp1F")
+                val col = when {
+                    cat == null -> COL_IDLE
+                    cat >= 1650 -> COL_WATCH
+                    else -> COL_OK
+                }
+                GaugeMetric("Catalyst", "${fmtInt(cat)}°", "CAT F", "Exhaust Temp", col)
+            }
+            "hv_temp" -> {
+                val rel = optD(hv, "relayTempF") ?: optD(hv, "tempF")
+                GaugeMetric("HV Temp", "${fmtInt(rel)}°", "HV F", "Pack / Relay", if (rel == null) COL_IDLE else COL_CYAN)
+            }
+
+            // 6. Tires & Wheel Dynamics
+            "tire_fl" -> tireTile("Front Left", "tpmsFlPsi", "tpmsFlF", extra)
+            "tire_fr" -> tireTile("Front Right", "tpmsFrPsi", "tpmsFrF", extra)
+            "tire_rl" -> tireTile("Rear Left", "tpmsRlPsi", "tpmsRlF", extra)
+            "tire_rr" -> tireTile("Rear Right", "tpmsRrPsi", "tpmsRrF", extra)
             "tpms" -> {
                 val tpms = extra.optJSONObject("tpms") ?: JSONObject()
                 val vals = listOf("tpmsFlPsi", "tpmsFrPsi", "tpmsRlPsi", "tpmsRrPsi")
-                    .mapNotNull { optD(tpms, it) }
-                    .filter { it > 5.0 }
+                    .mapNotNull { optD(tpms, it) }.filter { it > 5.0 }
                 val minP = vals.minOrNull()
                 val col = when {
                     minP == null -> COL_IDLE
@@ -315,22 +539,7 @@ class ObdCarDashboardScreen(carContext: CarContext) : Screen(carContext) {
                 val detail = if (vals.size == 4) {
                     "${fmtInt(optD(tpms, "tpmsFlPsi"))}/${fmtInt(optD(tpms, "tpmsFrPsi"))} • ${fmtInt(optD(tpms, "tpmsRlPsi"))}/${fmtInt(optD(tpms, "tpmsRrPsi"))}"
                 } else "4-Wheel TPMS"
-                GaugeMetric("Tires (Min)", "${fmtInt(minP)}", "PSI", detail, col)
-            }
-            "maf_load" -> {
-                val maf = optD(live, "maf")
-                val load = optD(live, "load")
-                val col = if (maf == null) COL_IDLE else COL_CYAN
-                GaugeMetric("Airflow", fmt1(maf), "MAF g/s", "Load ${fmtInt(load)}%", col)
-            }
-            "throttle_timing" -> {
-                val rpmVal = optD(live, "rpm")
-                val thr = optD(live, "throttle")
-                val ign = optD(live, "timingDeg")
-                val isEv = rpmVal != null && rpmVal == 0.0 && hv.length() > 0
-                val big = if (isEv) "EV" else "${fmtInt(thr)}%"
-                val col = if (thr == null) COL_IDLE else if (isEv) COL_OK else COL_CYAN
-                GaugeMetric("Throttle", big, "THR %", "Timing ${fmt1(ign)}°", col)
+                GaugeMetric("Lowest Tire", "${fmtInt(minP)}", "PSI", detail, col)
             }
             "odometer" -> {
                 val odo = optD(extra, "odometerMi")
@@ -338,41 +547,18 @@ class ObdCarDashboardScreen(carContext: CarContext) : Screen(carContext) {
                 val detail = odo?.let { String.format(Locale.US, "%,.0f mi", it) } ?: "Waiting..."
                 GaugeMetric("Odometer", big, "MILES", detail, if (odo == null) COL_IDLE else COL_CYAN)
             }
-            "im_readiness" -> {
-                val im = diag.optJSONObject("im")
-                val ready = im?.optInt("readyCount", -1) ?: -1
-                val total = im?.optInt("supportedCount", -1) ?: -1
-                val col = when {
-                    ready < 0 || total <= 0 -> COL_IDLE
-                    ready == total -> COL_OK
-                    else -> COL_WATCH
-                }
-                val big = if (ready >= 0 && total > 0) "$ready/$total" else "--"
-                GaugeMetric("Smog I/M", big, "READY", if (ready == total && total > 0) "All Ready" else "Monitors", col)
-            }
-            "misfires" -> {
-                val m6 = diag.optJSONObject("mode06")
-                var total = -1
-                if (m6 != null) {
-                    total = 0
-                    val keys = m6.keys()
-                    while (keys.hasNext()) {
-                        val k = keys.next()
-                        total += m6.optJSONObject(k)?.optInt("current", 0) ?: 0
-                    }
-                }
-                val col = when {
-                    total < 0 -> COL_IDLE
-                    total >= 25 -> COL_WATCH
-                    else -> COL_OK
-                }
-                GaugeMetric("Misfires", if (total < 0) "--" else "$total", "MODE 06", if (total in 0..24) "Normal" else "Watch (25+)", col)
+            "maf_load" -> {
+                val maf = optD(live, "maf")
+                val load = optD(live, "load")
+                GaugeMetric("Airflow", fmt1(maf), "MAF g/s", "Load ${fmtInt(load)}%", if (maf == null) COL_IDLE else COL_CYAN)
             }
             else -> { // "faults"
                 val dtcs = diag.optJSONArray("dtcs")
                 val cnt = dtcs?.length() ?: 0
+                val im = diag.optJSONObject("im")
+                val imTxt = if (im != null) "${im.optInt("readyCount", 0)}/${im.optInt("supportedCount", 0)} I/M" else "All Clear"
                 val col = if (diag.length() == 0 && !ObdCaptureService.isRunning) COL_IDLE else if (cnt > 0) COL_ALERT else COL_OK
-                val codeTxt = if (cnt > 0 && dtcs != null) (0 until minOf(cnt, 2)).joinToString(", ") { dtcs.optString(it) } else "All Clear"
+                val codeTxt = if (cnt > 0 && dtcs != null) (0 until minOf(cnt, 2)).joinToString(", ") { dtcs.optString(it) } else imTxt
                 GaugeMetric("Faults", "$cnt", "DTC", codeTxt, col)
             }
         }
@@ -389,18 +575,29 @@ class ObdCarDashboardScreen(carContext: CarContext) : Screen(carContext) {
             val carKey = detectCarKey(ObdCaptureService.currentVin, veh)
             val isHybrid = hv.length() > 0 || veh.contains("Hybrid", ignoreCase = true)
 
-            val keys: List<String> = when (activeTabId) {
-                TAB_LIVE -> {
+            val keys: List<String> = when (activeSystemId) {
+                SYS_ENGINE -> listOf("rpm_speed", "misfires", "timing", "maf", "map", "throttle_timing")
+                SYS_TRANS -> listOf("trans_gear", "trans_temp", "trans_clutch", "load_only", "faults", "odometer")
+                SYS_FUEL -> listOf("fuel_rail", "fuel_rate", "stft", "fuel_trims", "lambda", "fuel_level")
+                SYS_ELEC -> listOf("volts", "ibs_12v", "hv_bms", "hv_power", "hv_delta", "hv_soh")
+                SYS_THERMAL -> listOf("coolant", "oil_temp", "intake_temp", "ambient_temp", "cat_temp", "hv_temp")
+                SYS_TIRES -> listOf("tire_fl", "tire_fr", "tire_rl", "tire_rr", "tpms", "odometer")
+                else -> {
                     val saved = AppConfig.getCarAutoParams(carContext, carKey)
                     if (saved.isNotEmpty() && saved.first() != "auto") saved.take(6)
                     else if (isHybrid) listOf("hv_bms", "hv_delta", "coolant", "oil_temp", "volts", "rpm_speed")
                     else listOf("coolant", "oil_temp", "fuel_trims", "volts", "tpms", "rpm_speed")
                 }
-                TAB_HEALTH -> listOf("faults", "im_readiness", "misfires", "volts", "fuel_trims", "tpms")
-                else -> {
-                    if (isHybrid) listOf("hv_bms", "hv_delta", "oil_temp", "throttle_timing", "maf_load", "odometer")
-                    else listOf("oil_temp", "maf_load", "throttle_timing", "coolant", "odometer", "tpms")
-                }
+            }
+
+            val sysLabel = when (activeSystemId) {
+                SYS_ENGINE -> "1. Engine"
+                SYS_TRANS -> "2. Trans"
+                SYS_FUEL -> "3. Fuel"
+                SYS_ELEC -> "4. Electrical"
+                SYS_THERMAL -> "5. Thermal"
+                SYS_TIRES -> "6. Tires"
+                else -> "Overview"
             }
 
             val listBuilder = ItemList.Builder()
@@ -420,25 +617,6 @@ class ObdCarDashboardScreen(carContext: CarContext) : Screen(carContext) {
             }
 
             val running = ObdCaptureService.isRunning
-            val connected = ObdCaptureService.isBleConnected
-            val capLabel = if (running) (if (connected) "Stop" else "Scanning") else "Start"
-            val nextTab = when (activeTabId) {
-                TAB_LIVE -> TAB_HEALTH
-                TAB_HEALTH -> TAB_DEEP
-                else -> TAB_LIVE
-            }
-            val nextLabel = when (nextTab) {
-                TAB_HEALTH -> "Health"
-                TAB_DEEP -> "Deep"
-                else -> "Live"
-            }
-            val tabLbl = when (activeTabId) {
-                TAB_HEALTH -> "Health"
-                TAB_DEEP -> "Deep"
-                else -> "Live"
-            }
-
-            // Android Auto ActionStrip allows at most 1 text-titled action; 2nd action must be icon-only.
             val actionStrip = ActionStrip.Builder()
                 .addAction(
                     Action.Builder()
@@ -448,17 +626,19 @@ class ObdCarDashboardScreen(carContext: CarContext) : Screen(carContext) {
                 )
                 .addAction(
                     Action.Builder()
-                        .setTitle(nextLabel)
+                        .setTitle("Systems")
                         .setOnClickListener {
-                            activeTabId = nextTab
-                            invalidate()
+                            screenManager.push(ObdSystemPickerScreen(carContext, activeSystemId) { chosen ->
+                                activeSystemId = chosen
+                                invalidate()
+                            })
                         }
                         .build()
                 )
                 .build()
 
             GridTemplate.Builder()
-                .setTitle("$veh • $tabLbl")
+                .setTitle("$veh • $sysLabel")
                 .setHeaderAction(Action.APP_ICON)
                 .setActionStrip(actionStrip)
                 .setSingleList(listBuilder.build())
