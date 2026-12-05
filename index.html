@@ -6457,7 +6457,7 @@
         await postEmailAction(
           { type: 'email_prefs', ownerEmail, ownerName, emailEnabled, vehicles },
           ownerEmail
-            ? `Saved! Linked ${ownerEmail} to ${vehicles.length} registered vehicle(s). Future scanned cars will link automatically.`
+            ? `Saved! If ${ownerEmail} isn't confirmed yet, check that inbox for a confirmation email and tap the link — reports start after that.`
             : 'Cleared email preferences.'
         );
       });
@@ -6472,7 +6472,7 @@
         if (statusEl) statusEl.textContent = `Sending test report to ${ownerEmail}...`;
         await postEmailAction(
           { type: 'send_test_email', ownerEmail, ownerName },
-          `Test email requested for ${ownerEmail} — check your inbox in ~10 seconds.`
+          `Requested. If ${ownerEmail} is confirmed, the test report arrives in a minute; otherwise you'll get a confirmation email first.`
         );
       });
     }
