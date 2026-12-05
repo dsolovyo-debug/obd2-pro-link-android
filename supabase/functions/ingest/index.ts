@@ -19,6 +19,12 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-
 const VIN_RE = /^[A-HJ-NPR-Z0-9]{11,17}$/;
 const DTC_RE = /^[PCBU][0-9A-F]{4}$/;
 
+const CORS = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+  "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info",
+};
+
 type Json = Record<string, unknown>;
 
 const str = (v: unknown, max = 64) =>
@@ -28,10 +34,11 @@ const num = (v: unknown) =>
 const reply = (status: number, body: Json) =>
   new Response(JSON.stringify(body), {
     status,
-    headers: { "Content-Type": "application/json" },
+    headers: { ...CORS, "Content-Type": "application/json" },
   });
 
 Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS });
   if (req.method !== "POST") return reply(405, { error: "POST only" });
   let p: Json;
   try {
