@@ -6,6 +6,12 @@ object AppConfig {
     const val PREFS_NAME = "obd2_pro_link_prefs"
     const val DEFAULT_DRIVE_URL =
         "https://script.google.com/macros/s/AKfycbz1hGnF56n-N6ebow9QNXd0KwS22C2-o1OJPTUDHN9yHNXzlkL-B2PsaLobKa5nPT0k/exec"
+    // Opt-in anonymous telemetry backend (Supabase). The publishable key is public by design:
+    // tables have RLS on and no grants to public roles; the app can only call these two functions.
+    const val TELEMETRY_BASE_URL = "https://clckvuwcxfotwgmcvxfh.supabase.co/functions/v1"
+    const val TELEMETRY_PUBLISHABLE_KEY = "sb_publishable_XvALcKIGiNFTZ8GINGCB7Q_3q6DJzOv"
+    const val TELEMETRY_CONSENT_VERSION = "2026-12-05"
+
     const val DEFAULT_CAR_KEYWORDS =
         "ELANTRA,HYUNDAI,SUBARU,LEGACY,MB BLUETOOTH,MERCEDES,HANDSFREELINK,HONDA,IOS-VLINK"
     const val DEFAULT_DURATION_MIN = 20

@@ -11,9 +11,16 @@ Drive logger (`server/drive_logger.gs`); this database holds no names, emails or
   rate-limits each install.
 - `functions/delete-my-data`: deletes everything for one install.
 
-## One-time setup
+## Live project (set up 2026-12-05)
+- Project `obd2-telemetry` (ref `clckvuwcxfotwgmcvxfh`), org "OBD2 Pro Link", free plan.
+- Functions: `https://clckvuwcxfotwgmcvxfh.supabase.co/functions/v1/ingest` and `/delete-my-data`,
+  legacy JWT check off (they validate input themselves); called with the publishable key.
+- Both migrations applied. End-to-end tested: consent refused without a version, VIN cut to 11,
+  GPS stat dropped, bad DTC dropped, public key can't read tables, delete removes everything.
+
+## One-time setup (for a new project)
 1. Create a Supabase project (free tier), region US East.
-2. SQL Editor: paste and run the migration file.
+2. SQL Editor: run both migration files in order.
 3. Edge Functions: create `ingest` and `delete-my-data` from these files. They read
    `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY`, which Supabase provides automatically.
 4. Put the project URL and the **anon** key (public by design) in the app config.
