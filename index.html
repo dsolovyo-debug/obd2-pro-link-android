@@ -76,9 +76,9 @@
       <!-- Row 1: Full Brand Title + Primary Connect Action (Never Clips!) -->
       <div class="flex items-center justify-between gap-2">
         <div data-view="home" class="bottom-nav-btn cursor-pointer flex items-center gap-2 min-w-0" title="Back to Home">
-          <div class="w-8 h-8 rounded-xl bg-gradient-to-br from-cyan-500 to-blue-600 flex items-center justify-center shrink-0 shadow-lg shadow-cyan-500/20">
+          <button id="aboutAppIconBtn" type="button" title="About OBD2 Pro Link" aria-label="About OBD2 Pro Link" class="w-8 h-8 rounded-xl bg-gradient-to-br from-cyan-500 to-blue-600 flex items-center justify-center shrink-0 shadow-lg shadow-cyan-500/20 hover:brightness-110 active:scale-95 transition cursor-pointer">
             <svg class="w-4 h-4 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
-          </div>
+          </button>
           <div class="min-w-0">
             <h1 class="text-sm sm:text-base font-bold tracking-tight text-white whitespace-nowrap leading-tight">OBD2 Pro Link</h1>
             <p id="activeVehicleLabel" class="text-[10px] sm:text-[11px] text-slate-400 truncate">Not Connected — Auto-VIN Ready</p>
@@ -670,7 +670,7 @@
           <div>
             <div class="flex flex-wrap items-center justify-between gap-2">
             <h2 class="text-base font-bold text-white">Tool &amp; Scanner Controls</h2>
-            <span id="appVersionBadge" class="px-2.5 py-0.5 rounded-full text-[11px] font-mono font-semibold bg-cyan-500/15 text-cyan-300 border border-cyan-500/35">Showcase v4.14.0 • Public Preview</span>
+            <span id="appVersionBadge" class="px-2.5 py-0.5 rounded-full text-[11px] font-mono font-semibold bg-cyan-500/15 text-cyan-300 border border-cyan-500/35">Showcase v4.14.1 • Public Preview</span>
           </div>
             <p class="text-xs text-slate-400">Connect a new OBD2 fob, sync cloud logs, or pull the latest app build (old install files auto-delete after update)</p>
           </div>
@@ -6478,6 +6478,74 @@
     }
 
     if (document.readyState === 'loading') { document.addEventListener('DOMContentLoaded', initEmailReportsUI); } else { initEmailReportsUI(); }
+
+    // -------------------------------------------------------------------------
+    // Clickable Top-Left App Icon -> About Popup (v4.14.1)
+    // -------------------------------------------------------------------------
+    const APP_BUILD_INFO = {
+      version: 'v4.14.1',
+      date: '2026-12-05',
+      timestamp: '09:20:00 AM ET',
+      iso: '2026-12-05T09:20:00-05:00'
+    };
+
+    function initAboutAppPopup() {
+      const triggerBtn = document.getElementById('aboutAppIconBtn');
+      const modal = document.getElementById('aboutAppModal');
+      const closeBtn = document.getElementById('closeAboutModalBtn');
+      const okBtn = document.getElementById('aboutOkBtn');
+      const nativeRow = document.getElementById('aboutNativeRow');
+      const nativeVal = document.getElementById('aboutNativeVal');
+      const cloudVal = document.getElementById('aboutCloudVal');
+      if (!triggerBtn || !modal) return;
+
+      const openAbout = () => {
+        // Real version + build time come from the installed Android app (set by CI at build time).
+        // The UI constants below are only a fallback for the web preview.
+        try {
+          const raw = (window.AndroidObd && typeof window.AndroidObd.getAppVersion === 'function')
+            ? window.AndroidObd.getAppVersion() : '';
+          const info = raw ? JSON.parse(raw) : null;
+          if (info && info.versionName) {
+            const setTxt = (id, v) => { const el = document.getElementById(id); if (el && v) el.textContent = v; };
+            setTxt('aboutVersionVal', `v${info.versionName} (build ${info.versionCode})`);
+            setTxt('aboutDateVal', info.buildDate);
+            setTxt('aboutTimestampVal', info.buildTime);
+            if (nativeRow && nativeVal) {
+              nativeVal.textContent = `UI ${APP_BUILD_INFO.version}`;
+              nativeRow.classList.remove('hidden');
+            }
+          }
+        } catch (e) {}
+        if (cloudVal) {
+          if (typeof IS_PUBLIC_SHOWCASE !== 'undefined' && IS_PUBLIC_SHOWCASE) {
+            cloudVal.textContent = 'Public Preview';
+          } else if (state && state.driveSync && state.driveSync.healthy === true) {
+            cloudVal.textContent = state.driveSync.version ? `Connected (${state.driveSync.version})` : 'Connected';
+          } else if (state && state.driveSync && state.driveSync.healthy === false) {
+            cloudVal.textContent = 'Offline / Cached';
+          } else {
+            cloudVal.textContent = 'Auto-Sync Ready';
+          }
+        }
+        modal.classList.remove('hidden');
+      };
+
+      const closeAbout = () => modal.classList.add('hidden');
+
+      triggerBtn.addEventListener('click', openAbout);
+      closeBtn?.addEventListener('click', closeAbout);
+      okBtn?.addEventListener('click', closeAbout);
+      modal.addEventListener('click', (ev) => {
+        if (ev.target === modal) closeAbout();
+      });
+      document.addEventListener('keydown', (ev) => {
+        if (ev.key === 'Escape' && !modal.classList.contains('hidden')) closeAbout();
+      });
+    }
+
+    if (document.readyState === 'loading') { document.addEventListener('DOMContentLoaded', initAboutAppPopup); } else { initAboutAppPopup(); }
+
 </script>
 
   <!-- Bluetooth Scanner Picker Modal (auto-opens if Capture 20m doesn't find a known fob) -->
@@ -6523,6 +6591,52 @@
       <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-800">
         <button id="wizSkipBtn" type="button" class="px-3 py-2 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700">Skip Step</button>
         <button id="wizCaptureBtn" type="button" class="px-4 py-2 rounded-xl text-xs font-semibold bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold">Capture Step</button>
+      </div>
+    </div>
+  </div>
+
+
+  <!-- About OBD2 Pro Link Popup (v4.14.1) -->
+  <div id="aboutAppModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/75 backdrop-blur-sm">
+    <div id="aboutAppDialog" class="w-full max-w-sm rounded-2xl bg-[#111827] border border-slate-700/90 shadow-2xl p-5 space-y-4">
+      <div class="flex items-center justify-between gap-3">
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-cyan-500 to-blue-600 flex items-center justify-center shrink-0 shadow-lg shadow-cyan-500/25">
+            <svg class="w-5 h-5 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+          </div>
+          <div>
+            <h2 class="text-base font-bold text-white leading-tight">OBD2 Pro Link</h2>
+            <p class="text-[11px] text-slate-400">Automotive Diagnostics &amp; Fleet Health</p>
+          </div>
+        </div>
+        <button id="closeAboutModalBtn" type="button" aria-label="Close About dialog" class="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <div class="rounded-xl bg-slate-900/90 border border-slate-800 divide-y divide-slate-800/80 text-xs">
+        <div class="flex items-center justify-between px-3.5 py-2.5">
+          <span class="text-slate-400">Version</span>
+          <span id="aboutVersionVal" class="font-mono font-semibold text-cyan-300">v4.14.1</span>
+        </div>
+        <div class="flex items-center justify-between px-3.5 py-2.5">
+          <span class="text-slate-400">Build Date</span>
+          <span id="aboutDateVal" class="font-mono text-slate-200">2026-12-05</span>
+        </div>
+        <div class="flex items-center justify-between px-3.5 py-2.5">
+          <span class="text-slate-400">Build Timestamp</span>
+          <span id="aboutTimestampVal" class="font-mono text-slate-200">09:20:00 AM ET</span>
+        </div>
+        <div id="aboutNativeRow" class="hidden flex items-center justify-between px-3.5 py-2.5">
+          <span class="text-slate-400">Dashboard UI</span>
+          <span id="aboutNativeVal" class="font-mono text-slate-200">—</span>
+        </div>
+        <div class="flex items-center justify-between px-3.5 py-2.5">
+          <span class="text-slate-400">Cloud Logger</span>
+          <span id="aboutCloudVal" class="font-mono text-emerald-300">Ready</span>
+        </div>
+      </div>
+      <div class="flex justify-end">
+        <button id="aboutOkBtn" type="button" class="px-4 py-1.5 rounded-xl text-xs font-semibold bg-cyan-600 hover:bg-cyan-500 text-white transition">Close</button>
       </div>
     </div>
   </div>

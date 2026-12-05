@@ -262,6 +262,15 @@ class MainActivity : AppCompatActivity() {
         @JavascriptInterface
         fun isNative(): Boolean = true
 
+        /** Version + CI build date/time for the About popup. */
+        @JavascriptInterface
+        fun getAppVersion(): String = org.json.JSONObject()
+            .put("versionName", BuildConfig.VERSION_NAME)
+            .put("versionCode", BuildConfig.VERSION_CODE)
+            .put("buildDate", BuildConfig.BUILD_DATE)
+            .put("buildTime", BuildConfig.BUILD_TIME)
+            .toString()
+
         @JavascriptInterface
         fun startCapture() {
             runOnUiThread {
