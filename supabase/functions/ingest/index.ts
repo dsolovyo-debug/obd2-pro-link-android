@@ -166,5 +166,38 @@ Deno.serve(async (req) => {
     }));
   if (dtcRows.length) await supabase.from("dtc_events").insert(dtcRows);
 
-  return reply(200, { ok: true, session_id: sess.id, signals: statRows.length, dtcs: dtcRows.length });
+  // Optional health report for this drive (milestone or issue event), computed on the phone.
+  // This is the owner's own history, readable later through my-reports.
+  let reportStored = false;
+  const hr = p.health_report as Json | undefined;
+  const KINDS = ["baseline", "milestone_1k", "milestone_5k", "milestone_6m", "monthly", "manifested", "resolved"];
+  const STATUSES = ["healthy", "watch", "attention"];
+  if (hr && typeof hr === "object") {
+    const kind = str(hr.kind, 16);
+    const status = str(hr.status, 12);
+    if (kind && KINDS.includes(kind) && status && STATUSES.includes(status)) {
+      const hOdo = num(hr.odometer_mi);
+      const strList = (v: unknown, max: number) =>
+        Array.isArray(v) ? v.filter((x) => typeof x === "string").slice(0, max).map((x) => (x as string).slice(0, 160)) : [];
+      const metrics = hr.metrics && typeof hr.metrics === "object" ? hr.metrics : {};
+      const { error: hrErr } = await supabase.from("vehicle_health_reports").upsert({
+        install_id: installId,
+        vehicle_id: veh.id,
+        session_id: sess.id,
+        kind,
+        bucket_tag: str(hr.bucket_tag, 40),
+        odometer_mi: hOdo !== null && hOdo >= 0 ? Math.round(hOdo) : null,
+        status,
+        dtcs: strList(hr.dtcs, 50).map((c) => c.toUpperCase()).filter((c) => DTC_RE.test(c)),
+        reasons: strList(hr.reasons, 20),
+        metrics: JSON.stringify(metrics).length <= 8000 ? metrics : {},
+      }, { onConflict: "vehicle_id,kind,bucket_tag", ignoreDuplicates: true });
+      reportStored = !hrErr;
+    }
+  }
+
+  return reply(200, {
+    ok: true, session_id: sess.id, vehicle_id: veh.id,
+    signals: statRows.length, dtcs: dtcRows.length, health_report: reportStored,
+  });
 });
