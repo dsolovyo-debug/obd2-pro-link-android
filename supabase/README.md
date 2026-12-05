@@ -15,7 +15,10 @@ Drive logger (`server/drive_logger.gs`); this database holds no names, emails or
 - Project `obd2-telemetry` (ref `clckvuwcxfotwgmcvxfh`), org "OBD2 Pro Link", free plan.
 - Functions: `https://clckvuwcxfotwgmcvxfh.supabase.co/functions/v1/ingest` and `/delete-my-data`,
   legacy JWT check off (they validate input themselves); called with the publishable key.
-- Both migrations applied. End-to-end tested: consent refused without a version, VIN cut to 11,
+- All three migrations applied; functions live: ingest, delete-my-data, my-reports, admin-lookup.
+- admin-lookup stays locked (503) until Dmitry sets the ADMIN_KEY secret (Edge Functions -> Secrets).
+- Dashboard gotcha: "Deploy updates" opens a confirm dialog; without confirming, the old code stays live.
+- Earlier test: End-to-end tested: consent refused without a version, VIN cut to 11,
   GPS stat dropped, bad DTC dropped, public key can't read tables, delete removes everything.
 
 ## One-time setup (for a new project)
