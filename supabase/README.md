@@ -1,0 +1,28 @@
+# Telemetry backend (Supabase)
+
+Anonymous, opt-in vehicle data used to improve the app. Family email reports stay in the
+Drive logger (`server/drive_logger.gs`); this database holds no names, emails or GPS.
+
+## What's here
+- `migrations/20261205000000_telemetry_schema.sql`: tables for installs, vehicles (VIN cut to
+  11 characters), drive sessions, per-signal stats, supported signals and fault codes. RLS on,
+  no public policies.
+- `functions/ingest`: the only write path. Checks consent, strips identifying fields,
+  rate-limits each install.
+- `functions/delete-my-data`: deletes everything for one install.
+
+## One-time setup
+1. Create a Supabase project (free tier), region US East.
+2. SQL Editor: paste and run the migration file.
+3. Edge Functions: create `ingest` and `delete-my-data` from these files. They read
+   `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY`, which Supabase provides automatically.
+4. Put the project URL and the **anon** key (public by design) in the app config.
+   Never put the service role key in the app or this repo.
+
+## Not done yet (app side)
+- First-launch consent screen with a "share anonymous vehicle data" opt-in (default off),
+  stored with a consent version and time.
+- Random install_id (UUID) kept on the phone.
+- Upload one summary per drive to `ingest`; queue offline.
+- Settings: withdraw consent + "Delete my shared data" (calls `delete-my-data`).
+- Privacy policy and Play Data safety updates for product-improvement analytics.
