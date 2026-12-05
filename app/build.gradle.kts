@@ -1,3 +1,8 @@
+import java.time.ZoneId
+import java.time.ZonedDateTime
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -15,11 +20,11 @@ android {
         versionCode = (project.findProperty("ciVersionCode") as String?)?.toIntOrNull() ?: 7
         versionName = (project.findProperty("ciVersionName") as String?) ?: "3.3.0"
         // Build date/time (Eastern) shown in the app's About popup.
-        val builtAt = java.time.ZonedDateTime.now(java.time.ZoneId.of("America/New_York"))
+        val builtAt = ZonedDateTime.now(ZoneId.of("America/New_York"))
         buildConfigField("String", "BUILD_DATE",
-            "\"" + builtAt.format(java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd")) + "\"")
+            "\"" + builtAt.format(DateTimeFormatter.ofPattern("yyyy-MM-dd")) + "\"")
         buildConfigField("String", "BUILD_TIME",
-            "\"" + builtAt.format(java.time.format.DateTimeFormatter.ofPattern("h:mm a 'ET'", java.util.Locale.US)) + "\"")
+            "\"" + builtAt.format(DateTimeFormatter.ofPattern("h:mm a 'ET'", Locale.US)) + "\"")
     }
 
     buildFeatures {
