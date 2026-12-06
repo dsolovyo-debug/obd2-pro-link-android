@@ -152,4 +152,52 @@ object AppConfig {
             .edit().putString("car_auto_params_$safeKey", clean.ifEmpty { "auto" }).apply()
     }
 
+    /** Per-vehicle saved Vehicle Controls JSON (toggles default OFF on fresh install). */
+    fun getVehicleControlsJson(ctx: Context, vinOrKey: String): String {
+        val safeKey = vinOrKey.uppercase(java.util.Locale.US).replace(Regex("[^A-Z0-9_]"), "").ifEmpty { "DEFAULT" }
+        return ctx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .getString("vehicle_controls_$safeKey", "{}") ?: "{}"
+    }
+
+    fun setVehicleControlsJson(ctx: Context, vinOrKey: String, json: String) {
+        val safeKey = vinOrKey.uppercase(java.util.Locale.US).replace(Regex("[^A-Z0-9_]"), "").ifEmpty { "DEFAULT" }
+        ctx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit().putString("vehicle_controls_$safeKey", json.ifBlank { "{}" }).apply()
+    }
+
+    /** Returns list of active (featureId, canHeader, hexPayload) overrides enabled for this vehicle. */
+    fun getActiveOverridesForVehicle(ctx: Context, vin: String, vehicleName: String): List<Triple<String, String, String>> {
+        val keysToCheck = mutableListOf<String>()
+        val v = vin.uppercase(java.util.Locale.US).trim()
+        if (v.length >= 8) keysToCheck.add(v)
+        val n = vehicleName.lowercase(java.util.Locale.US)
+        val gmPrefixes = listOf("1GC", "2GC", "3GC", "1GN", "1GT", "2GT", "3GT", "1GY")
+        if (gmPrefixes.any { v.startsWith(it) } ||
+            listOf("silverado", "sierra", "tahoe", "yukon", "suburban", "escalade", "avalanche", "chevy", "chevrolet", "gmc").any { n.contains(it) }) {
+            keysToCheck.add("GM_V8_AFM")
+        }
+        val out = mutableListOf<Triple<String, String, String>>()
+        val seen = mutableSetOf<String>()
+        for (k in keysToCheck) {
+            val raw = getVehicleControlsJson(ctx, k)
+            if (raw.length <= 2) continue
+            runCatching {
+                val obj = org.json.JSONObject(raw)
+                val it = obj.keys()
+                while (it.hasNext()) {
+                    val fid = it.next()
+                    if (seen.contains(fid)) continue
+                    val item = obj.optJSONObject(fid) ?: continue
+                    val enabled = item.optBoolean("enabled", false)
+                    val hex = item.optString("hex", "").uppercase(java.util.Locale.US).replace(Regex("[^0-9A-F]"), "")
+                    val hdr = item.optString("header", "7E0").uppercase(java.util.Locale.US).replace(Regex("[^0-9A-F]"), "").ifEmpty { "7E0" }
+                    if (enabled && hex.length >= 2) {
+                        seen.add(fid)
+                        out.add(Triple(fid, hdr, hex))
+                    }
+                }
+            }
+        }
+        return out
+    }
 }

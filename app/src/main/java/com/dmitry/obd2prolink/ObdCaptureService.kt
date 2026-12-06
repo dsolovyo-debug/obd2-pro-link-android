@@ -239,7 +239,7 @@ class ObdCaptureService : Service() {
             st.baselineDtcs.addAll(dtcList)   // codes already present at start don't trigger watch mode
             val driveCapMs = System.currentTimeMillis() + MAX_DRIVE_MS
 
-            while (currentCoroutineContext().isActive && ble.isConnected && System.currentTimeMillis() < driveCapMs) {
+            while (currentCoroutineContext().isActive && ble.isConnected && (System.currentTimeMillis() < driveCapMs || st.activeOverrideCount > 0)) {
                 val now = System.currentTimeMillis()
                 if (now < interactivePauseUntilMs) {
                     delay(250L)
@@ -265,10 +265,11 @@ class ObdCaptureService : Service() {
                     st.lastWatchCheckMs = now   // first check 2 min after the session ends
                 }
                 if (st.watchMode) {
-                    if (!runWatchTick(st, vehicleName)) break
+                    if (!runWatchTick(st, vehicleName, detectedVin)) break
                     continue
                 }
                 refreshWakeLockIfNeeded(st, now)
+                pollActiveVehicleControls(st, detectedVin, vehicleName, now)
                 val remSec = ((endAtMs - now) / 1000L).coerceAtLeast(0L)
                 remainingSeconds = remSec
                 val remMin = remSec / 60
@@ -434,6 +435,8 @@ class ObdCaptureService : Service() {
         var silentSinceMs = 0L
         var faultCode = ""
         var lastWakeRefreshMs = 0L
+        var lastOverridePulseMs = 0L
+        var activeOverrideCount = 0
     }
 
     /** Extends the wake lock while a drive outlasts the original session length. */
@@ -448,10 +451,39 @@ class ObdCaptureService : Service() {
      * One second of watch mode. Every 2 minutes: check the car is still on and look for stored or
      * pending codes that weren't present earlier in this drive. Returns false when the drive is over.
      */
-    private suspend fun runWatchTick(st: CaptureState, vehicleName: String): Boolean {
+    /** Sends 2.0s keep-alive CAN frames for any user-enabled Vehicle Controls (e.g. GM V8 Hold). */
+    private suspend fun pollActiveVehicleControls(st: CaptureState, vin: String, vehicleName: String, now: Long) {
+        val overrides = AppConfig.getActiveOverridesForVehicle(this, vin, vehicleName)
+        st.activeOverrideCount = overrides.size
+        if (overrides.isEmpty()) return
+        if (now - st.lastOverridePulseMs < 2000L) return
+        st.lastOverridePulseMs = now
+        // Parked-only controls (high idle, max fan) are sent only when the car reports 0 mph.
+        // If speed can't be read, they are skipped (fail safe). Claude review 2026-12-06.
+        val parkedOnly = { fid: String -> fid.contains("idle") || fid.contains("fan") }
+        val needsParked = overrides.any { parkedOnly(it.first) }
+        val parked = if (needsParked) {
+            runCatching { ObdDecoders.decodeSpeedMph(ble.sendCommand("010D", 1200)) }.getOrNull()?.let { it < 0.5 } ?: false
+        } else true
+        var touchedHeader = false
+        for ((fid, hdr, hex) in overrides) {
+            if (parkedOnly(fid) && !parked) continue
+            runCatching {
+                ble.sendCommand("ATSH$hdr", 600)
+                ble.sendCommand(hex, 800)
+                touchedHeader = true
+            }
+        }
+        if (touchedHeader) {
+            runCatching { ble.sendCommand("ATSH7DF", 500) }
+        }
+    }
+
+    private suspend fun runWatchTick(st: CaptureState, vehicleName: String, detectedVin: String): Boolean {
         val now = System.currentTimeMillis()
         remainingSeconds = 0L
         refreshWakeLockIfNeeded(st, now)
+        pollActiveVehicleControls(st, detectedVin, vehicleName, now)
         if (now - st.lastWatchCheckMs >= WATCH_CHECK_INTERVAL_MS) {
             st.lastWatchCheckMs = now
             val alive = ObdDecoders.decodeSpeedMph(ble.sendCommand("010D", 1500)) != null
@@ -478,7 +510,7 @@ class ObdCaptureService : Service() {
                 }
             }
             val t = SimpleDateFormat("h:mm a", Locale.US).format(Date())
-            updateStatus("Watching $vehicleName for new fault codes • last check $t, none new")
+            updateStatus(if (st.activeOverrideCount > 0) "Active Override + Watching $vehicleName • last check $t" else "Watching $vehicleName for new fault codes • last check $t, none new")
         }
         delay(1000L)
         return true

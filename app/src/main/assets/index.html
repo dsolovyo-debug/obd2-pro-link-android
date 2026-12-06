@@ -655,7 +655,7 @@
           <div>
             <div class="flex flex-wrap items-center justify-between gap-2">
             <h2 class="text-base font-bold text-white">Tool &amp; Scanner Controls</h2>
-            <span id="appVersionBadge" class="px-2.5 py-0.5 rounded-full text-[11px] font-mono font-semibold bg-cyan-500/15 text-cyan-300 border border-cyan-500/35">UI v4.16.0</span>
+            <span id="appVersionBadge" class="px-2.5 py-0.5 rounded-full text-[11px] font-mono font-semibold bg-cyan-500/15 text-cyan-300 border border-cyan-500/35">UI v4.17.1 • 2026-12-06 08:50:00 AM ET</span>
           </div>
             <p class="text-xs text-slate-400">Connect a new OBD2 fob, sync cloud logs, or pull the latest app build (old install files auto-delete after update)</p>
           </div>
@@ -883,6 +883,36 @@
         </form>
       </div>
     </section>
+  
+    <!-- ==================== DYNAMIC VIN-GATED VEHICLE CONTROLS (v4.17.0) ==================== -->
+    <section id="view-controls" class="view-panel hidden space-y-4">
+      <div class="rounded-2xl bg-[#111827] border border-cyan-500/35 p-4 sm:p-5 space-y-2">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <div class="text-[11px] font-bold uppercase tracking-wider text-cyan-400">Platform-Specific Controls</div>
+            <h2 id="controlsPlatformTitle" class="text-base font-bold text-white">Vehicle Overrides &amp; Features</h2>
+            <p id="controlsPlatformSub" class="text-xs text-slate-400 mt-0.5">All controls default OFF on fresh install. Any toggle you turn ON is remembered per vehicle, never times out while driving, and auto-engages on reconnect.</p>
+          </div>
+          <span id="controlsStatusPill" class="px-2.5 py-1 rounded-full text-[11px] font-mono font-semibold bg-slate-800 text-slate-300 border border-slate-700">Auto / Stock</span>
+        </div>
+      </div>
+
+      <!-- Dynamic Feature Cards Container -->
+      <div id="controlsFeatureCards" class="space-y-3"></div>
+
+      <!-- Sniffed Frame & Keep-Alive Monitor -->
+      <div class="rounded-2xl bg-[#111827] border border-slate-800 p-4 sm:p-5 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 class="text-sm font-bold text-white">Sniff &amp; Calibration Setup</h3>
+            <p class="text-xs text-slate-400">Capture exact CAN frames from an existing plug-in module (e.g., AFM disabler on a Y-splitter) to activate live replay.</p>
+          </div>
+          <button id="controlsOpenSnifferBtn" type="button" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-purple-600 hover:bg-purple-500 text-white">Capture Codes with Sniffer</button>
+        </div>
+        <div id="controlsHeartbeatLine" class="text-[11px] font-mono text-slate-400">Keep-alive heartbeat: Standby (2.0s interval when active)</div>
+      </div>
+    </section>
+
   </main>
 
   <!-- Mobile Bottom Navigation Bar -->
@@ -901,6 +931,9 @@
     </button>
     <button type="button" data-view="fleet" class="bottom-nav-btn flex flex-col items-center justify-center py-1 text-slate-400">
       <i data-lucide="wrench" class="w-5 h-5"></i><span class="text-[10px] font-medium mt-0.5">Fleet</span>
+    </button>
+    <button id="navControlsBtn" type="button" data-view="controls" class="hidden bottom-nav-btn flex flex-col items-center justify-center py-1 text-cyan-400">
+      <i data-lucide="sliders-horizontal" class="w-5 h-5"></i><span class="text-[10px] font-medium mt-0.5">Controls</span>
     </button>
   </nav>
 
@@ -1015,6 +1048,7 @@
       { id: 'e350', name: '2016 Mercedes-Benz E350 4Matic (W212)', weight: 4100, loss: 18, redline: 6600, disp: 3.5, fuel: 'Gasoline', vinPrefix: 'WDD' },
       { id: 'crv', name: '2015 Honda CR-V (2.4L i-VTEC CVT)', weight: 3550, loss: 16, redline: 6800, disp: 2.4, fuel: 'Gasoline', vinPrefix: '2HKRM', vinPrefixes: ['2HKRM', '5J6RM', 'JHLRM'] },
       { id: 'crv2017', name: '2017 Honda CR-V (1.5T / 2.4L CVT)', weight: 3455, loss: 16, redline: 6500, disp: 1.5, fuel: 'Gasoline Turbo', vinPrefix: '2HKRW', vinPrefixes: ['2HKRW', '5J6RW', '7FARW', 'JHLRW'] },
+      { id: 'gm_v8_truck', name: '2012 Chevrolet Silverado / GMC Sierra V8 (AFM)', weight: 5250, loss: 20, redline: 5800, disp: 5.3, fuel: 'Gasoline', vinPrefix: '1GC', vinPrefixes: ['1GC', '2GC', '3GC', '1GN', '1GT', '2GT', '3GT', '1GY'] },
       { id: 'custom', name: 'Custom Vehicle Profile', weight: 3500, loss: 15, redline: 6500, disp: 2.0, fuel: 'Gasoline', vinPrefix: '' }
     ];
 
@@ -6438,7 +6472,7 @@
     // Clickable Top-Left App Icon -> About Popup (v4.14.1)
     // -------------------------------------------------------------------------
     const APP_BUILD_INFO = {
-      version: 'v4.16.0',
+      version: 'v4.17.1',
       date: '2026-12-05',
       timestamp: '09:20:00 AM ET',
       iso: '2026-12-05T09:20:00-05:00'
@@ -6719,6 +6753,342 @@
     }
     if (document.readyState === 'loading') { document.addEventListener('DOMContentLoaded', initPlans); } else { initPlans(); }
 
+
+    // -------------------------------------------------------------------------
+    // Dynamic VIN-Gated Vehicle Controls Registry & Engine (v4.17.0)
+    // -------------------------------------------------------------------------
+    const VEHICLE_CONTROLS_STORAGE_KEY = 'obd2_vehicle_controls_cmds_v1';
+
+    const VEHICLE_CONTROLS_REGISTRY = [
+      {
+        platformId: 'gm_v8_afm',
+        title: 'GM V8 Truck / SUV Controls',
+        subtitle: 'Chevrolet Silverado, Tahoe, Suburban • GMC Sierra, Yukon • Cadillac Escalade (AFM / DoD)',
+        match: (vin, name) => {
+          const v = String(vin || '').toUpperCase().trim();
+          const n = String(name || '').toLowerCase();
+          const gmPrefixes = ['1GC', '2GC', '3GC', '1GN', '1GT', '2GT', '3GT', '1GY'];
+          if (gmPrefixes.some(p => v.startsWith(p))) return true;
+          return /silverado|sierra|tahoe|yukon|suburban|escalade|avalanche|chevy|chevrolet|gmc/.test(n);
+        },
+        features: [
+          {
+            id: 'gm_v8_hold',
+            title: 'Hold V8 Mode (AFM / DoD Off)',
+            badge: 'Live Override',
+            description: 'Keeps all 8 cylinders active while OBD2 Pro Link is connected using periodic GMLAN keep-alive frames (every 2.0s). Toggle off or disconnect to return immediately to stock V8/V4 switching.',
+            header: '7E0',
+            defaultHoldHex: '',
+            keepAliveHex: '3E00',
+            releaseHex: 'AE00',
+            intervalMs: 2000,
+            needsSniffedPayload: true
+          },
+          {
+            id: 'gm_high_idle',
+            title: 'High-Idle Hold (~1,200 RPM)',
+            badge: 'Parked Utility',
+            description: 'Elevates idle RPM while parked for jump-starting, power inverter loads, or fast cold-weather warm-up.',
+            header: '7E0',
+            defaultHoldHex: '',
+            keepAliveHex: '3E00',
+            releaseHex: 'AE00',
+            intervalMs: 2000,
+            needsSniffedPayload: true
+          },
+          {
+            id: 'gm_cooling_fan',
+            title: 'Max Cooling Fan Override',
+            badge: 'Towing Cool-Down',
+            description: 'Commands radiator fans to high speed while parked after heavy towing or hill climbs.',
+            header: '7E0',
+            defaultHoldHex: '',
+            keepAliveHex: '3E00',
+            releaseHex: 'AE00',
+            intervalMs: 2000,
+            needsSniffedPayload: true
+          }
+        ]
+      }
+    ];
+
+    const vehicleControlsRuntime = {
+      activePlatform: null,
+      activeTimers: {},
+      heartbeats: {},
+      customPayloads: {},
+      savedEnabled: {}
+    };
+    const VEHICLE_CONTROLS_STATE_KEY = 'obd2_vehicle_controls_state_v2';
+
+    function getActiveControlsStorageKey(plat) {
+      const vin = String(state.detectedVin || (state.vehicle && state.vehicle.vin) || '').toUpperCase().trim();
+      if (vin.length >= 8) return vin;
+      return plat ? plat.platformId.toUpperCase() : 'DEFAULT';
+    }
+
+    function loadPersistedControlsMap(key) {
+      try {
+        if (window.AndroidObd && typeof window.AndroidObd.getVehicleControlsJson === 'function') {
+          const rawN = window.AndroidObd.getVehicleControlsJson(key);
+          if (rawN && rawN.length > 2) return JSON.parse(rawN) || {};
+        }
+      } catch (e) {}
+      try {
+        const all = JSON.parse(localStorage.getItem(VEHICLE_CONTROLS_STATE_KEY) || '{}');
+        return (all && all[key]) ? all[key] : {};
+      } catch (e) {
+        return {};
+      }
+    }
+
+    function savePersistedControlsMap(key, mapObj) {
+      try {
+        const all = JSON.parse(localStorage.getItem(VEHICLE_CONTROLS_STATE_KEY) || '{}');
+        all[key] = mapObj || {};
+        localStorage.setItem(VEHICLE_CONTROLS_STATE_KEY, JSON.stringify(all));
+      } catch (e) {}
+      try {
+        if (window.AndroidObd && typeof window.AndroidObd.setVehicleControlsJson === 'function') {
+          window.AndroidObd.setVehicleControlsJson(key, JSON.stringify(mapObj || {}));
+        }
+      } catch (e) {}
+    }
+
+    function persistCurrentPlatformControls() {
+      const plat = vehicleControlsRuntime.activePlatform;
+      if (!plat) return;
+      const key = getActiveControlsStorageKey(plat);
+      const mapObj = {};
+      plat.features.forEach(f => {
+        const hex = (vehicleControlsRuntime.customPayloads[f.id] || f.defaultHoldHex || '').trim();
+        const enabled = Boolean(vehicleControlsRuntime.savedEnabled[f.id]);
+        mapObj[f.id] = { enabled, hex, header: f.header || '7E0' };
+      });
+      savePersistedControlsMap(key, mapObj);
+    }
+
+    function hydratePlatformControlsFromStorage(plat) {
+      if (!plat) return;
+      const key = getActiveControlsStorageKey(plat);
+      const saved = loadPersistedControlsMap(key);
+      vehicleControlsRuntime.savedEnabled = {};
+      plat.features.forEach(f => {
+        const entry = saved[f.id];
+        if (entry && typeof entry === 'object') {
+          if (entry.hex) vehicleControlsRuntime.customPayloads[f.id] = String(entry.hex);
+          // Always defaults OFF unless user explicitly toggled ON and saved
+          vehicleControlsRuntime.savedEnabled[f.id] = Boolean(entry.enabled === true);
+        } else {
+          vehicleControlsRuntime.savedEnabled[f.id] = false;
+        }
+      });
+    }
+
+    function loadCustomControlPayloads() {
+      try {
+        const raw = localStorage.getItem(VEHICLE_CONTROLS_STORAGE_KEY);
+        if (raw) vehicleControlsRuntime.customPayloads = JSON.parse(raw) || {};
+      } catch (e) {
+        vehicleControlsRuntime.customPayloads = {};
+      }
+    }
+
+    function saveCustomControlPayload(featureId, hexStr) {
+      const clean = String(hexStr || '').toUpperCase().replace(/[^0-9A-F ]/g, '').trim();
+      vehicleControlsRuntime.customPayloads[featureId] = clean;
+      try { localStorage.setItem(VEHICLE_CONTROLS_STORAGE_KEY, JSON.stringify(vehicleControlsRuntime.customPayloads)); } catch (e) {}
+      persistCurrentPlatformControls();
+    }
+
+    function detectVehicleControlsPlatform() {
+      const vin = state.detectedVin || (state.vehicle && state.vehicle.vin) || '';
+      const name = (state.vehicle && state.vehicle.name) || '';
+      return VEHICLE_CONTROLS_REGISTRY.find(p => p.match(vin, name)) || null;
+    }
+
+    function sendControlCanFrame(header, hexCmd) {
+      if (!hexCmd) return;
+      if (typeof IS_PUBLIC_SHOWCASE !== 'undefined' && IS_PUBLIC_SHOWCASE) return;
+      try {
+        if (window.AndroidObd && typeof window.AndroidObd.sendRawCommand === 'function') {
+          if (header) window.AndroidObd.sendRawCommand('ATSH' + header);
+          window.AndroidObd.sendRawCommand(hexCmd.replace(/\s+/g, ''));
+        } else if (typeof sendObdCommand === 'function' && state.ble && state.ble.connected) {
+          if (header) sendObdCommand('ATSH' + header);
+          sendObdCommand(hexCmd.replace(/\s+/g, ''));
+        }
+      } catch (e) {}
+    }
+
+    function stopVehicleControlFeature(feature, silent = false) {
+      if (vehicleControlsRuntime.activeTimers[feature.id]) {
+        clearInterval(vehicleControlsRuntime.activeTimers[feature.id]);
+        delete vehicleControlsRuntime.activeTimers[feature.id];
+      }
+      if (!silent && feature.releaseHex) {
+        sendControlCanFrame(feature.header, feature.releaseHex);
+      }
+      updateControlsUIStatus();
+    }
+
+    function stopAllVehicleControls(silent = false) {
+      if (!vehicleControlsRuntime.activePlatform) return;
+      vehicleControlsRuntime.activePlatform.features.forEach(f => stopVehicleControlFeature(f, silent));
+    }
+
+    function toggleVehicleControlFeature(feature) {
+      const isOn = Boolean(vehicleControlsRuntime.savedEnabled[feature.id] || vehicleControlsRuntime.activeTimers[feature.id]);
+      if (isOn) {
+        vehicleControlsRuntime.savedEnabled[feature.id] = false;
+        persistCurrentPlatformControls();
+        stopVehicleControlFeature(feature, false);
+        return;
+      }
+      // Remember user's ON preference immediately on phone (defaults OFF on fresh install)
+      vehicleControlsRuntime.savedEnabled[feature.id] = true;
+      persistCurrentPlatformControls();
+
+      const payloadHex = (vehicleControlsRuntime.customPayloads[feature.id] || feature.defaultHoldHex || '').trim();
+      const isShowcase = (typeof IS_PUBLIC_SHOWCASE !== 'undefined' && IS_PUBLIC_SHOWCASE);
+      if (!payloadHex && !isShowcase) {
+        const hb = document.getElementById('controlsHeartbeatLine');
+        if (hb) hb.textContent = `Saved ON for "${feature.title}" — capture & save the sniffed CAN frame to start live 2.0s keep-alive.`;
+        updateControlsUIStatus();
+        return;
+      }
+      vehicleControlsRuntime.heartbeats[feature.id] = 1;
+      if (!isShowcase) {
+        sendControlCanFrame(feature.header, payloadHex);
+      }
+      vehicleControlsRuntime.activeTimers[feature.id] = setInterval(() => {
+        vehicleControlsRuntime.heartbeats[feature.id] = (vehicleControlsRuntime.heartbeats[feature.id] || 0) + 1;
+        if (!isShowcase) {
+          sendControlCanFrame(feature.header, payloadHex || feature.keepAliveHex);
+        }
+        updateControlsUIStatus();
+      }, feature.intervalMs || 2000);
+      updateControlsUIStatus();
+    }
+
+    function updateControlsUIStatus() {
+      const activeIds = Object.keys(vehicleControlsRuntime.savedEnabled || {}).filter(k => vehicleControlsRuntime.savedEnabled[k]);
+      const pill = document.getElementById('controlsStatusPill');
+      const hb = document.getElementById('controlsHeartbeatLine');
+      if (pill) {
+        if (activeIds.length > 0) {
+          pill.textContent = `ACTIVE (${activeIds.length})`;
+          pill.className = 'px-2.5 py-1 rounded-full text-[11px] font-mono font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40';
+        } else {
+          pill.textContent = 'Auto / Stock';
+          pill.className = 'px-2.5 py-1 rounded-full text-[11px] font-mono font-semibold bg-slate-800 text-slate-300 border border-slate-700';
+        }
+      }
+      if (hb) {
+        if (activeIds.length > 0) {
+          const totalBeats = activeIds.reduce((s, id) => s + (vehicleControlsRuntime.heartbeats[id] || 0), 0);
+          hb.textContent = `Keep-alive heartbeat: ACTIVE • ${totalBeats} frame(s) sent (2.0s interval)`;
+        } else {
+          hb.textContent = 'Keep-alive heartbeat: Standby (2.0s interval when active)';
+        }
+      }
+      renderVehicleControlsCards();
+    }
+
+    function renderVehicleControlsCards() {
+      const box = document.getElementById('controlsFeatureCards');
+      const plat = vehicleControlsRuntime.activePlatform;
+      if (!box || !plat) return;
+      box.innerHTML = '';
+      plat.features.forEach(feat => {
+        const isActive = Boolean(vehicleControlsRuntime.savedEnabled[feat.id] || vehicleControlsRuntime.activeTimers[feat.id]);
+        const savedHex = vehicleControlsRuntime.customPayloads[feat.id] || feat.defaultHoldHex || '';
+        const readyLabel = savedHex ? `Frame: ${savedHex}` : 'Awaiting Sniffed Frame';
+        const card = document.createElement('div');
+        card.className = `rounded-2xl bg-[#111827] border ${isActive ? 'border-emerald-500/60' : 'border-slate-800'} p-4 space-y-3`;
+        card.innerHTML = `
+          <div class="flex items-start justify-between gap-3">
+            <div class="min-w-0">
+              <div class="flex flex-wrap items-center gap-2">
+                <h3 class="text-sm font-bold text-white">${feat.title}</h3>
+                <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-cyan-500/15 text-cyan-300 border border-cyan-500/30">${feat.badge}</span>
+              </div>
+              <p class="text-xs text-slate-400 mt-1">${feat.description}</p>
+            </div>
+            <button type="button" data-ctrl-toggle="${feat.id}" class="shrink-0 px-3.5 py-2 rounded-xl text-xs font-bold transition ${isActive ? 'bg-emerald-600 hover:bg-emerald-500 text-white' : 'bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700'}">
+              ${isActive ? 'ON • Hold' : 'OFF • Auto'}
+            </button>
+          </div>
+          <div class="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-800/80">
+            <span class="text-[11px] font-mono ${savedHex ? 'text-emerald-300' : 'text-amber-300'}">${readyLabel}</span>
+            <input type="text" data-ctrl-hex="${feat.id}" value="${savedHex}" placeholder="Sniffed CAN hex (e.g. AE 10 ...)" class="flex-1 min-w-[160px] rounded-lg bg-slate-900 border border-slate-700 px-2.5 py-1 text-[11px] font-mono text-white" />
+            <button type="button" data-ctrl-save="${feat.id}" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-cyan-600/25 hover:bg-cyan-600/40 text-cyan-200 border border-cyan-500/40">Save Frame</button>
+          </div>
+        `;
+        card.querySelector(`[data-ctrl-toggle="${feat.id}"]`)?.addEventListener('click', () => toggleVehicleControlFeature(feat));
+        card.querySelector(`[data-ctrl-save="${feat.id}"]`)?.addEventListener('click', () => {
+          const inp = card.querySelector(`[data-ctrl-hex="${feat.id}"]`);
+          saveCustomControlPayload(feat.id, inp ? inp.value : '');
+          renderVehicleControlsCards();
+        });
+        box.appendChild(card);
+      });
+    }
+
+    function syncVehicleControlsVisibility() {
+      const plat = detectVehicleControlsPlatform();
+      const prevId = vehicleControlsRuntime.activePlatform ? vehicleControlsRuntime.activePlatform.platformId : null;
+      const nextId = plat ? plat.platformId : null;
+      if (prevId && prevId !== nextId) {
+        stopAllVehicleControls(true);
+      }
+      vehicleControlsRuntime.activePlatform = plat;
+
+      const mobBtn = document.getElementById('navControlsBtn');
+      const deskBtn = document.getElementById('desktopNavControlsBtn');
+      const mobNav = document.getElementById('mobileBottomNav');
+      const titleEl = document.getElementById('controlsPlatformTitle');
+      const subEl = document.getElementById('controlsPlatformSub');
+
+      if (plat) {
+        mobBtn?.classList.remove('hidden');
+        deskBtn?.classList.remove('hidden');
+        if (mobNav) {
+          mobNav.classList.remove('grid-cols-5');
+          mobNav.classList.add('grid-cols-6');
+        }
+        if (titleEl) titleEl.textContent = plat.title;
+        if (subEl) subEl.textContent = plat.subtitle;
+        if (prevId !== nextId) { hydratePlatformControlsFromStorage(plat); updateControlsUIStatus(); }
+      } else {
+        mobBtn?.classList.add('hidden');
+        deskBtn?.classList.add('hidden');
+        if (mobNav) {
+          mobNav.classList.remove('grid-cols-6');
+          mobNav.classList.add('grid-cols-5');
+        }
+        const ctrlSec = document.getElementById('view-controls');
+        if (ctrlSec && !ctrlSec.classList.contains('hidden') && typeof switchView === 'function') {
+          switchView('home');
+        }
+      }
+    }
+
+    function initVehicleControlsModule() {
+      loadCustomControlPayloads();
+      document.getElementById('controlsOpenSnifferBtn')?.addEventListener('click', () => {
+        const modal = document.getElementById('t10SnifferModal');
+        const sel = document.getElementById('t10BusModeSel');
+        if (sel) sel.value = '11bit';
+        if (modal) modal.classList.remove('hidden');
+      });
+      syncVehicleControlsVisibility();
+      // Re-check whenever vehicle profile or VIN updates (lightweight 1s watcher)
+      setInterval(syncVehicleControlsVisibility, 1000);
+    }
+
+    if (document.readyState === 'loading') { document.addEventListener('DOMContentLoaded', initVehicleControlsModule); } else { initVehicleControlsModule(); }
+
 </script>
 
   <!-- Bluetooth Scanner Picker Modal (auto-opens if Capture 20m doesn't find a known fob) -->
@@ -6872,15 +7242,15 @@
       <div class="rounded-xl bg-slate-900/90 border border-slate-800 divide-y divide-slate-800/80 text-xs">
         <div class="flex items-center justify-between px-3.5 py-2.5">
           <span class="text-slate-400">Version</span>
-          <span id="aboutVersionVal" class="font-mono font-semibold text-cyan-300">v4.14.1</span>
+          <span id="aboutVersionVal" class="font-mono font-semibold text-cyan-300">v4.17.1</span>
         </div>
         <div class="flex items-center justify-between px-3.5 py-2.5">
           <span class="text-slate-400">Build Date</span>
-          <span id="aboutDateVal" class="font-mono text-slate-200">2026-12-05</span>
+          <span id="aboutDateVal" class="font-mono text-slate-200">2026-12-06</span>
         </div>
         <div class="flex items-center justify-between px-3.5 py-2.5">
           <span class="text-slate-400">Build Timestamp</span>
-          <span id="aboutTimestampVal" class="font-mono text-slate-200">09:20:00 AM ET</span>
+          <span id="aboutTimestampVal" class="font-mono text-slate-200">08:50:00 AM ET</span>
         </div>
         <div id="aboutNativeRow" class="hidden flex items-center justify-between px-3.5 py-2.5">
           <span class="text-slate-400">Dashboard UI</span>

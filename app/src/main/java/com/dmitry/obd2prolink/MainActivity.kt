@@ -640,6 +640,16 @@ class MainActivity : AppCompatActivity() {
         }
 
         @JavascriptInterface
+        fun getVehicleControlsJson(vinOrKey: String): String {
+            return AppConfig.getVehicleControlsJson(this@MainActivity, vinOrKey)
+        }
+
+        @JavascriptInterface
+        fun setVehicleControlsJson(vinOrKey: String, json: String) {
+            AppConfig.setVehicleControlsJson(this@MainActivity, vinOrKey, json)
+        }
+
+        @JavascriptInterface
         fun getT10SniffStateJson(): String {
             val lines = JSONArray()
             synchronized(ObdCaptureService.sniffRecentLines) {
