@@ -490,6 +490,8 @@
           </div>
           <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto">
             <button id="openBattTestBtn" type="button" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-300 border border-emerald-500/40">Battery Test</button>
+            <button id="openPrePurchaseBtn" type="button" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-cyan-600/20 hover:bg-cyan-600/30 text-cyan-200 border border-cyan-500/40">Used-Car Check</button>
+            <button id="openPrePostScanBtn" type="button" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-indigo-600/20 hover:bg-indigo-600/30 text-indigo-200 border border-indigo-500/40">Pre / Post Scan</button>
             <button id="clearDtcBtn" type="button" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-rose-600/20 hover:bg-rose-600/30 text-rose-300 border border-rose-500/40">Clear Codes (04)</button>
           </div>
         </div>
@@ -513,6 +515,23 @@
             <div id="dtcLastScan" class="text-sm font-bold font-mono text-slate-400 mt-0.5">--</div>
           </div>
         </div>
+      </div>
+
+      
+      <!-- Hybrid / EV Battery Health Score Card (v4.18.0 — Carista-style 0-100 Score) -->
+      <div id="hvHealthScoreCard" class="hidden rounded-2xl bg-[#111827] border border-emerald-500/35 p-4 sm:p-5 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <div class="text-[11px] uppercase tracking-wider font-semibold text-emerald-400">Hybrid / EV Battery Health Score</div>
+            <div id="hvScoreHeadline" class="text-lg font-bold text-white mt-0.5">-- / 100</div>
+            <p id="hvScoreSub" class="text-xs text-slate-400 mt-0.5">Calculated from pack SOH, cell voltage spread, temperature &amp; isolation.</p>
+          </div>
+          <span id="hvScoreGradePill" class="px-3 py-1 rounded-full text-xs font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">--</span>
+        </div>
+        <div class="w-full h-2.5 rounded-full bg-slate-800 overflow-hidden">
+          <div id="hvScoreBar" class="h-full rounded-full bg-emerald-500 transition-all duration-500" style="width: 0%"></div>
+        </div>
+        <div id="hvScoreBreakdown" class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs font-mono"></div>
       </div>
 
       <!-- Important Highlights: What It Found & What It Means -->
@@ -671,7 +690,7 @@
           <div>
             <div class="flex flex-wrap items-center justify-between gap-2">
             <h2 class="text-base font-bold text-white">Tool &amp; Scanner Controls</h2>
-            <span id="appVersionBadge" class="px-2.5 py-0.5 rounded-full text-[11px] font-mono font-semibold bg-cyan-500/15 text-cyan-300 border border-cyan-500/35">Showcase v4.17.1 • Public Preview</span>
+            <span id="appVersionBadge" class="px-2.5 py-0.5 rounded-full text-[11px] font-mono font-semibold bg-cyan-500/15 text-cyan-300 border border-cyan-500/35">Showcase v4.18.0 • Public Preview</span>
           </div>
             <p class="text-xs text-slate-400">Connect a new OBD2 fob, sync cloud logs, or pull the latest app build (old install files auto-delete after update)</p>
           </div>
@@ -727,7 +746,38 @@
 
         
         
-        <!-- Automated Email Health Reports (v4.14.0) -->
+        
+        <!-- "Check My Car" Compatibility Preview (v4.18.0 — OBDeleven / Carista-style) -->
+        <div class="rounded-2xl bg-[#111827] border border-cyan-500/30 p-4 sm:p-5 space-y-3">
+          <div>
+            <div class="text-[11px] font-bold uppercase tracking-wider text-cyan-400">Vehicle Compatibility Checker</div>
+            <h3 class="text-sm font-bold text-white mt-0.5">Check What Works on Any Car</h3>
+            <p class="text-xs text-slate-400">Pick a make &amp; year to preview supported diagnostics, enhanced sensors, and platform controls.</p>
+          </div>
+          <div class="grid grid-cols-2 gap-2.5">
+            <select id="compatMakeSel" class="rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-xs text-white">
+              <option value="chevrolet">Chevrolet / GMC / Cadillac (GM)</option>
+              <option value="hyundai">Hyundai / Kia / Genesis</option>
+              <option value="honda">Honda / Acura</option>
+              <option value="subaru">Subaru</option>
+              <option value="mercedes">Mercedes-Benz</option>
+              <option value="toyota">Toyota / Lexus</option>
+              <option value="ford">Ford / Lincoln</option>
+              <option value="bmw">BMW / MINI</option>
+              <option value="vw">Volkswagen / Audi</option>
+              <option value="other">Other OBD2 Vehicle (1996+)</option>
+            </select>
+            <select id="compatYearSel" class="rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-xs text-white">
+              <option value="2024">2020 – 2026</option>
+              <option value="2017">2015 – 2019</option>
+              <option value="2012" selected>2008 – 2014</option>
+              <option value="2004">1996 – 2007</option>
+            </select>
+          </div>
+          <div id="compatResultBox" class="rounded-xl bg-slate-950/70 border border-slate-800 p-3 text-xs space-y-1.5"></div>
+        </div>
+
+<!-- Automated Email Health Reports (v4.14.0) -->
         <div class="rounded-2xl bg-[#111827] border border-slate-800 p-4 sm:p-5 space-y-3">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <div>
@@ -915,6 +965,29 @@
 
       <!-- Dynamic Feature Cards Container -->
       <div id="controlsFeatureCards" class="space-y-3"></div>
+
+      
+      <!-- OBDeleven-style Safety Pre-Checks, 1-Tap Undo & Change Log (v4.18.0) -->
+      <div class="rounded-2xl bg-[#111827] border border-slate-800 p-4 sm:p-5 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 class="text-sm font-bold text-white">Safety Pre-Checks &amp; Change Log</h3>
+            <p class="text-xs text-slate-400">Verify Park / Ignition ON &amp; 12V &gt; 12.2V before toggling. Revert all live overrides in one tap.</p>
+          </div>
+          <button id="controlsUndoAllBtn" type="button" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-rose-600/20 hover:bg-rose-600/35 text-rose-300 border border-rose-500/40">Undo All (Stock)</button>
+        </div>
+        <div id="controlsSafetyStrip" class="flex flex-wrap gap-2 text-[11px] font-mono"></div>
+        <div id="controlsChangeLogBox" class="rounded-xl bg-slate-950/70 border border-slate-800 p-3 text-[11px] font-mono text-slate-400 space-y-1">No control changes recorded yet.</div>
+      </div>
+
+      <!-- DIY Service & Reset Routines (v4.18.0 — OBDeleven / Autel Top DIY Resets) -->
+      <div class="rounded-2xl bg-[#111827] border border-slate-800 p-4 sm:p-5 space-y-3">
+        <div>
+          <h3 class="text-sm font-bold text-white">DIY Service &amp; Reset Routines</h3>
+          <p class="text-xs text-slate-400">Guided maintenance checklists and OBD service resets (zero ECM flashing risk).</p>
+        </div>
+        <div id="diyServiceRoutinesList" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5"></div>
+      </div>
 
       <!-- Sniffed Frame & Keep-Alive Monitor -->
       <div class="rounded-2xl bg-[#111827] border border-slate-800 p-4 sm:p-5 space-y-3">
@@ -6518,7 +6591,7 @@
     // Clickable Top-Left App Icon -> About Popup (v4.14.1)
     // -------------------------------------------------------------------------
     const APP_BUILD_INFO = {
-      version: 'v4.17.1',
+      version: 'v4.16.0',
       date: '2026-12-05',
       timestamp: '09:20:00 AM ET',
       iso: '2026-12-05T09:20:00-05:00'
@@ -7135,6 +7208,343 @@
 
     if (document.readyState === 'loading') { document.addEventListener('DOMContentLoaded', initVehicleControlsModule); } else { initVehicleControlsModule(); }
 
+
+    // -------------------------------------------------------------------------
+    // Competitor Best-Features Suite (v4.18.0):
+    // 1. Hybrid/EV Battery Health Score (0-100)
+    // 2. Used-Car Pre-Purchase Inspection Check
+    // 3. Pre-Scan vs. Post-Scan Comparison Report
+    // 4. Controls Safety Pre-Checks, 1-Tap Undo All, Change Log & DIY Service Routines
+    // 5. "Check My Car" Interactive Compatibility Checker
+    // 6. On-Demand JSON Vehicle Pack Cache Loader (Supabase / GitHub ready)
+    // -------------------------------------------------------------------------
+    const PRESCAN_STORAGE_KEY = 'obd2_prescan_snapshots_v1';
+    const CONTROLS_LOG_KEY = 'obd2_controls_changelog_v1';
+    const REMOTE_PACKS_CACHE_KEY = 'obd2_cached_vehicle_packs_v1';
+    const REMOTE_PACKS_BASE_URL = 'https://dsolovyo-debug.github.io/obd2-pro-link-android/vehicle_packs/';
+
+    // --- 1. Hybrid / EV Battery Health Score (0-100) ---
+    function updateHybridHealthScoreCard() {
+      const card = document.getElementById('hvHealthScoreCard');
+      if (!card) return;
+      const hv = state.hvBms || {};
+      const isHybrid = Boolean(
+        (state.vehicle && /hybrid|ev|phev/i.test(state.vehicle.name + ' ' + (state.vehicle.fuel || ''))) ||
+        hv.soh != null || hv.soc != null || hv.cellDeltaMv != null || hv.packV != null
+      );
+      if (!isHybrid) {
+        card.classList.add('hidden');
+        return;
+      }
+      card.classList.remove('hidden');
+      const soh = typeof hv.soh === 'number' ? hv.soh : null;
+      const deltaMv = typeof hv.cellDeltaMv === 'number' ? hv.cellDeltaMv : null;
+      const maxTempF = typeof hv.maxTempF === 'number' ? hv.maxTempF : null;
+      const isoKohm = typeof hv.isolationKohm === 'number' ? hv.isolationKohm : null;
+
+      let score = 95;
+      if (soh !== null) score = Math.min(100, Math.max(0, Math.round(soh)));
+      if (deltaMv !== null) {
+        if (deltaMv > 60) score -= 22;
+        else if (deltaMv > 40) score -= 12;
+        else if (deltaMv > 25) score -= 4;
+      }
+      if (maxTempF !== null && maxTempF > 115) score -= 10;
+      if (isoKohm !== null && isoKohm > 0 && isoKohm < 500) score -= 15;
+      score = Math.max(0, Math.min(100, score));
+
+      const hasLive = (soh !== null || deltaMv !== null || hv.soc != null);
+      const grade = !hasLive ? 'Waiting for HV Data' : (score >= 90 ? 'Excellent' : score >= 78 ? 'Good' : score >= 62 ? 'Fair / Watch' : 'Degraded');
+      const barCol = !hasLive ? 'bg-slate-600' : (score >= 85 ? 'bg-emerald-500' : score >= 65 ? 'bg-amber-500' : 'bg-rose-500');
+
+      const hl = document.getElementById('hvScoreHeadline');
+      const pill = document.getElementById('hvScoreGradePill');
+      const bar = document.getElementById('hvScoreBar');
+      const bd = document.getElementById('hvScoreBreakdown');
+      if (hl) hl.textContent = hasLive ? `${score} / 100` : '-- / 100';
+      if (pill) pill.textContent = grade;
+      if (bar) {
+        bar.className = `h-full rounded-full ${barCol} transition-all duration-500`;
+        bar.style.width = (hasLive ? score : 0) + '%';
+      }
+      if (bd) {
+        bd.innerHTML = [
+          `<div class="rounded-lg bg-slate-900/90 border border-slate-800 p-2"><div class="text-[10px] text-slate-400">PACK SOH</div><div class="text-white font-bold">${soh !== null ? soh.toFixed(1) + '%' : '--'}</div></div>`,
+          `<div class="rounded-lg bg-slate-900/90 border border-slate-800 p-2"><div class="text-[10px] text-slate-400">CELL SPREAD</div><div class="text-white font-bold">${deltaMv !== null ? deltaMv + ' mV' : '--'}</div></div>`,
+          `<div class="rounded-lg bg-slate-900/90 border border-slate-800 p-2"><div class="text-[10px] text-slate-400">PACK SOC</div><div class="text-white font-bold">${typeof hv.soc === 'number' ? hv.soc.toFixed(1) + '%' : '--'}</div></div>`,
+          `<div class="rounded-lg bg-slate-900/90 border border-slate-800 p-2"><div class="text-[10px] text-slate-400">MAX TEMP</div><div class="text-white font-bold">${maxTempF !== null ? Math.round(maxTempF) + '°F' : '--'}</div></div>`
+        ].join('');
+      }
+    }
+
+    // --- 2. Used-Car Pre-Purchase Inspection Check ---
+    function gatherCurrentDiagMetrics() {
+      const dtcs = Array.isArray(state.dtcs) ? state.dtcs.filter(Boolean) : [];
+      const im = state.imReadiness || {};
+      const ready = typeof im.readyCount === 'number' ? im.readyCount : null;
+      const total = typeof im.supportedCount === 'number' ? im.supportedCount : null;
+      const volts = typeof state.telemetry?.volts === 'number' ? state.telemetry.volts : null;
+      const ltft = typeof state.telemetry?.ltft === 'number' ? state.telemetry.ltft : null;
+      const coolantF = typeof state.telemetry?.coolantF === 'number' ? state.telemetry.coolantF : null;
+      const misfires = typeof state.telemetry?.misfireCurTotal === 'number' ? state.telemetry.misfireCurTotal : 0;
+      const hvDelta = typeof state.hvBms?.cellDeltaMv === 'number' ? state.hvBms.cellDeltaMv : null;
+      return {
+        ts: new Date().toISOString(),
+        vehicleName: (state.vehicle && state.vehicle.name) || 'Active Vehicle',
+        vin: state.detectedVin || '',
+        dtcs, ready, total, volts, ltft, coolantF, misfires, hvDelta
+      };
+    }
+
+    function openPrePurchaseModal() {
+      const modal = document.getElementById('prePurchaseModal');
+      const titleEl = document.getElementById('prePurchaseVehTitle');
+      const vBox = document.getElementById('prePurchaseVerdictBox');
+      const listEl = document.getElementById('prePurchaseChecksList');
+      if (!modal || !vBox || !listEl) return;
+
+      const m = gatherCurrentDiagMetrics();
+      if (titleEl) titleEl.textContent = `Used-Car Check — ${m.vehicleName}`;
+
+      const checks = [];
+      let warns = 0, fails = 0;
+      const addCheck = (name, status, detail) => {
+        if (status === 'FAIL') fails++;
+        else if (status === 'WARN') warns++;
+        const col = status === 'PASS' ? 'text-emerald-300 bg-emerald-500/15 border-emerald-500/35'
+          : status === 'WARN' ? 'text-amber-300 bg-amber-500/15 border-amber-500/35'
+          : status === 'FAIL' ? 'text-rose-300 bg-rose-500/15 border-rose-500/35'
+          : 'text-slate-300 bg-slate-800 border-slate-700';
+        checks.push(`<div class="rounded-xl bg-slate-900/90 border border-slate-800 p-3 flex items-start justify-between gap-3"><div><div class="text-xs font-bold text-white">${name}</div><div class="text-[11px] text-slate-400 mt-0.5">${detail}</div></div><span class="shrink-0 px-2 py-0.5 rounded-full text-[10px] font-bold border ${col}">${status}</span></div>`);
+      };
+
+      addCheck('Active / Pending Trouble Codes', m.dtcs.length === 0 ? 'PASS' : 'FAIL', m.dtcs.length === 0 ? 'Zero stored or pending DTCs detected.' : `Found ${m.dtcs.length} code(s): ${m.dtcs.join(', ')}`);
+      if (m.ready !== null && m.total !== null && m.total > 0) {
+        const incomplete = m.total - m.ready;
+        addCheck('Recently Cleared Codes / Smog Readiness', incomplete <= 1 ? 'PASS' : 'WARN', `${m.ready}/${m.total} emissions monitors ready. ${incomplete > 1 ? 'Multiple incomplete monitors can mean codes were recently cleared!' : 'No signs of a recent code wipe.'}`);
+      } else {
+        addCheck('Recently Cleared Codes / Smog Readiness', 'INFO', 'Connect scanner to read live I/M readiness monitors.');
+      }
+      if (m.volts !== null) {
+        addCheck('12V Battery & Charging System', m.volts >= 12.2 && m.volts <= 14.9 ? 'PASS' : 'WARN', `Measured ${m.volts.toFixed(2)}V (normal: 12.2–14.8V).`);
+      } else {
+        addCheck('12V Battery & Charging System', 'INFO', 'Waiting for live voltage reading.');
+      }
+      if (m.ltft !== null) {
+        addCheck('Fuel System & Air-Fuel Trim (LTFT)', Math.abs(m.ltft) <= 8.0 ? 'PASS' : 'WARN', `LTFT ${m.ltft > 0 ? '+' : ''}${m.ltft.toFixed(1)}% (healthy band: -8% to +8%).`);
+      } else {
+        addCheck('Fuel System & Air-Fuel Trim (LTFT)', 'INFO', 'Waiting for engine-running fuel trim data.');
+      }
+      addCheck('Engine Misfire Counter (Mode 06)', m.misfires < 25 ? 'PASS' : 'WARN', m.misfires === 0 ? 'Zero misfires detected.' : `${m.misfires} misfire count(s) observed.`);
+      if (m.hvDelta !== null) {
+        addCheck('Hybrid HV Battery Balance', m.hvDelta <= 40 ? 'PASS' : 'WARN', `Cell spread Δ${m.hvDelta} mV (healthy < 40 mV).`);
+      }
+
+      const verdict = fails > 0
+        ? '<strong class="text-rose-300">CAUTION — Active Fault(s) Found:</strong> Negotiate repairs or get a shop inspection before buying.'
+        : warns > 0
+        ? '<strong class="text-amber-300">INSPECT FURTHER — Watch Item(s) Flagged:</strong> Review the amber warnings below (especially any incomplete smog monitors).'
+        : '<strong class="text-emerald-300">LOOKS CLEAN — No Red Flags Detected:</strong> All checked electronic health indicators look solid.';
+      vBox.innerHTML = verdict;
+      listEl.innerHTML = checks.join('');
+      modal.classList.remove('hidden');
+    }
+
+    // --- 3. Pre-Scan vs. Post-Scan Comparison (Autel-style) ---
+    function getPreScanKey() {
+      return (state.detectedVin && state.detectedVin.length >= 8) ? state.detectedVin.toUpperCase() : ((state.vehicle && state.vehicle.id) || 'default');
+    }
+
+    function readPreScanSnapshot() {
+      try {
+        const all = JSON.parse(localStorage.getItem(PRESCAN_STORAGE_KEY) || '{}');
+        return all[getPreScanKey()] || null;
+      } catch (e) { return null; }
+    }
+
+    function renderPrePostComparison() {
+      const body = document.getElementById('prePostComparisonBody');
+      if (!body) return;
+      const pre = readPreScanSnapshot();
+      const post = gatherCurrentDiagMetrics();
+      if (!pre) {
+        body.innerHTML = '<div class="rounded-xl bg-slate-900 border border-slate-800 p-3.5 text-slate-400">No Pre-Scan pinned for this vehicle yet. Tap <strong>Pin Current Scan as Pre-Scan</strong> before a repair, then reopen this view after the repair to compare before vs. after.</div>';
+        return;
+      }
+      const preSet = new Set(pre.dtcs || []);
+      const postSet = new Set(post.dtcs || []);
+      const resolved = [...preSet].filter(c => !postSet.has(c));
+      const remaining = [...postSet];
+      const fmtVal = (v, unit) => v == null ? '--' : `${typeof v === 'number' ? v.toFixed(1) : v}${unit}`;
+      body.innerHTML = `
+        <div class="rounded-xl bg-slate-900/90 border border-slate-800 p-3 space-y-1.5">
+          <div class="text-[11px] text-slate-400">Pinned Pre-Scan: <strong class="text-white">${pre.ts.slice(0, 16).replace('T', ' ')}</strong></div>
+          <div class="text-emerald-300"><strong>Resolved Faults (${resolved.length}):</strong> ${resolved.length ? resolved.join(', ') : 'None'}</div>
+          <div class="${remaining.length ? 'text-rose-300' : 'text-slate-300'}"><strong>Active Faults Now (${remaining.length}):</strong> ${remaining.length ? remaining.join(', ') : 'All Clear (0)'}</div>
+        </div>
+        <div class="grid grid-cols-3 gap-2 text-center font-mono text-[11px]">
+          <div class="rounded-xl bg-slate-900 border border-slate-800 p-2.5"><div class="text-slate-400">12V VOLTS</div><div class="text-slate-300 mt-0.5">${fmtVal(pre.volts, 'V')} &rarr; <strong class="text-white">${fmtVal(post.volts, 'V')}</strong></div></div>
+          <div class="rounded-xl bg-slate-900 border border-slate-800 p-2.5"><div class="text-slate-400">LTFT</div><div class="text-slate-300 mt-0.5">${fmtVal(pre.ltft, '%')} &rarr; <strong class="text-white">${fmtVal(post.ltft, '%')}</strong></div></div>
+          <div class="rounded-xl bg-slate-900 border border-slate-800 p-2.5"><div class="text-slate-400">I/M READY</div><div class="text-slate-300 mt-0.5">${pre.ready != null ? pre.ready + '/' + pre.total : '--'} &rarr; <strong class="text-white">${post.ready != null ? post.ready + '/' + post.total : '--'}</strong></div></div>
+        </div>`;
+    }
+
+    // --- 4. Controls Safety Pre-Checks, Change Log & DIY Service Routines ---
+    function appendControlsChangeLog(msg) {
+      try {
+        const list = JSON.parse(localStorage.getItem(CONTROLS_LOG_KEY) || '[]');
+        list.unshift(`${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} • ${msg}`);
+        localStorage.setItem(CONTROLS_LOG_KEY, JSON.stringify(list.slice(0, 15)));
+      } catch (e) {}
+      renderControlsSafetyAndLog();
+    }
+
+    function renderControlsSafetyAndLog() {
+      const strip = document.getElementById('controlsSafetyStrip');
+      const box = document.getElementById('controlsChangeLogBox');
+      if (strip) {
+        const v = state.telemetry?.volts;
+        const vOk = (typeof v === 'number' && v >= 12.2);
+        const spd = state.telemetry?.mph;
+        const parked = (spd == null || spd < 1);
+        strip.innerHTML = [
+          `<span class="px-2 py-0.5 rounded-full border ${parked ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/35' : 'bg-amber-500/15 text-amber-300 border-amber-500/35'}">${parked ? '✓' : '!'} Speed: ${spd != null ? Math.round(spd) + ' mph' : 'Parked / Idle'}</span>`,
+          `<span class="px-2 py-0.5 rounded-full border ${vOk ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/35' : 'bg-slate-800 text-slate-300 border-slate-700'}">${vOk ? '✓' : '•'} 12V: ${typeof v === 'number' ? v.toFixed(1) + 'V' : 'Waiting'}</span>`,
+          `<span class="px-2 py-0.5 rounded-full border bg-cyan-500/15 text-cyan-300 border-cyan-500/35">✓ Non-Destructive (No ECM Flash)</span>`
+        ].join('');
+      }
+      if (box) {
+        try {
+          const list = JSON.parse(localStorage.getItem(CONTROLS_LOG_KEY) || '[]');
+          box.innerHTML = list.length ? list.map(x => `<div>${x}</div>`).join('') : 'No control changes recorded yet.';
+        } catch (e) {}
+      }
+    }
+
+    function renderDiyServiceRoutines() {
+      const box = document.getElementById('diyServiceRoutinesList');
+      if (!box) return;
+      const routines = [
+        { title: 'EPB Rear Brake Service Mode', desc: 'Retracts electronic parking brake calipers for DIY rear pad swaps (Park, Ignition ON, Engine OFF).' },
+        { title: 'Oil & Inspection Service Reset', desc: 'Clears dashboard maintenance due reminders after a DIY oil change.' },
+        { title: '12V Battery (BMS) Registration', desc: 'Resets charging curve & battery age counter after installing a new 12V battery.' },
+        { title: 'TPMS & Throttle Body Relearn', desc: 'Triggers tire sensor relearn mode or idle-air relearn after cleaning the throttle body.' }
+      ];
+      box.innerHTML = routines.map(r => `
+        <div class="rounded-xl bg-slate-900/90 border border-slate-800 p-3 space-y-1">
+          <div class="text-xs font-bold text-white">${r.title}</div>
+          <div class="text-[11px] text-slate-400">${r.desc}</div>
+          <div class="text-[10px] font-mono text-cyan-300 pt-1">Coming soon — not available yet</div>
+        </div>`).join('');
+    }
+
+    // --- 5. "Check My Car" Interactive Compatibility Checker ---
+    function updateCompatChecker() {
+      const mk = document.getElementById('compatMakeSel')?.value || 'chevrolet';
+      const yr = Number(document.getElementById('compatYearSel')?.value || 2012);
+      const box = document.getElementById('compatResultBox');
+      if (!box) return;
+      const features = [
+        '✓ Full OBD2 Live Telemetry, 6-System Dashboard & Fault Code Diagnostics',
+        '✓ Hands-Free Background Auto-Capture, Watch Mode & 5,000-Mile Email Reports',
+        '✓ 1-Tap Service & Wear Tracker, Used-Car Check & Pre/Post Scan Reports'
+      ];
+      if (mk === 'chevrolet') {
+        features.push('✓ GM V8 Controls Tab: Hold V8 Mode (AFM/DoD Off), High-Idle & Fan Override (sniff-ready)');
+      } else if (mk === 'hyundai') {
+        features.push('✓ Deep Hyundai/Kia UDS: Hybrid HV Battery Health Score (0–100), 4-Wheel TPMS, DCT Gear & 12V IBS SOH');
+      } else if (mk === 'honda') {
+        features.push('✓ Deep 29-Bit Honda CAN UDS: CVT Temp, VTEC/Knock, Per-Cylinder Misfires & Extended J1979 PIDs');
+      } else if (mk === 'subaru') {
+        features.push('✓ Deep Subaru UDS: 4-Wheel TPMS PSI, TR580 CVT Temp, EPS & Odometer');
+      } else if (mk === 'mercedes') {
+        features.push('✓ Deep Mercedes W212 UDS: 7G-Tronic ATF Temp, Oil Temp, Fuel Rail, Aux Battery & FPCM');
+      } else if (mk === 'toyota') {
+        features.push('✓ Hybrid HV Battery Health Score ready + Standard Toyota/Lexus OBD2 & Service Tracking');
+      } else {
+        features.push('✓ Universal Auto-VIN Decoding + On-Demand Platform Pack Ready');
+      }
+      if (yr >= 2020) {
+        features.push('ℹ 2020+ models: Live diagnostics & reading work universally; write/coding routines may require SGW unlock on select brands.');
+      }
+      box.innerHTML = features.map(f => `<div class="${f.startsWith('✓') ? 'text-emerald-300' : 'text-slate-400'}">${f}</div>`).join('');
+    }
+
+    // --- 6. On-Demand JSON Vehicle Pack Loader (Cached Offline per Platform) ---
+    async function fetchVehicleCapabilityPackIfAvailable(platformId) {
+      if (!platformId || !navigator.onLine) return null;
+      try {
+        const cache = JSON.parse(localStorage.getItem(REMOTE_PACKS_CACHE_KEY) || '{}');
+        if (cache[platformId] && (Date.now() - (cache[platformId].fetchedAt || 0)) < 24 * 60 * 60 * 1000) {
+          return cache[platformId].pack;
+        }
+        const resp = await fetch(`${REMOTE_PACKS_BASE_URL}${platformId}.json`, { cache: 'no-cache' });
+        if (!resp.ok) return null;
+        const pack = await resp.json();
+        cache[platformId] = { fetchedAt: Date.now(), pack };
+        localStorage.setItem(REMOTE_PACKS_CACHE_KEY, JSON.stringify(cache));
+        return pack;
+      } catch (e) {
+        return null;
+      }
+    }
+
+    function initCompetitorSuiteV418() {
+      document.getElementById('openPrePurchaseBtn')?.addEventListener('click', openPrePurchaseModal);
+      document.getElementById('closePrePurchaseBtn')?.addEventListener('click', () => document.getElementById('prePurchaseModal')?.classList.add('hidden'));
+      document.getElementById('prePurchaseModal')?.addEventListener('click', (e) => { if (e.target.id === 'prePurchaseModal') e.target.classList.add('hidden'); });
+
+      document.getElementById('openPrePostScanBtn')?.addEventListener('click', () => {
+        renderPrePostComparison();
+        document.getElementById('prePostScanModal')?.classList.remove('hidden');
+      });
+      document.getElementById('closePrePostScanBtn')?.addEventListener('click', () => document.getElementById('prePostScanModal')?.classList.add('hidden'));
+      document.getElementById('prePostScanModal')?.addEventListener('click', (e) => { if (e.target.id === 'prePostScanModal') e.target.classList.add('hidden'); });
+
+      document.getElementById('pinPreScanNowBtn')?.addEventListener('click', () => {
+        try {
+          const all = JSON.parse(localStorage.getItem(PRESCAN_STORAGE_KEY) || '{}');
+          all[getPreScanKey()] = gatherCurrentDiagMetrics();
+          localStorage.setItem(PRESCAN_STORAGE_KEY, JSON.stringify(all));
+        } catch (e) {}
+        renderPrePostComparison();
+      });
+      document.getElementById('clearPreScanBtn')?.addEventListener('click', () => {
+        try {
+          const all = JSON.parse(localStorage.getItem(PRESCAN_STORAGE_KEY) || '{}');
+          delete all[getPreScanKey()];
+          localStorage.setItem(PRESCAN_STORAGE_KEY, JSON.stringify(all));
+        } catch (e) {}
+        renderPrePostComparison();
+      });
+      document.getElementById('printPrePostBtn')?.addEventListener('click', () => window.print());
+
+      document.getElementById('controlsUndoAllBtn')?.addEventListener('click', () => {
+        if (typeof vehicleControlsRuntime !== 'undefined' && vehicleControlsRuntime.activePlatform) {
+          vehicleControlsRuntime.activePlatform.features.forEach(f => {
+            vehicleControlsRuntime.savedEnabled[f.id] = false;
+          });
+          if (typeof persistCurrentPlatformControls === 'function') persistCurrentPlatformControls();
+          if (typeof stopAllVehicleControls === 'function') stopAllVehicleControls(false);
+          appendControlsChangeLog('Undo All: Reverted all controls to Stock / OFF');
+        }
+      });
+
+      document.getElementById('compatMakeSel')?.addEventListener('change', updateCompatChecker);
+      document.getElementById('compatYearSel')?.addEventListener('change', updateCompatChecker);
+
+      renderDiyServiceRoutines();
+      renderControlsSafetyAndLog();
+      updateCompatChecker();
+      updateHybridHealthScoreCard();
+      setInterval(() => {
+        updateHybridHealthScoreCard();
+        renderControlsSafetyAndLog();
+      }, 2500);
+    }
+
+    if (document.readyState === 'loading') { document.addEventListener('DOMContentLoaded', initCompetitorSuiteV418); } else { initCompetitorSuiteV418(); }
+
 </script>
 
   <!-- Bluetooth Scanner Picker Modal (auto-opens if Capture 20m doesn't find a known fob) -->
@@ -7288,7 +7698,7 @@
       <div class="rounded-xl bg-slate-900/90 border border-slate-800 divide-y divide-slate-800/80 text-xs">
         <div class="flex items-center justify-between px-3.5 py-2.5">
           <span class="text-slate-400">Version</span>
-          <span id="aboutVersionVal" class="font-mono font-semibold text-cyan-300">v4.17.1</span>
+          <span id="aboutVersionVal" class="font-mono font-semibold text-cyan-300">v4.18.0</span>
         </div>
         <div class="flex items-center justify-between px-3.5 py-2.5">
           <span class="text-slate-400">Build Date</span>
@@ -7296,7 +7706,7 @@
         </div>
         <div class="flex items-center justify-between px-3.5 py-2.5">
           <span class="text-slate-400">Build Timestamp</span>
-          <span id="aboutTimestampVal" class="font-mono text-slate-200">08:50:00 AM ET</span>
+          <span id="aboutTimestampVal" class="font-mono text-slate-200">02:25:00 PM ET</span>
         </div>
         <div id="aboutNativeRow" class="hidden flex items-center justify-between px-3.5 py-2.5">
           <span class="text-slate-400">Dashboard UI</span>
@@ -7311,6 +7721,43 @@
         <button id="aboutPlansBtn" type="button" onclick="document.getElementById('closeAboutModalBtn')?.click(); window.openPlans && window.openPlans();" class="mr-2 px-4 py-1.5 rounded-xl text-xs font-semibold bg-amber-600 hover:bg-amber-500 text-white transition">Plans &amp; Pro</button>
         <button id="aboutOkBtn" type="button" class="px-4 py-1.5 rounded-xl text-xs font-semibold bg-cyan-600 hover:bg-cyan-500 text-white transition">Close</button>
       </div>
+    </div>
+  </div>
+
+
+  <!-- Used-Car Pre-Purchase Inspection Modal (v4.18.0) -->
+  <div id="prePurchaseModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-950/80 backdrop-blur-sm">
+    <div class="w-full max-w-lg rounded-2xl bg-[#111827] border border-cyan-500/40 shadow-2xl p-4 sm:p-5 space-y-4 max-h-[90vh] overflow-y-auto">
+      <div class="flex items-start justify-between gap-2">
+        <div>
+          <div class="text-[11px] uppercase tracking-wider font-bold text-cyan-400">Pre-Purchase Inspection</div>
+          <h3 id="prePurchaseVehTitle" class="text-base font-bold text-white">Used-Car Health Check</h3>
+          <p class="text-xs text-slate-400 mt-0.5">Checks for recently cleared codes, incomplete smog monitors, fuel trim red flags &amp; battery health.</p>
+        </div>
+        <button id="closePrePurchaseBtn" type="button" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold">Close</button>
+      </div>
+      <div id="prePurchaseVerdictBox" class="rounded-xl bg-slate-900 border border-slate-800 p-3.5 text-xs"></div>
+      <div id="prePurchaseChecksList" class="space-y-2"></div>
+    </div>
+  </div>
+
+  <!-- Pre-Scan vs. Post-Scan Comparison Modal (v4.18.0 — Autel-style Repair Proof) -->
+  <div id="prePostScanModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-950/80 backdrop-blur-sm">
+    <div class="w-full max-w-lg rounded-2xl bg-[#111827] border border-indigo-500/40 shadow-2xl p-4 sm:p-5 space-y-4 max-h-[90vh] overflow-y-auto">
+      <div class="flex items-start justify-between gap-2">
+        <div>
+          <div class="text-[11px] uppercase tracking-wider font-bold text-indigo-400">Before &amp; After Repair Proof</div>
+          <h3 class="text-base font-bold text-white">Pre-Scan vs. Post-Scan Comparison</h3>
+          <p class="text-xs text-slate-400 mt-0.5">Pin a Pre-Scan before repairs, then compare against your Post-Scan to verify every fix.</p>
+        </div>
+        <button id="closePrePostScanBtn" type="button" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold">Close</button>
+      </div>
+      <div class="flex flex-wrap gap-2">
+        <button id="pinPreScanNowBtn" type="button" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-indigo-600 hover:bg-indigo-500 text-white">Pin Current Scan as Pre-Scan</button>
+        <button id="clearPreScanBtn" type="button" class="px-3 py-2 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700">Reset Pre-Scan</button>
+        <button id="printPrePostBtn" type="button" class="px-3 py-2 rounded-xl text-xs font-semibold bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-300 border border-emerald-500/40">Print / Save PDF</button>
+      </div>
+      <div id="prePostComparisonBody" class="space-y-2.5 text-xs"></div>
     </div>
   </div>
 
