@@ -130,7 +130,7 @@ class BillingManager(
             }
             params.setOfferToken(chosen.offerToken)
         } else {
-            pd.oneTimePurchaseOfferDetailsList?.firstOrNull()?.let { params.setOfferToken(it.offerToken) }
+            pd.oneTimePurchaseOfferDetailsList?.firstOrNull()?.offerToken?.let { params.setOfferToken(it) }
         }
         val flow = BillingFlowParams.newBuilder()
             .setProductDetailsParamsList(listOf(params.build()))
