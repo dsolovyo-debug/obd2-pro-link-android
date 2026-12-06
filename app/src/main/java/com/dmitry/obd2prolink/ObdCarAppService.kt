@@ -54,6 +54,7 @@ class ObdCarSession : Session() {
 class ObdSystemPickerScreen(
     carContext: CarContext,
     private val activeSystemId: String,
+    private val onToggleCapture: () -> Unit,
     private val onSelect: (String) -> Unit
 ) : Screen(carContext) {
 
@@ -62,10 +63,10 @@ class ObdSystemPickerScreen(
             Triple(ObdCarDashboardScreen.SYS_CUSTOM, "Overview (Custom)", "Your 6 favorite tiles or Smart Auto Preset"),
             Triple(ObdCarDashboardScreen.SYS_ENGINE, "1. Engine System", "RPM, Misfires, Timing, MAF, MAP, Throttle"),
             Triple(ObdCarDashboardScreen.SYS_TRANS, "2. Transmission & Drivetrain", "Gear, Fluid Temp, Clutch/Brake, Load, Faults"),
-            Triple(ObdCarDashboardScreen.SYS_FUEL, "3. Fuel System", "Fuel Rail PSI, Flow Rate, STFT/LTFT, Lambda"),
+            Triple(ObdCarDashboardScreen.SYS_FUEL, "3. Fuel System", "Fuel Rail PSI, Flow, STFT/LTFT, Lambda, Cat"),
             Triple(ObdCarDashboardScreen.SYS_ELEC, "4. Electrical & Charging", "12V Volts/SOH, HV Battery SOC/V/A/Cell Δ"),
-            Triple(ObdCarDashboardScreen.SYS_THERMAL, "5. Thermal & Cooling", "Coolant, Oil Temp, Intake IAT, Cat, Ambient"),
-            Triple(ObdCarDashboardScreen.SYS_TIRES, "6. Tires & Wheel Dynamics", "FL/FR/RL/RR Tire Pressures & Temps")
+            Triple(ObdCarDashboardScreen.SYS_THERMAL, "5. Thermal & Cooling", "Coolant, Oil, Intake IAT, Trans, Cat, HV Temp"),
+            Triple(ObdCarDashboardScreen.SYS_TIRES, "6. Tires & Wheel Dynamics", "4-Wheel TPMS PSI, Temps & Max-Min Spread")
         )
         val list = ItemList.Builder()
         systems.forEach { (id, title, sub) ->
@@ -81,9 +82,22 @@ class ObdSystemPickerScreen(
                     .build()
             )
         }
+        val running = ObdCaptureService.isRunning
+        val recStrip = ActionStrip.Builder()
+            .addAction(
+                Action.Builder()
+                    .setTitle(if (running) "Stop Rec" else "Start Rec")
+                    .setOnClickListener {
+                        onToggleCapture()
+                        screenManager.pop()
+                    }
+                    .build()
+            )
+            .build()
         return ListTemplate.Builder()
-            .setTitle("OBD2 Systems")
+            .setTitle(if (running) "● REC • OBD2 Systems" else "○ Idle • OBD2 Systems")
             .setHeaderAction(Action.BACK)
+            .setActionStrip(recStrip)
             .setSingleList(list.build())
             .build()
     }
@@ -147,6 +161,43 @@ class ObdCarDashboardScreen(carContext: CarContext) : Screen(carContext) {
             else ContextCompat.startForegroundService(carContext, intent)
         }
         invalidate()
+    }
+
+    private val systemOrder = listOf(
+        SYS_CUSTOM, SYS_ENGINE, SYS_TRANS, SYS_FUEL, SYS_ELEC, SYS_THERMAL, SYS_TIRES
+    )
+
+    private fun stepSystem(delta: Int) {
+        val idx = systemOrder.indexOf(activeSystemId).coerceAtLeast(0)
+        val nextIdx = (idx + delta + systemOrder.size) % systemOrder.size
+        activeSystemId = systemOrder[nextIdx]
+        invalidate()
+    }
+
+    private fun renderChevronIcon(forward: Boolean): CarIcon {
+        val size = 48
+        val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        val c = Canvas(bmp)
+        val p = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = COL_CYAN
+            style = Paint.Style.STROKE
+            strokeWidth = 5.5f
+            strokeCap = Paint.Cap.ROUND
+            strokeJoin = Paint.Join.ROUND
+        }
+        val path = Path().apply {
+            if (forward) {
+                moveTo(18f, 11f)
+                lineTo(32f, 24f)
+                lineTo(18f, 37f)
+            } else {
+                moveTo(30f, 11f)
+                lineTo(16f, 24f)
+                lineTo(30f, 37f)
+            }
+        }
+        c.drawPath(path, p)
+        return CarIcon.Builder(IconCompat.createWithBitmap(bmp)).build()
     }
 
     private fun optD(obj: JSONObject, key: String): Double? {
@@ -272,7 +323,6 @@ class ObdCarDashboardScreen(carContext: CarContext) : Screen(carContext) {
             // 1. Engine System
             "rpm_speed" -> {
                 val rpm = optD(live, "rpm")
-                val mph = optD(live, "mph")
                 val load = optD(live, "load")
                 val col = when {
                     rpm == null -> COL_IDLE
@@ -281,7 +331,8 @@ class ObdCarDashboardScreen(carContext: CarContext) : Screen(carContext) {
                     else -> COL_CYAN
                 }
                 val big = if (rpm != null && rpm == 0.0 && hv.length() > 0) "EV" else fmtInt(rpm)
-                GaugeMetric("Engine", big, "RPM", "${fmtInt(mph)} mph • Load ${fmtInt(load)}%", col)
+                val detail = if (rpm != null && rpm == 0.0 && hv.length() > 0) "EV Drive" else "Load ${fmtInt(load)}%"
+                GaugeMetric("Engine", big, "RPM", detail, col)
             }
             "timing" -> {
                 val ign = optD(live, "timingDeg")
@@ -541,11 +592,27 @@ class ObdCarDashboardScreen(carContext: CarContext) : Screen(carContext) {
                 } else "4-Wheel TPMS"
                 GaugeMetric("Lowest Tire", "${fmtInt(minP)}", "PSI", detail, col)
             }
+            "tire_spread" -> {
+                val tpms = extra.optJSONObject("tpms") ?: JSONObject()
+                val vals = listOf("tpmsFlPsi", "tpmsFrPsi", "tpmsRlPsi", "tpmsRrPsi")
+                    .mapNotNull { optD(tpms, it) }.filter { it > 5.0 }
+                val spread = if (vals.size >= 2) (vals.maxOrNull()!! - vals.minOrNull()!!) else null
+                val col = when {
+                    spread == null -> COL_IDLE
+                    spread >= 5.0 -> COL_ALERT
+                    spread >= 3.0 -> COL_WATCH
+                    else -> COL_OK
+                }
+                val big = if (spread != null) fmt1(spread) else "--"
+                val detail = if (vals.size >= 2) "Max-Min PSI" else "Waiting..."
+                GaugeMetric("Tire Spread", big, "Δ PSI", detail, col)
+            }
             "odometer" -> {
-                val odo = optD(extra, "odometerMi")
-                val big = odo?.let { String.format(Locale.US, "%.1fk", it / 1000.0) } ?: "--"
-                val detail = odo?.let { String.format(Locale.US, "%,.0f mi", it) } ?: "Waiting..."
-                GaugeMetric("Odometer", big, "MILES", detail, if (odo == null) COL_IDLE else COL_CYAN)
+                // Standard odometer omitted from Android Auto — fall back to Faults/I/M status
+                val dtcs = diag.optJSONArray("dtcs")
+                val cnt = dtcs?.length() ?: 0
+                val col = if (diag.length() == 0 && !ObdCaptureService.isRunning) COL_IDLE else if (cnt > 0) COL_ALERT else COL_OK
+                GaugeMetric("Faults", "$cnt", "DTC", if (cnt > 0) "Active DTC" else "All Clear", col)
             }
             "maf_load" -> {
                 val maf = optD(live, "maf")
@@ -577,11 +644,11 @@ class ObdCarDashboardScreen(carContext: CarContext) : Screen(carContext) {
 
             val keys: List<String> = when (activeSystemId) {
                 SYS_ENGINE -> listOf("rpm_speed", "misfires", "timing", "maf", "map", "throttle_timing")
-                SYS_TRANS -> listOf("trans_gear", "trans_temp", "trans_clutch", "load_only", "faults", "odometer")
-                SYS_FUEL -> listOf("fuel_rail", "fuel_rate", "stft", "fuel_trims", "lambda", "fuel_level")
+                SYS_TRANS -> listOf("trans_gear", "trans_temp", "trans_clutch", "load_only", "throttle_timing", "faults")
+                SYS_FUEL -> listOf("fuel_rail", "fuel_rate", "stft", "fuel_trims", "lambda", "cat_temp")
                 SYS_ELEC -> listOf("volts", "ibs_12v", "hv_bms", "hv_power", "hv_delta", "hv_soh")
-                SYS_THERMAL -> listOf("coolant", "oil_temp", "intake_temp", "ambient_temp", "cat_temp", "hv_temp")
-                SYS_TIRES -> listOf("tire_fl", "tire_fr", "tire_rl", "tire_rr", "tpms", "odometer")
+                SYS_THERMAL -> listOf("coolant", "oil_temp", "intake_temp", "trans_temp", "cat_temp", "hv_temp")
+                SYS_TIRES -> listOf("tire_fl", "tire_fr", "tire_rl", "tire_rr", "tpms", "tire_spread")
                 else -> {
                     val saved = AppConfig.getCarAutoParams(carContext, carKey)
                     if (saved.isNotEmpty() && saved.first() != "auto") saved.take(6)
@@ -617,28 +684,36 @@ class ObdCarDashboardScreen(carContext: CarContext) : Screen(carContext) {
             }
 
             val running = ObdCaptureService.isRunning
+            val recBadge = if (running) "● REC" else "○ Idle"
             val actionStrip = ActionStrip.Builder()
-                .addAction(
-                    Action.Builder()
-                        .setIcon(renderPlayStopIcon(running))
-                        .setOnClickListener { toggleCapture() }
-                        .build()
-                )
                 .addAction(
                     Action.Builder()
                         .setTitle("Systems")
                         .setOnClickListener {
-                            screenManager.push(ObdSystemPickerScreen(carContext, activeSystemId) { chosen ->
-                                activeSystemId = chosen
-                                invalidate()
-                            })
+                            screenManager.push(
+                                ObdSystemPickerScreen(
+                                    carContext = carContext,
+                                    activeSystemId = activeSystemId,
+                                    onToggleCapture = { toggleCapture() },
+                                    onSelect = { chosen ->
+                                        activeSystemId = chosen
+                                        invalidate()
+                                    }
+                                )
+                            )
                         }
+                        .build()
+                )
+                .addAction(
+                    Action.Builder()
+                        .setIcon(renderChevronIcon(forward = true))
+                        .setOnClickListener { stepSystem(+1) }
                         .build()
                 )
                 .build()
 
             GridTemplate.Builder()
-                .setTitle("$veh • $sysLabel")
+                .setTitle("$recBadge • $sysLabel • $veh")
                 .setHeaderAction(Action.APP_ICON)
                 .setActionStrip(actionStrip)
                 .setSingleList(listBuilder.build())
