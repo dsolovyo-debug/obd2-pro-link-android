@@ -43,6 +43,8 @@ class ObdCaptureService : Service() {
         @Volatile var remainingSeconds = 0L
         @Volatile var currentTotalRows = 0
         @Volatile var liveSnapshotJson = "{}"
+        /** True while the Android Auto screen is open: keep streaming live values after recording ends. */
+        @Volatile var carScreenVisible = false
         @Volatile var hvBmsJson = ""
         @Volatile var extraSensorsJson = "{}"
         @Volatile var diagSnapshotJson = "{}"
@@ -264,9 +266,17 @@ class ObdCaptureService : Service() {
                     st.watchMode = true
                     st.lastWatchCheckMs = now   // first check 2 min after the session ends
                 }
+                // Live view: recording is done but the car screen is open, so keep polling live values
+                // for display without saving more rows. Watch-mode checks (new codes, ignition off) still run.
+                val liveViewOnly = st.watchMode && carScreenVisible
                 if (st.watchMode) {
-                    if (!runWatchTick(st, vehicleName, detectedVin)) break
-                    continue
+                    if (!runWatchTick(st, vehicleName, detectedVin, sleep = !liveViewOnly)) break
+                    if (!st.watchMode) continue          // a new fault code switched to full logging
+                    if (!liveViewOnly) {
+                        if (st.liveViewWasOn) { liveSnapshotJson = "{}"; st.liveViewWasOn = false }
+                        continue
+                    }
+                    st.liveViewWasOn = true
                 }
                 refreshWakeLockIfNeeded(st, now)
                 pollActiveVehicleControls(st, detectedVin, vehicleName, now)
@@ -297,6 +307,10 @@ class ObdCaptureService : Service() {
 
                 val row = buildTelemetryRow(st, rpm, spd, load, thr, maf, pedalD)
                 liveSnapshotJson = row.toString()
+                if (liveViewOnly) {
+                    cycle++
+                    continue
+                }
                 updateTripStats(st, row)
                 pendingRows.add(row)
                 totalRows++
@@ -437,6 +451,7 @@ class ObdCaptureService : Service() {
         var lastWakeRefreshMs = 0L
         var lastOverridePulseMs = 0L
         var activeOverrideCount = 0
+        var liveViewWasOn = false
     }
 
     /** Extends the wake lock while a drive outlasts the original session length. */
@@ -479,7 +494,7 @@ class ObdCaptureService : Service() {
         }
     }
 
-    private suspend fun runWatchTick(st: CaptureState, vehicleName: String, detectedVin: String): Boolean {
+    private suspend fun runWatchTick(st: CaptureState, vehicleName: String, detectedVin: String, sleep: Boolean = true): Boolean {
         val now = System.currentTimeMillis()
         remainingSeconds = 0L
         refreshWakeLockIfNeeded(st, now)
@@ -512,7 +527,7 @@ class ObdCaptureService : Service() {
             val t = SimpleDateFormat("h:mm a", Locale.US).format(Date())
             updateStatus(if (st.activeOverrideCount > 0) "Active Override + Watching $vehicleName • last check $t" else "Watching $vehicleName for new fault codes • last check $t, none new")
         }
-        delay(1000L)
+        if (sleep) delay(1000L)
         return true
     }
 

@@ -48,6 +48,15 @@ class ObdCarAppService : CarAppService() {
 }
 
 class ObdCarSession : Session() {
+    init {
+        // While the car screen is open, the capture service keeps streaming live values even after
+        // the timed recording ends (watch mode). Claude 2026-12-06.
+        lifecycle.addObserver(object : DefaultLifecycleObserver {
+            override fun onStart(owner: LifecycleOwner) { ObdCaptureService.carScreenVisible = true }
+            override fun onStop(owner: LifecycleOwner) { ObdCaptureService.carScreenVisible = false }
+            override fun onDestroy(owner: LifecycleOwner) { ObdCaptureService.carScreenVisible = false }
+        })
+    }
     override fun onCreateScreen(intent: Intent): Screen = ObdCarDashboardScreen(carContext)
 }
 
