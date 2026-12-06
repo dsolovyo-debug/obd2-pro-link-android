@@ -34,6 +34,7 @@ const reply = (status: number, body: unknown) =>
 
 // ---- Google OAuth for the service account (JWT bearer flow, RS256 via WebCrypto) ----
 let cachedToken: { token: string; exp: number } | null = null;
+let serviceAccountEmail = "";
 const b64url = (data: ArrayBuffer | string) => {
   const bytes = typeof data === "string" ? new TextEncoder().encode(data) : new Uint8Array(data);
   let s = "";
@@ -44,6 +45,7 @@ async function googleToken(): Promise<string> {
   if (cachedToken && cachedToken.exp > Date.now() + 60_000) return cachedToken.token;
   const sa = JSON.parse(Deno.env.get("PLAY_SERVICE_ACCOUNT_JSON") || "{}");
   if (!sa.client_email || !sa.private_key) throw new Error("PLAY_SERVICE_ACCOUNT_JSON not set");
+  serviceAccountEmail = String(sa.client_email);
   const now = Math.floor(Date.now() / 1000);
   const header = b64url(JSON.stringify({ alg: "RS256", typ: "JWT" }));
   const claims = b64url(JSON.stringify({
@@ -78,6 +80,10 @@ async function play(path: string): Promise<{ status: number; body: Record<string
   });
   return { status: r.status, body: await r.json().catch(() => ({})) };
 }
+
+// Google's error text (no secrets in it) so a failed check says why, e.g. missing Play permissions.
+const googleMessage = (body: Record<string, unknown>) =>
+  String((body.error as Record<string, unknown> | undefined)?.message ?? "").slice(0, 200);
 
 async function founderState() {
   const { count } = await supabase.from("purchases").select("purchase_token", { count: "exact", head: true })
@@ -131,7 +137,7 @@ Deno.serve(async (req) => {
   try {
     if (meta.kind === "subs") {
       const r = await play(`purchases/subscriptionsv2/tokens/${encodeURIComponent(token)}`);
-      if (r.status !== 200) return reply(402, { error: "not_valid", detail: r.status });
+      if (r.status !== 200) return reply(402, { error: "not_valid", detail: r.status, message: googleMessage(r.body), account: serviceAccountEmail });
       raw = r.body;
       state = String(r.body.subscriptionState ?? "");
       orderId = (r.body.latestOrderId as string) ?? null;
@@ -142,7 +148,7 @@ Deno.serve(async (req) => {
       expiresAt = (item.expiryTime as string) ?? null;
     } else {
       const r = await play(`purchases/products/${productId}/tokens/${encodeURIComponent(token)}`);
-      if (r.status !== 200) return reply(402, { error: "not_valid", detail: r.status });
+      if (r.status !== 200) return reply(402, { error: "not_valid", detail: r.status, message: googleMessage(r.body), account: serviceAccountEmail });
       raw = r.body;
       // purchaseState: 0 purchased, 1 canceled, 2 pending
       state = r.body.purchaseState === 0 ? "PURCHASED" : r.body.purchaseState === 2 ? "PENDING" : "CANCELED";
