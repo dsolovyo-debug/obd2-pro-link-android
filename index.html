@@ -6483,7 +6483,7 @@
     // Clickable Top-Left App Icon -> About Popup (v4.14.1)
     // -------------------------------------------------------------------------
     const APP_BUILD_INFO = {
-      version: 'v4.15.0',
+      version: 'v4.16.0',
       date: '2026-12-05',
       timestamp: '09:20:00 AM ET',
       iso: '2026-12-05T09:20:00-05:00'
@@ -6651,8 +6651,8 @@
           const { status, j } = await call({ question: q, context: gatherAiContext() });
           showQuota(j.quota);
           if (status === 200 && j.answer) wait.textContent = j.answer;
-          else if (j.error === 'daily_limit') wait.textContent = "You've used today's AI questions. More are available tomorrow.";
-          else if (j.error === 'monthly_limit') wait.textContent = "You've used this month's AI questions.";
+          else if (j.error === 'daily_limit') { wait.textContent = "You've used today's AI questions. More are available tomorrow — or get the AI add-on for more."; if (window.openPlans && (!j.quota || j.quota.plan !== 'ai_plus')) setTimeout(window.openPlans, 1200); }
+          else if (j.error === 'monthly_limit') { wait.textContent = "You've used this month's AI questions."; if (window.openPlans && (!j.quota || j.quota.plan !== 'ai_plus')) setTimeout(window.openPlans, 1200); }
           else if (j.error === 'not_configured') wait.textContent = 'The AI assistant isn\'t set up yet.';
           else wait.textContent = j.message || 'The AI assistant couldn\'t answer right now. Try again.';
         } catch (e) {
@@ -6663,6 +6663,106 @@
       });
     }
     if (document.readyState === 'loading') { document.addEventListener('DOMContentLoaded', initAskAi); } else { initAskAi(); }
+
+    // -------------------------------------------------------------------------
+    // Plans / Pro (v4.16.0): Google Play Billing in the app + server check (Supabase "billing").
+    // -------------------------------------------------------------------------
+    const BILLING_URL = 'https://clckvuwcxfotwgmcvxfh.supabase.co/functions/v1/billing';
+    window.obdEntitlements = { pro: false, ai_plus: false };
+
+    async function billingApi(payload) {
+      const r = await fetch(BILLING_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', apikey: ASK_AI_KEY, Authorization: 'Bearer ' + ASK_AI_KEY },
+        body: JSON.stringify({ install_id: getInstallId(), ...payload })
+      });
+      let j = {}; try { j = await r.json(); } catch (e) {}
+      return { status: r.status, j };
+    }
+
+    function renderPlanStatus(st) {
+      if (!st) return;
+      window.obdEntitlements = { pro: !!st.pro, ai_plus: !!st.ai_plus };
+      const el = document.getElementById('plansStatus');
+      if (el) {
+        const parts = [];
+        parts.push(st.pro ? (st.pro_source === 'founder_lifetime' ? 'Pro: Founder lifetime' : 'Pro: active') : 'Free plan');
+        if (st.ai_plus) parts.push('AI add-on active');
+        el.textContent = parts.join(' · ');
+      }
+      const f = st.founder;
+      const fb = document.getElementById('founderBtn');
+      if (fb && f) {
+        const showFounder = f.available && st.pro_source !== 'founder_lifetime';
+        fb.classList.toggle('hidden', !showFounder);
+        const note = document.getElementById('founderNote');
+        if (note && f.available) {
+          const left = Math.max(0, f.cap - f.sold);
+          const ends = new Date(f.ends_at).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+          note.textContent = `Launch offer: ${left} of ${f.cap} left, ends ${ends} · Pro for as long as the app is offered · AI not included`;
+        }
+      }
+    }
+
+    function initPlans() {
+      const modal = document.getElementById('plansModal');
+      if (!modal) return;
+      const msg = document.getElementById('plansMsg');
+      const native = window.AndroidObd && typeof window.AndroidObd.billingQueryProducts === 'function';
+      const say = (t) => { if (msg) msg.textContent = t || ''; };
+
+      window.openPlans = () => {
+        if (typeof IS_PUBLIC_SHOWCASE !== 'undefined' && IS_PUBLIC_SHOWCASE) return;
+        modal.classList.remove('hidden');
+        say(native ? '' : 'Purchases are available in the Android app from Google Play.');
+        billingApi({ action: 'status' }).then(({ j }) => renderPlanStatus(j)).catch(() => {});
+        if (native) window.AndroidObd.billingQueryProducts();
+      };
+      document.getElementById('plansClose')?.addEventListener('click', () => modal.classList.add('hidden'));
+      modal.addEventListener('click', (ev) => { if (ev.target === modal) modal.classList.add('hidden'); });
+      modal.querySelectorAll('.plan-btn').forEach(btn => btn.addEventListener('click', () => {
+        if (!native) { say('Open the app installed from Google Play to subscribe.'); return; }
+        say('Opening Google Play…');
+        window.AndroidObd.billingBuy(btn.dataset.buy, btn.dataset.plan || '', getInstallId());
+      }));
+      document.getElementById('plansRestore')?.addEventListener('click', () => {
+        if (!native) { say('Restore works in the Android app.'); return; }
+        say('Checking your Google Play purchases…');
+        window.AndroidObd.billingRestore();
+      });
+
+      window.__onBilling = async (event, data) => {
+        if (event === 'products') {
+          (data || []).forEach(p => {
+            if (p.offers) p.offers.forEach(o => {
+              const base = (o.phases || []).filter(ph => ph.micros > 0).slice(-1)[0];
+              const el = modal.querySelector(`[data-price-for="${p.productId}:${o.basePlanId}"]`);
+              if (el && base && !o.offerId) el.textContent = base.price + (o.basePlanId === 'yearly' ? '/yr' : '/mo');
+            });
+            if (p.price) { const el = modal.querySelector(`[data-price-for="${p.productId}"]`); if (el) el.textContent = p.price + ' once'; }
+          });
+        } else if (event === 'purchases') {
+          const items = (data && data.items) || [];
+          if (!items.length) { say(data && data.restored ? 'No purchases found on this Google account.' : ''); return; }
+          let last = null;
+          for (const it of items) {
+            if (it.state !== 'purchased') { say('Your purchase is pending. It will unlock when payment completes.'); continue; }
+            const { status, j } = await billingApi({ action: 'verify', product_id: it.productId, purchase_token: it.purchaseToken, kind: it.type, relink: !!(data && data.restored) });
+            if (status === 200) last = j; else say(j.message || 'Purchase received. Unlocking may take a minute — try Restore purchases.');
+          }
+          if (last) { renderPlanStatus(last); say('Thanks! Your plan is active.'); }
+        } else if (event === 'cancelled') {
+          say('');
+        } else if (event === 'error') {
+          say((data && data.message) ? `Google Play: ${data.message}` : 'Google Play is unavailable right now.');
+        }
+      };
+
+      // Quietly refresh the plan on start (and pick up purchases made on another phone).
+      billingApi({ action: 'status' }).then(({ j }) => renderPlanStatus(j)).catch(() => {});
+      if (native) setTimeout(() => window.AndroidObd.billingRestore(), 4000);
+    }
+    if (document.readyState === 'loading') { document.addEventListener('DOMContentLoaded', initPlans); } else { initPlans(); }
 
 </script>
 
@@ -6713,6 +6813,53 @@
     </div>
   </div>
 
+
+  <!-- Plans / Pro (v4.16.0) -->
+  <div id="plansModal" class="hidden fixed inset-0 z-50 flex items-end md:items-center justify-center p-0 md:p-4 bg-slate-950/75 backdrop-blur-sm">
+    <div class="w-full md:max-w-lg max-h-[92vh] overflow-y-auto rounded-t-2xl md:rounded-2xl bg-[#111827] border border-slate-700/90 shadow-2xl">
+      <div class="flex items-center justify-between px-5 pt-4 pb-3 border-b border-slate-800">
+        <div>
+          <h2 class="text-base font-bold text-white">OBD2 Pro Link Pro</h2>
+          <p id="plansStatus" class="text-[11px] text-slate-400">Loading your plan…</p>
+        </div>
+        <button id="plansClose" type="button" aria-label="Close" class="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <div class="px-5 py-4 space-y-3 text-sm">
+        <ul class="text-xs text-slate-300 space-y-1 list-disc pl-4">
+          <li>Health history and mileage milestone reports for every car</li>
+          <li>Email alerts and monthly reports</li>
+          <li>Watch mode for long drives</li>
+        </ul>
+        <div class="grid gap-2">
+          <button type="button" data-buy="pro" data-plan="monthly" class="plan-btn w-full text-left px-4 py-3 rounded-xl border border-slate-700 bg-slate-900 hover:border-cyan-500">
+            <div class="flex justify-between"><span class="font-semibold text-white">Pro monthly</span><span class="plan-price text-cyan-300" data-price-for="pro:monthly">$2.99/mo</span></div>
+            <div class="text-[11px] text-slate-400">Free trial for new subscribers · cancel anytime in Google Play</div>
+          </button>
+          <button type="button" data-buy="pro" data-plan="yearly" class="plan-btn w-full text-left px-4 py-3 rounded-xl border border-cyan-700/70 bg-cyan-950/30 hover:border-cyan-400">
+            <div class="flex justify-between"><span class="font-semibold text-white">Pro yearly</span><span class="plan-price text-cyan-300" data-price-for="pro:yearly">$24.99/yr</span></div>
+            <div class="text-[11px] text-slate-400">About 30% less than monthly</div>
+          </button>
+          <button id="founderBtn" type="button" data-buy="founder_lifetime" data-plan="" class="plan-btn hidden w-full text-left px-4 py-3 rounded-xl border border-amber-600/70 bg-amber-950/30 hover:border-amber-400">
+            <div class="flex justify-between"><span class="font-semibold text-white">Founder lifetime</span><span class="plan-price text-amber-300" data-price-for="founder_lifetime">$59.99 once</span></div>
+            <div id="founderNote" class="text-[11px] text-slate-400">Launch offer · Pro for as long as the app is offered · AI not included</div>
+          </button>
+        </div>
+        <div class="pt-2 border-t border-slate-800">
+          <button type="button" data-buy="ai_addon" data-plan="monthly" class="plan-btn w-full text-left px-4 py-3 rounded-xl border border-violet-700/70 bg-violet-950/30 hover:border-violet-400">
+            <div class="flex justify-between"><span class="font-semibold text-white">AI add-on</span><span class="plan-price text-violet-300" data-price-for="ai_addon:monthly">$1.00/mo</span></div>
+            <div class="text-[11px] text-slate-400">Up to 20 Ask AI questions a day, 150 a month</div>
+          </button>
+        </div>
+        <p id="plansMsg" class="text-xs text-slate-400 min-h-[1rem]"></p>
+        <div class="flex justify-between text-[11px] text-slate-500">
+          <button id="plansRestore" type="button" class="underline hover:text-slate-300">Restore purchases</button>
+          <span>Subscriptions renew automatically until cancelled in Google Play.</span>
+        </div>
+      </div>
+    </div>
+  </div>
 
   <!-- Ask AI assistant (v4.15.0) -->
   <button id="askAiFab" type="button" aria-label="Ask AI about your car"
@@ -6790,6 +6937,7 @@
         </div>
       </div>
       <div class="flex justify-end">
+        <button id="aboutPlansBtn" type="button" onclick="document.getElementById('closeAboutModalBtn')?.click(); window.openPlans && window.openPlans();" class="mr-2 px-4 py-1.5 rounded-xl text-xs font-semibold bg-amber-600 hover:bg-amber-500 text-white transition">Plans &amp; Pro</button>
         <button id="aboutOkBtn" type="button" class="px-4 py-1.5 rounded-xl text-xs font-semibold bg-cyan-600 hover:bg-cyan-500 text-white transition">Close</button>
       </div>
     </div>

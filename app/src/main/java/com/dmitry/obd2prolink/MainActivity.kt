@@ -37,6 +37,7 @@ class MainActivity : AppCompatActivity() {
     private val uiScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private lateinit var db: ObdLocalDb
     private lateinit var webView: WebView
+    private var billing: BillingManager? = null
 
     @Volatile private var lastDriveHealthOk = false
     @Volatile private var lastDriveHealthDetail = "Checking..."
@@ -261,6 +262,30 @@ class MainActivity : AppCompatActivity() {
     inner class AndroidObdBridge {
         @JavascriptInterface
         fun isNative(): Boolean = true
+
+        // ---- Google Play Billing (results arrive via window.__onBilling(event, json)) ----
+        private fun billingManager(): BillingManager {
+            billing?.let { return it }
+            return BillingManager(this@MainActivity) { event, json ->
+                runOnUiThread {
+                    val safeEvent = org.json.JSONObject.quote(event)
+                    val safeJson = org.json.JSONObject.quote(json)
+                    webView.evaluateJavascript(
+                        "window.__onBilling && window.__onBilling($safeEvent, JSON.parse($safeJson));", null)
+                }
+            }.also { billing = it }
+        }
+
+        @JavascriptInterface
+        fun billingQueryProducts() { billingManager().queryProducts() }
+
+        @JavascriptInterface
+        fun billingBuy(productId: String, basePlanId: String, installId: String) {
+            billingManager().buy(productId, basePlanId.ifBlank { null }, installId)
+        }
+
+        @JavascriptInterface
+        fun billingRestore() { billingManager().restore() }
 
         /** Version + CI build date/time for the About popup. */
         @JavascriptInterface
@@ -683,6 +708,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
+        billing?.end()
         uiScope.cancel()
         super.onDestroy()
     }
