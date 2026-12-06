@@ -655,7 +655,7 @@
           <div>
             <div class="flex flex-wrap items-center justify-between gap-2">
             <h2 class="text-base font-bold text-white">Tool &amp; Scanner Controls</h2>
-            <span id="appVersionBadge" class="px-2.5 py-0.5 rounded-full text-[11px] font-mono font-semibold bg-cyan-500/15 text-cyan-300 border border-cyan-500/35">UI v4.14.1 • 2026-12-05 09:20:00 AM ET</span>
+            <span id="appVersionBadge" class="px-2.5 py-0.5 rounded-full text-[11px] font-mono font-semibold bg-cyan-500/15 text-cyan-300 border border-cyan-500/35">UI v4.15.0</span>
           </div>
             <p class="text-xs text-slate-400">Connect a new OBD2 fob, sync cloud logs, or pull the latest app build (old install files auto-delete after update)</p>
           </div>
@@ -6438,7 +6438,7 @@
     // Clickable Top-Left App Icon -> About Popup (v4.14.1)
     // -------------------------------------------------------------------------
     const APP_BUILD_INFO = {
-      version: 'v4.14.1',
+      version: 'v4.15.0',
       date: '2026-12-05',
       timestamp: '09:20:00 AM ET',
       iso: '2026-12-05T09:20:00-05:00'
@@ -6501,6 +6501,124 @@
 
     if (document.readyState === 'loading') { document.addEventListener('DOMContentLoaded', initAboutAppPopup); } else { initAboutAppPopup(); }
 
+    // -------------------------------------------------------------------------
+    // Ask AI (v4.15.0): question + current readings -> Supabase ask-ai -> Gemini.
+    // Per-user daily/monthly limits are enforced on the server.
+    // -------------------------------------------------------------------------
+    const ASK_AI_URL = 'https://clckvuwcxfotwgmcvxfh.supabase.co/functions/v1/ask-ai';
+    const ASK_AI_KEY = 'sb_publishable_XvALcKIGiNFTZ8GINGCB7Q_3q6DJzOv';
+
+    function getInstallId() {
+      try {
+        let id = localStorage.getItem('obd2_install_id');
+        if (!id && window.crypto && crypto.randomUUID) { id = crypto.randomUUID(); localStorage.setItem('obd2_install_id', id); }
+        return id || '';
+      } catch (e) { return ''; }
+    }
+
+    function gatherAiContext() {
+      const ctx = { vehicleModel: state.vehicle ? state.vehicle.name : '', fuel: state.vehicle ? state.vehicle.fuel : '', units: state.units };
+      try {
+        if (window.AndroidObd && typeof window.AndroidObd.getStateJson === 'function') {
+          const st = JSON.parse(window.AndroidObd.getStateJson() || '{}');
+          ctx.adapterConnected = !!st.connected;
+          if (st.vehicleName) ctx.vehicleModel = st.vehicleName;
+          if (st.live) ctx.live = st.live;
+          if (st.hvBms) ctx.hybridBattery = st.hvBms;
+          if (st.extraSensors) ctx.extraSensors = st.extraSensors;
+        }
+      } catch (e) {}
+      const t = {};
+      Object.entries(state.telemetry || {}).forEach(([k, v]) => { if (v !== null && v !== undefined) t[k] = v; });
+      if (Object.keys(t).length) ctx.dashboard = t;
+      if (state.hvBms && !ctx.hybridBattery) ctx.hybridBattery = state.hvBms;
+      if (state.extraSensors && !ctx.extraSensors) ctx.extraSensors = state.extraSensors;
+      ctx.faultCodes = (state.dtcs || []).slice(0, 30).map(d => typeof d === 'string' ? d : { code: d.code, desc: d.desc || d.description || '', type: d.type || d.kind || '' });
+      ctx.faultCodesScanned = !!state.dtcScanned;
+      return ctx;
+    }
+
+    function initAskAi() {
+      const fab = document.getElementById('askAiFab');
+      const modal = document.getElementById('askAiModal');
+      if (!fab || !modal) return;
+      if (typeof IS_PUBLIC_SHOWCASE !== 'undefined' && IS_PUBLIC_SHOWCASE) { fab.classList.add('hidden'); return; }
+      const consentBox = document.getElementById('askAiConsent');
+      const chat = document.getElementById('askAiChat');
+      const log = document.getElementById('askAiLog');
+      const form = document.getElementById('askAiForm');
+      const input = document.getElementById('askAiInput');
+      const send = document.getElementById('askAiSend');
+      const quotaEl = document.getElementById('askAiQuota');
+      const hasConsent = () => { try { return localStorage.getItem('obd2_ai_consent') === '1'; } catch (e) { return false; } };
+
+      const showQuota = (q) => {
+        if (!q || !quotaEl) return;
+        const left = Math.max(0, Math.min(q.day_limit - q.used_day, q.month_limit - q.used_month));
+        const planName = q.plan === 'ai_plus' ? 'AI add-on' : 'Free';
+        quotaEl.textContent = `${planName}: ${left} question${left === 1 ? '' : 's'} left today · ${Math.max(0, q.month_limit - q.used_month)} this month`;
+      };
+      const call = async (payload) => {
+        const r = await fetch(ASK_AI_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', apikey: ASK_AI_KEY, Authorization: 'Bearer ' + ASK_AI_KEY },
+          body: JSON.stringify({ install_id: getInstallId(), ai_consent: true, ...payload })
+        });
+        let j = {}; try { j = await r.json(); } catch (e) {}
+        return { status: r.status, j };
+      };
+      const bubble = (text, who) => {
+        const d = document.createElement('div');
+        d.className = who === 'me'
+          ? 'ml-8 px-3 py-2 rounded-xl bg-cyan-900/40 border border-cyan-800/60 text-cyan-50 whitespace-pre-wrap'
+          : 'mr-4 px-3 py-2 rounded-xl bg-slate-800/80 border border-slate-700 text-slate-100 whitespace-pre-wrap';
+        d.textContent = text;
+        log.appendChild(d);
+        log.scrollTop = log.scrollHeight;
+        return d;
+      };
+      const showChat = () => {
+        consentBox.classList.add('hidden'); chat.classList.remove('hidden');
+        call({ quota_only: true }).then(({ j }) => showQuota(j.quota)).catch(() => {});
+        setTimeout(() => input.focus(), 50);
+      };
+      fab.addEventListener('click', () => {
+        modal.classList.remove('hidden');
+        if (hasConsent()) showChat(); else { chat.classList.add('hidden'); consentBox.classList.remove('hidden'); }
+      });
+      document.getElementById('askAiAgree')?.addEventListener('click', () => {
+        try { localStorage.setItem('obd2_ai_consent', '1'); } catch (e) {}
+        showChat();
+      });
+      const close = () => modal.classList.add('hidden');
+      document.getElementById('askAiClose')?.addEventListener('click', close);
+      modal.addEventListener('click', (ev) => { if (ev.target === modal) close(); });
+
+      form.addEventListener('submit', async (ev) => {
+        ev.preventDefault();
+        const q = input.value.trim();
+        if (q.length < 3) return;
+        bubble(q, 'me');
+        input.value = '';
+        send.disabled = true;
+        const wait = bubble('Thinking…', 'ai');
+        try {
+          const { status, j } = await call({ question: q, context: gatherAiContext() });
+          showQuota(j.quota);
+          if (status === 200 && j.answer) wait.textContent = j.answer;
+          else if (j.error === 'daily_limit') wait.textContent = "You've used today's AI questions. More are available tomorrow.";
+          else if (j.error === 'monthly_limit') wait.textContent = "You've used this month's AI questions.";
+          else if (j.error === 'not_configured') wait.textContent = 'The AI assistant isn\'t set up yet.';
+          else wait.textContent = j.message || 'The AI assistant couldn\'t answer right now. Try again.';
+        } catch (e) {
+          wait.textContent = 'No connection to the AI assistant. Check your internet and try again.';
+        } finally {
+          send.disabled = false;
+        }
+      });
+    }
+    if (document.readyState === 'loading') { document.addEventListener('DOMContentLoaded', initAskAi); } else { initAskAi(); }
+
 </script>
 
   <!-- Bluetooth Scanner Picker Modal (auto-opens if Capture 20m doesn't find a known fob) -->
@@ -6550,6 +6668,42 @@
     </div>
   </div>
 
+
+  <!-- Ask AI assistant (v4.15.0) -->
+  <button id="askAiFab" type="button" aria-label="Ask AI about your car"
+    class="fixed right-4 bottom-24 md:bottom-6 z-40 flex items-center gap-2 px-4 py-3 rounded-full bg-gradient-to-r from-violet-600 to-cyan-600 text-white text-sm font-semibold shadow-xl shadow-violet-900/40 hover:brightness-110 active:scale-95 transition">
+    <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9z"/></svg>
+    Ask AI
+  </button>
+  <div id="askAiModal" class="hidden fixed inset-0 z-50 flex items-end md:items-center justify-center p-0 md:p-4 bg-slate-950/75 backdrop-blur-sm">
+    <div class="w-full md:max-w-lg max-h-[90vh] flex flex-col rounded-t-2xl md:rounded-2xl bg-[#111827] border border-slate-700/90 shadow-2xl">
+      <div class="flex items-center justify-between px-5 pt-4 pb-3 border-b border-slate-800">
+        <div>
+          <h2 class="text-base font-bold text-white">Ask AI about your car</h2>
+          <p id="askAiQuota" class="text-[11px] text-slate-400">Uses your car's current readings</p>
+        </div>
+        <button id="askAiClose" type="button" aria-label="Close" class="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <div id="askAiConsent" class="hidden px-5 py-4 space-y-3 text-xs text-slate-300">
+        <p>To answer, your question and this car's current readings (sensor values, fault codes, make and model) are sent to <b>Google Gemini</b>. Your VIN, name, email and location are never sent.</p>
+        <p class="text-slate-400">AI answers can be wrong. They're not a mechanic's diagnosis — if something looks unsafe, stop driving and have the car checked.</p>
+        <p class="text-slate-500">Free AI service: Google may use these questions and readings to improve its products, and people at Google may review them. Don't type personal information.</p>
+        <button id="askAiAgree" type="button" class="w-full py-2 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white font-semibold">I understand — continue</button>
+      </div>
+      <div id="askAiChat" class="hidden flex-1 flex flex-col min-h-0">
+        <div id="askAiLog" class="flex-1 overflow-y-auto px-5 py-3 space-y-3 text-sm min-h-[160px]">
+          <div class="text-slate-400 text-xs">Try: "Is my coolant temperature normal?", "What does my fault code mean?", "How is my hybrid battery doing?"</div>
+        </div>
+        <form id="askAiForm" class="flex gap-2 px-4 py-3 border-t border-slate-800">
+          <input id="askAiInput" type="text" maxlength="500" autocomplete="off" placeholder="Ask about your readings…"
+            class="flex-1 min-w-0 px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white text-sm focus:outline-none focus:border-cyan-500">
+          <button id="askAiSend" type="submit" class="px-4 py-2 rounded-xl bg-cyan-600 hover:bg-cyan-500 disabled:opacity-50 text-white text-sm font-semibold">Ask</button>
+        </form>
+      </div>
+    </div>
+  </div>
 
   <!-- About OBD2 Pro Link Popup (v4.14.1) -->
   <div id="aboutAppModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/75 backdrop-blur-sm">
