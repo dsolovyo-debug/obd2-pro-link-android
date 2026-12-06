@@ -126,6 +126,7 @@ Deno.serve(async (req) => {
   let tokensIn: number | null = null;
   let tokensOut: number | null = null;
   let ok = false;
+  let detail = "";
   try {
     const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent`, {
       method: "POST",
@@ -146,7 +147,11 @@ Deno.serve(async (req) => {
       await supabase.from("ai_usage").insert({ install_id: installId, plan, model: MODEL, ok: false });
       return reply(503, { error: "busy", message: "The AI assistant is busy right now. Try again in a minute.", quota });
     }
-    if (!ok) console.error("gemini error", r.status, JSON.stringify(j).slice(0, 500));
+    if (!ok) {
+      // Google's error status/message (no secrets in it) helps tell a bad model name from a disabled API.
+      detail = `${r.status} ${j?.error?.status ?? ""} ${String(j?.error?.message ?? j?.candidates?.[0]?.finishReason ?? "").slice(0, 200)}`.trim();
+      console.error("gemini error", detail);
+    }
   } catch (e) {
     console.error("gemini fetch failed", String(e));
   }
@@ -154,7 +159,7 @@ Deno.serve(async (req) => {
   await supabase.from("ai_usage").insert({
     install_id: installId, plan, model: MODEL, tokens_in: tokensIn, tokens_out: tokensOut, ok,
   });
-  if (!ok) return reply(502, { error: "ai_failed", message: "The AI assistant couldn't answer. Try again.", quota });
+  if (!ok) return reply(502, { error: "ai_failed", message: "The AI assistant couldn't answer. Try again.", detail, quota });
 
   quota.used_day += 1;
   quota.used_month += 1;
