@@ -1101,14 +1101,17 @@
 
     <!-- ==================== DYNAMIC VIN-GATED VEHICLE CONTROLS (v4.17.0) ==================== -->
     <section id="view-controls" class="view-panel hidden space-y-4">
-      <div class="rounded-2xl bg-[#111827] border border-cyan-500/35 p-4 sm:p-5 space-y-2">
+      <div class="rounded-2xl bg-[#111827] border border-cyan-500/35 p-4 sm:p-5 space-y-2.5">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div>
             <div class="text-[11px] font-bold uppercase tracking-wider text-cyan-400">Platform-Specific Controls</div>
             <h2 id="controlsPlatformTitle" class="text-base font-bold text-white">Vehicle Overrides &amp; Features</h2>
-            <p id="controlsPlatformSub" class="text-xs text-slate-400 mt-0.5">All controls default OFF on fresh install. Any toggle you turn ON is remembered per vehicle, never times out while driving, and auto-engages on reconnect.</p>
+            <p id="controlsPlatformSub" class="text-xs text-slate-400 mt-0.5">All controls default OFF on fresh install. Any live override you turn ON is remembered per vehicle and auto-engages on reconnect.</p>
           </div>
           <span id="controlsStatusPill" class="px-2.5 py-1 rounded-full text-[11px] font-mono font-semibold bg-slate-800 text-slate-300 border border-slate-700">Auto / Stock</span>
+        </div>
+        <div class="rounded-xl bg-amber-500/10 border border-amber-500/35 px-3 py-2 text-[11px] text-amber-200 leading-relaxed">
+          <strong>Experimental — Not Guaranteed:</strong> Commands vary by year, trim, and ECU firmware, and some newer vehicles lock writes behind a security gateway. <strong>Use strictly at your own risk</strong> (parked, ignition ON unless noted). Please tap <strong>Worked</strong> or <strong>Didn't work</strong> after testing — if you opted into anonymous car data sharing, the ECU's reply code is logged automatically to improve compatibility.
         </div>
       </div>
 
@@ -7082,58 +7085,369 @@
 
 
     // -------------------------------------------------------------------------
-    // Dynamic VIN-Gated Vehicle Controls Registry & Engine (v4.17.0)
+    // Dynamic VIN-Gated Vehicle Controls Registry, ELM Auto-Classifier & Cloud Logger
     // -------------------------------------------------------------------------
     const VEHICLE_CONTROLS_STORAGE_KEY = 'obd2_vehicle_controls_cmds_v1';
+    const CONTROL_OUTCOME_URL = 'https://clckvuwcxfotwgmcvxfh.supabase.co/functions/v1/control-outcome';
 
     const VEHICLE_CONTROLS_REGISTRY = [
       {
         platformId: 'gm_v8_afm',
-        title: 'GM V8 Truck / SUV Controls',
-        subtitle: 'Chevrolet Silverado, Tahoe, Suburban • GMC Sierra, Yukon • Cadillac Escalade (AFM / DoD)',
+        title: 'GM Truck / SUV Controls (GMLAN)',
+        subtitle: 'Chevrolet, GMC, Cadillac, Buick • Gen IV/V AFM keep-alive & active tests (2019+ Global B DFM is gateway-locked)',
         match: (vin, name) => {
           const v = String(vin || '').toUpperCase().trim();
           const n = String(name || '').toLowerCase();
-          const gmPrefixes = ['1GC', '2GC', '3GC', '1GN', '1GT', '2GT', '3GT', '1GY'];
-          if (gmPrefixes.some(p => v.startsWith(p))) return true;
-          return /silverado|sierra|tahoe|yukon|suburban|escalade|avalanche|chevy|chevrolet|gmc/.test(n);
+          if (['1GC','2GC','3GC','1GN','1GT','2GT','3GT','1GY','1G1','2G1'].some(p => v.startsWith(p))) return true;
+          return /silverado|sierra|tahoe|yukon|suburban|escalade|avalanche|camaro|chevy|chevrolet|gmc|cadillac|buick/.test(n);
         },
         features: [
           {
             id: 'gm_v8_hold',
             title: 'Hold V8 Mode (AFM / DoD Off)',
             badge: 'Live Override',
-            description: 'Keeps all 8 cylinders active while OBD2 Pro Link is connected using periodic GMLAN keep-alive frames (every 2.0s). Toggle off or disconnect to return immediately to stock V8/V4 switching.',
+            mode: 'keepalive',
+            verification: 'requires_sniff',
+            risk: 'high',
+            description: 'Keeps all cylinders active while connected using periodic GMLAN keep-alive frames (every 2.0s). Toggle off or disconnect to return immediately to stock. Requires sniffed ECM payload for your OS.',
             header: '7E0',
             defaultHoldHex: '',
             keepAliveHex: '3E00',
             releaseHex: 'AE00',
-            intervalMs: 2000,
-            needsSniffedPayload: true
+            expectedPositivePrefix: 'EE',
+            intervalMs: 2000
           },
           {
             id: 'gm_high_idle',
             title: 'High-Idle Hold (~1,200 RPM)',
             badge: 'Parked Utility',
+            mode: 'keepalive',
+            verification: 'requires_sniff',
+            risk: 'medium',
             description: 'Elevates idle RPM while parked for jump-starting, power inverter loads, or fast cold-weather warm-up.',
             header: '7E0',
             defaultHoldHex: '',
             keepAliveHex: '3E00',
             releaseHex: 'AE00',
-            intervalMs: 2000,
-            needsSniffedPayload: true
+            expectedPositivePrefix: 'EE',
+            intervalMs: 2000
           },
           {
             id: 'gm_cooling_fan',
             title: 'Max Cooling Fan Override',
             badge: 'Towing Cool-Down',
+            mode: 'keepalive',
+            verification: 'requires_sniff',
+            risk: 'medium',
             description: 'Commands radiator fans to high speed while parked after heavy towing or hill climbs.',
             header: '7E0',
             defaultHoldHex: '',
             keepAliveHex: '3E00',
             releaseHex: 'AE00',
-            intervalMs: 2000,
-            needsSniffedPayload: true
+            expectedPositivePrefix: 'EE',
+            intervalMs: 2000
+          }
+        ]
+      },
+      {
+        platformId: 'toyota_lexus_can',
+        title: 'Toyota / Lexus / Scion Controls',
+        subtitle: 'Combination Meter & Body ECU customization over 7C0 (2010–2022 CAN models)',
+        match: (vin, name) => {
+          const v = String(vin || '').toUpperCase().trim();
+          const n = String(name || '').toLowerCase();
+          if (['JTD','JTE','JTH','JTK','JTM','JTN','2T1','4T1','4T3','5TD','5TF','5YF'].some(p => v.startsWith(p))) return true;
+          return /toyota|lexus|scion|prius|tacoma|4runner|tundra|camry|rav4|highlander|corolla/.test(n);
+        },
+        features: [
+          {
+            id: 'toy_reverse_beep_single',
+            title: 'Reverse Beep -> Single Beep',
+            badge: 'Body Coding',
+            mode: 'oneshot',
+            verification: 'community_documented',
+            risk: 'low',
+            description: 'Changes continuous cabin reverse beep to a single beep on Prius / Toyota hybrids (reads 21 AC, writes 3B AC 40; revert writes 3B AC 00).',
+            header: '7C0',
+            readHex: '21 AC',
+            defaultHoldHex: '3B AC 40',
+            releaseHex: '3B AC 00',
+            expectedPositivePrefix: '7B AC'
+          },
+          {
+            id: 'toy_seatbelt_chime_driver',
+            title: 'Seatbelt Chime Toggle (Driver & Pass)',
+            badge: 'Body Coding',
+            mode: 'oneshot',
+            verification: 'community_documented',
+            risk: 'medium',
+            description: 'Toggles cabin seatbelt buzzer on 7C0 (reads 21 A7, writes 3B A7 C0; revert writes 3B A7 00). Bitmask may vary by trim.',
+            header: '7C0',
+            readHex: '21 A7',
+            defaultHoldHex: '3B A7 C0',
+            releaseHex: '3B A7 00',
+            expectedPositivePrefix: '7B A7'
+          }
+        ]
+      },
+      {
+        platformId: 'ford_mazda_asbuilt',
+        title: 'Ford / Lincoln / Mazda Controls (AsBuilt)',
+        subtitle: 'BCM (726) & IPC (720) AsBuilt customizations • Always back up original block before writing',
+        match: (vin, name) => {
+          const v = String(vin || '').toUpperCase().trim();
+          const n = String(name || '').toLowerCase();
+          if (['1FA','1FM','1FT','2FM','3FA','5LM','JM1','JM3'].some(p => v.startsWith(p))) return true;
+          return /ford|lincoln|mazda|f-?150|mustang|explorer|bronco|expedition|escape|super duty/.test(n);
+        },
+        features: [
+          {
+            id: 'ford_auto_start_stop_off',
+            title: 'Auto Start-Stop Disable (BCM 726-48-02)',
+            badge: 'AsBuilt Coding',
+            mode: 'oneshot',
+            verification: 'community_documented',
+            risk: 'medium',
+            description: 'BCM block 726-48-02 (x0xx xxxx xxxx) disables Start-Stop BMS tracking on 2015–2020 CGEA 1.3 models. Paste your checksum-verified 2E write frame to apply.',
+            header: '726',
+            preCommands: ['10 03'],
+            defaultHoldHex: '',
+            expectedPositivePrefix: '6E'
+          },
+          {
+            id: 'ford_double_honk_off',
+            title: 'Disable Exit Double-Honk (BCM 726-41-02)',
+            badge: 'AsBuilt Coding',
+            mode: 'oneshot',
+            verification: 'community_documented',
+            risk: 'low',
+            description: 'BCM block 726-41-02 (xxx0 xxxx xxxx) stops double-horn honk when exiting with engine running. Paste your checksum-verified 2E write frame.',
+            header: '726',
+            preCommands: ['10 03'],
+            defaultHoldHex: '',
+            expectedPositivePrefix: '6E'
+          },
+          {
+            id: 'ford_bambi_mode',
+            title: 'Bambi Mode — Fog Lights + High Beams (726-27-01)',
+            badge: 'AsBuilt Coding',
+            mode: 'oneshot',
+            verification: 'community_documented',
+            risk: 'low',
+            description: 'BCM block 726-27-01 (xxxx xxx0 01xx) keeps fog lamps on with high beams. Paste your checksum-verified 2E write frame.',
+            header: '726',
+            preCommands: ['10 03'],
+            defaultHoldHex: '',
+            expectedPositivePrefix: '6E'
+          }
+        ]
+      },
+      {
+        platformId: 'vag_mqb_uds',
+        title: 'VW / Audi Controls (MQB UDS)',
+        subtitle: 'Instrument Cluster (714) & CAN Gateway (710) • 2021+ SFD/SFD2 models reject unauthenticated writes (NRC 33)',
+        match: (vin, name) => {
+          const v = String(vin || '').toUpperCase().trim();
+          const n = String(name || '').toLowerCase();
+          if (['1VW','3VW','WVW','WAU','WA1'].some(p => v.startsWith(p))) return true;
+          return /volkswagen|\bvw\b|audi|golf|gti|jetta|tiguan|passat|q5|a3|a4/.test(n);
+        },
+        features: [
+          {
+            id: 'vag_needle_sweep',
+            title: 'Gauge Needle Sweep / Staging (17 - Cluster)',
+            badge: 'UDS Coding',
+            mode: 'oneshot',
+            verification: 'community_documented',
+            risk: 'low',
+            description: 'Reads Cluster Long Coding (22 06 00 on header 714). Enable Byte 1 Bit 0 and save your 2E 06 00 write frame to activate needle sweep on ignition.',
+            header: '714',
+            preCommands: ['10 03'],
+            readHex: '22 06 00',
+            defaultHoldHex: '',
+            expectedPositivePrefix: '6E 06 00'
+          },
+          {
+            id: 'vag_start_stop_voltage',
+            title: 'Auto Start-Stop Voltage Limit (19 - Gateway)',
+            badge: 'Experimental',
+            mode: 'oneshot',
+            verification: 'experimental_unverified',
+            risk: 'medium',
+            description: 'Raises Gateway start-stop voltage threshold to 12.1V on pre-SFD MQB cars. Exact adaptation DID varies by Gateway software.',
+            header: '710',
+            preCommands: ['10 03'],
+            defaultHoldHex: '',
+            expectedPositivePrefix: '6E'
+          }
+        ]
+      },
+      {
+        platformId: 'bmw_f_g_series',
+        title: 'BMW / MINI Controls',
+        subtitle: 'Power management & service routines (extended addressing on 6F1)',
+        match: (vin, name) => {
+          const v = String(vin || '').toUpperCase().trim();
+          const n = String(name || '').toLowerCase();
+          if (['WBA','WBS','5UX','WMW'].some(p => v.startsWith(p))) return true;
+          return /\bbmw\b|\bmini\b/.test(n);
+        },
+        features: [
+          {
+            id: 'bmw_battery_register',
+            title: '12V Battery Replacement Registration',
+            badge: 'Service Routine',
+            mode: 'oneshot',
+            verification: 'experimental_unverified',
+            risk: 'medium',
+            description: 'Resets IBS battery aging counters after installing a new same-spec 12V battery. Enter your DME/BDC 31 01 routine frame.',
+            header: '6F1',
+            preCommands: ['10 03'],
+            defaultHoldHex: '',
+            expectedPositivePrefix: '71 01'
+          }
+        ]
+      },
+      {
+        platformId: 'hyundai_kia_uds',
+        title: 'Hyundai / Kia / Genesis Controls',
+        subtitle: 'EPB Brake Service & 12V BMS Reset routines (UDS 31 01)',
+        match: (vin, name) => {
+          const v = String(vin || '').toUpperCase().trim();
+          const n = String(name || '').toLowerCase();
+          if (['KMH','5NP','5XY','KNA','KND','KMT'].some(p => v.startsWith(p))) return true;
+          return /hyundai|kia|genesis|elantra|sonata|tucson|santa fe|palisade|telluride/.test(n);
+        },
+        features: [
+          {
+            id: 'hk_epb_service_mode',
+            title: 'EPB Brake Pad Service Mode (Retract / Close)',
+            badge: 'Service Routine',
+            mode: 'oneshot',
+            verification: 'requires_sniff',
+            risk: 'high',
+            description: 'Retracts rear Electronic Parking Brake calipers for pad replacement (header 7D1). Capture exact 31 01 routine via ICON T10 Sniffer.',
+            header: '7D1',
+            preCommands: ['10 03'],
+            defaultHoldHex: '',
+            expectedPositivePrefix: '71 01'
+          },
+          {
+            id: 'hk_bms_12v_reset',
+            title: '12V Battery Sensor / BMS Reset',
+            badge: 'Experimental',
+            mode: 'oneshot',
+            verification: 'experimental_unverified',
+            risk: 'low',
+            description: 'Clears learned 12V battery age/resistance after battery replacement (header 7A0).',
+            header: '7A0',
+            preCommands: ['10 03'],
+            defaultHoldHex: '',
+            expectedPositivePrefix: '71 01'
+          }
+        ]
+      },
+      {
+        platformId: 'honda_acura_uds',
+        title: 'Honda / Acura Controls',
+        subtitle: 'VSA / EPB Service routines (header 7B0)',
+        match: (vin, name) => {
+          const v = String(vin || '').toUpperCase().trim();
+          const n = String(name || '').toLowerCase();
+          if (['1HG','2HG','5J6','5FN','JHM','19U','5J8'].some(p => v.startsWith(p))) return true;
+          return /honda|acura|cr-?v|civic|accord|pilot|odyssey|mdx|rdx/.test(n);
+        },
+        features: [
+          {
+            id: 'honda_epb_maintenance',
+            title: 'EPB Brake Maintenance Mode',
+            badge: 'Service Routine',
+            mode: 'oneshot',
+            verification: 'requires_sniff',
+            risk: 'high',
+            description: 'Opens rear Electronic Parking Brake for brake pad service on 2016+ Honda/Acura (header 7B0). Capture exact 31 01 frame via Sniffer.',
+            header: '7B0',
+            preCommands: ['10 03'],
+            defaultHoldHex: '',
+            expectedPositivePrefix: '71 01'
+          }
+        ]
+      },
+      {
+        platformId: 'subaru_uds',
+        title: 'Subaru Controls',
+        subtitle: 'EPB Pad Replacement Service Mode (header 7B0)',
+        match: (vin, name) => {
+          const v = String(vin || '').toUpperCase().trim();
+          const n = String(name || '').toLowerCase();
+          if (['4S3','4S4','JF1','JF2'].some(p => v.startsWith(p))) return true;
+          return /subaru|legacy|outback|forester|crosstrek|impreza|ascent/.test(n);
+        },
+        features: [
+          {
+            id: 'subaru_epb_maintenance',
+            title: 'EPB Pad Replacement Maintenance Mode',
+            badge: 'Service Routine',
+            mode: 'oneshot',
+            verification: 'requires_sniff',
+            risk: 'high',
+            description: 'Retracts rear EPB calipers for brake service on 2015+ Legacy/Outback/Forester (header 7B0). Capture exact 31 01 frame via Sniffer.',
+            header: '7B0',
+            preCommands: ['10 03'],
+            defaultHoldHex: '',
+            expectedPositivePrefix: '71 01'
+          }
+        ]
+      },
+      {
+        platformId: 'mercedes_uds',
+        title: 'Mercedes-Benz Controls',
+        subtitle: 'Instrument Cluster / ASSYST PLUS Service Routines',
+        match: (vin, name) => {
+          const v = String(vin || '').toUpperCase().trim();
+          const n = String(name || '').toLowerCase();
+          if (['WDD','WDB','W1K','W1N','4JG','55S'].some(p => v.startsWith(p))) return true;
+          return /mercedes|\bmb\b|e350|c300|glc|gle|w212|w205/.test(n);
+        },
+        features: [
+          {
+            id: 'mb_assyst_oil_reset',
+            title: 'ASSYST PLUS Oil / Service Reset',
+            badge: 'Service Routine',
+            mode: 'oneshot',
+            verification: 'requires_sniff',
+            risk: 'medium',
+            description: 'Resets ASSYST PLUS service interval after oil change (requires sniffed IC/ZGW routine frame).',
+            header: '7E0',
+            preCommands: ['10 03'],
+            defaultHoldHex: '',
+            expectedPositivePrefix: '71 01'
+          }
+        ]
+      },
+      {
+        platformId: 'stellantis_fca_uds',
+        title: 'Chrysler / Jeep / Dodge / Ram Controls',
+        subtitle: 'ABS / EPB Service Routines (2018+ vehicles require a physical SGM bypass cable)',
+        match: (vin, name) => {
+          const v = String(vin || '').toUpperCase().trim();
+          const n = String(name || '').toLowerCase();
+          if (['1C4','1C6','2C3','2C4','3C6','1D7'].some(p => v.startsWith(p))) return true;
+          return /chrysler|jeep|dodge|\bram\b|wrangler|grand cherokee|pacifica/.test(n);
+        },
+        features: [
+          {
+            id: 'fca_epb_service',
+            title: 'EPB Brake Service Mode (Pre-SGM or with Bypass)',
+            badge: 'Experimental',
+            mode: 'oneshot',
+            verification: 'experimental_unverified',
+            risk: 'high',
+            description: 'Retracts rear EPB calipers on header 744. 2018+ Stellantis vehicles return NRC 33 unless a physical SGM bypass cable is installed.',
+            header: '744',
+            preCommands: ['10 03'],
+            defaultHoldHex: '',
+            expectedPositivePrefix: '71 01'
           }
         ]
       }
@@ -7144,7 +7458,9 @@
       activeTimers: {},
       heartbeats: {},
       customPayloads: {},
-      savedEnabled: {}
+      savedEnabled: {},
+      lastOutcome: {},
+      changeLog: []
     };
     const VEHICLE_CONTROLS_STATE_KEY = 'obd2_vehicle_controls_state_v2';
 
@@ -7234,18 +7550,121 @@
       return VEHICLE_CONTROLS_REGISTRY.find(p => p.match(vin, name)) || null;
     }
 
-    function sendControlCanFrame(header, hexCmd) {
-      if (!hexCmd) return;
+    function classifyControlReply(rawReply, expectedPrefix) {
+      const clean = String(rawReply || '').replace(/\r|\n|>/g, ' ').trim();
+      const hex = clean.replace(/[^0-9A-Fa-f]/g, '').toUpperCase();
+      if (!clean || /NOT CONNECTED|NO DATA|TIMEOUT|UNABLE TO CONNECT|STOPPED|BUS INIT/i.test(clean)) {
+        return { outcome: 'no_data', nrcHex: null, label: clean ? `No ECU reply (${clean.slice(0, 32)})` : 'No ECU reply' };
+      }
+      if (/^ERR:/i.test(clean)) {
+        return { outcome: 'error', nrcHex: null, label: clean.slice(0, 60) };
+      }
+      const nrcMatch = hex.match(/7F[0-9A-F]{2}([0-9A-F]{2})/);
+      if (nrcMatch) {
+        const nrc = nrcMatch[1];
+        if (nrc === '33' || nrc === '35') return { outcome: 'nrc_security', nrcHex: nrc, label: `Blocked: ECU security access required (NRC ${nrc})` };
+        if (nrc === '11' || nrc === '12' || nrc === '31') return { outcome: 'nrc_unsupported', nrcHex: nrc, label: `Not supported on this trim/ECU (NRC ${nrc})` };
+        if (nrc === '22') return { outcome: 'nrc_conditions', nrcHex: nrc, label: `Conditions not met — check Park/Ignition ON (NRC 22)` };
+        return { outcome: 'error', nrcHex: nrc, label: `ECU rejected command (NRC ${nrc})` };
+      }
+      const exp = String(expectedPrefix || '').replace(/[^0-9A-Fa-f]/g, '').toUpperCase();
+      if (exp && hex.includes(exp)) {
+        return { outcome: 'positive', nrcHex: null, label: `ECU accepted (${clean.slice(0, 28)})` };
+      }
+      if (/^(4[0-9A-F]|5[0-9A-F]|6[0-9A-F]|7[0-9A-E]|EE)/.test(hex)) {
+        return { outcome: 'positive', nrcHex: null, label: `ECU replied (${clean.slice(0, 28)})` };
+      }
+      return { outcome: 'unknown', nrcHex: null, label: `Reply: ${clean.slice(0, 40)}` };
+    }
+
+    function appendControlLog(line) {
+      const ts = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+      vehicleControlsRuntime.changeLog.unshift(`[${ts}] ${line}`);
+      vehicleControlsRuntime.changeLog = vehicleControlsRuntime.changeLog.slice(0, 15);
+      const box = document.getElementById('controlsChangeLogBox');
+      if (box) {
+        box.innerHTML = vehicleControlsRuntime.changeLog.map(l => `<div>${escHtmlSafe(l)}</div>`).join('');
+      }
+    }
+
+    async function logControlOutcomeToCloud(feature, autoOutcome, nrcHex, userFeedback) {
       if (typeof IS_PUBLIC_SHOWCASE !== 'undefined' && IS_PUBLIC_SHOWCASE) return;
+      const n = window.AndroidObd;
+      const optedIn = Boolean(n && typeof n.hasTelemetryConsent === 'function' && n.hasTelemetryConsent());
+      if (!optedIn) return;
       try {
-        if (window.AndroidObd && typeof window.AndroidObd.sendRawCommand === 'function') {
-          if (header) window.AndroidObd.sendRawCommand('ATSH' + header);
-          window.AndroidObd.sendRawCommand(hexCmd.replace(/\s+/g, ''));
-        } else if (typeof sendObdCommand === 'function' && state.ble && state.ble.connected) {
-          if (header) sendObdCommand('ATSH' + header);
-          sendObdCommand(hexCmd.replace(/\s+/g, ''));
-        }
+        const vName = (state.vehicle && state.vehicle.name) || '';
+        const parts = vName.trim().split(/\s+/);
+        const yr = /^\d{4}$/.test(parts[0] || '') ? Number(parts[0]) : null;
+        const make = yr ? (parts[1] || null) : (parts[0] || null);
+        const model = parts.slice(yr ? 2 : 1).join(' ') || null;
+        await fetch(CONTROL_OUTCOME_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', apikey: ASK_AI_KEY, Authorization: 'Bearer ' + ASK_AI_KEY },
+          body: JSON.stringify({
+            install_id: getInstallId(),
+            consent_version: 'v1',
+            consented_at: new Date().toISOString(),
+            vin: state.detectedVin || (state.vehicle && state.vehicle.vin) || '',
+            make,
+            model,
+            model_year: yr,
+            feature_id: feature.id,
+            ecu_header: feature.header || '',
+            auto_outcome: autoOutcome || 'unknown',
+            nrc_hex: nrcHex || null,
+            user_feedback: userFeedback || null,
+            app_version: (typeof APP_BUILD_INFO !== 'undefined' && APP_BUILD_INFO.version) ? APP_BUILD_INFO.version : ''
+          })
+        });
       } catch (e) {}
+    }
+
+    async function sendControlCanFrame(header, hexCmd, preCommands, restoreDefaultHeader = false) {
+      if (!hexCmd) return 'NO CMD';
+      if (typeof IS_PUBLIC_SHOWCASE !== 'undefined' && IS_PUBLIC_SHOWCASE) return 'SHOWCASE';
+      try {
+        if (typeof sendAdapterCmd !== 'function') return 'ERR: adapter bridge unavailable';
+        if (header) await sendAdapterCmd('ATSH' + header, 1000);
+        if (Array.isArray(preCommands)) {
+          for (const pre of preCommands) {
+            await sendAdapterCmd(pre.replace(/\s+/g, ''), 1500);
+          }
+        }
+        const reply = await sendAdapterCmd(hexCmd.replace(/\s+/g, ''), 2500);
+        if (restoreDefaultHeader && header) await sendAdapterCmd('ATSH7DF', 800);
+        return reply;
+      } catch (e) {
+        return 'ERR: ' + (e && e.message ? e.message : String(e));
+      }
+    }
+
+    async function runOneShotControlFeature(feature, useRevert = false) {
+      const payloadHex = useRevert
+        ? (feature.releaseHex || '').trim()
+        : (vehicleControlsRuntime.customPayloads[feature.id] || feature.defaultHoldHex || '').trim();
+      const isShowcase = (typeof IS_PUBLIC_SHOWCASE !== 'undefined' && IS_PUBLIC_SHOWCASE);
+      if (!payloadHex && !isShowcase) {
+        if (typeof showToast === 'function') showToast('Enter and save a hex frame for this feature first.');
+        return;
+      }
+      if (isShowcase) {
+        vehicleControlsRuntime.lastOutcome[feature.id] = { outcome: 'positive', nrcHex: null, label: 'Preview mode (no live car)' };
+        appendControlLog(`${feature.title}: preview simulated`);
+        renderVehicleControlsCards();
+        return;
+      }
+      if (!useRevert && feature.readHex) {
+        const curReply = await sendControlCanFrame(feature.header, feature.readHex, feature.preCommands, false);
+        appendControlLog(`${feature.title} [Read ${feature.readHex}] -> ${curReply}`);
+      }
+      const rawReply = await sendControlCanFrame(feature.header, payloadHex, useRevert ? feature.preCommands : (feature.readHex ? null : feature.preCommands), true);
+      const parsed = classifyControlReply(rawReply, feature.expectedPositivePrefix);
+      vehicleControlsRuntime.lastOutcome[feature.id] = parsed;
+      appendControlLog(`${feature.title} [${useRevert ? 'Revert' : 'Run'} ${payloadHex}] -> ${parsed.label}`);
+      logControlOutcomeToCloud(feature, parsed.outcome, parsed.nrcHex, null);
+      renderVehicleControlsCards();
+      if (typeof showToast === 'function') showToast(parsed.label);
     }
 
     function stopVehicleControlFeature(feature, silent = false) {
@@ -7254,7 +7673,7 @@
         delete vehicleControlsRuntime.activeTimers[feature.id];
       }
       if (!silent && feature.releaseHex) {
-        sendControlCanFrame(feature.header, feature.releaseHex);
+        sendControlCanFrame(feature.header, feature.releaseHex, null, true);
       }
       updateControlsUIStatus();
     }
@@ -7264,15 +7683,19 @@
       vehicleControlsRuntime.activePlatform.features.forEach(f => stopVehicleControlFeature(f, silent));
     }
 
-    function toggleVehicleControlFeature(feature) {
+    async function toggleVehicleControlFeature(feature) {
+      if (feature.mode === 'oneshot') {
+        await runOneShotControlFeature(feature, false);
+        return;
+      }
       const isOn = Boolean(vehicleControlsRuntime.savedEnabled[feature.id] || vehicleControlsRuntime.activeTimers[feature.id]);
       if (isOn) {
         vehicleControlsRuntime.savedEnabled[feature.id] = false;
         persistCurrentPlatformControls();
         stopVehicleControlFeature(feature, false);
+        appendControlLog(`${feature.title}: turned OFF (stock)`);
         return;
       }
-      // Remember user's ON preference immediately on phone (defaults OFF on fresh install)
       vehicleControlsRuntime.savedEnabled[feature.id] = true;
       persistCurrentPlatformControls();
 
@@ -7286,12 +7709,16 @@
       }
       vehicleControlsRuntime.heartbeats[feature.id] = 1;
       if (!isShowcase) {
-        sendControlCanFrame(feature.header, payloadHex);
+        const rawReply = await sendControlCanFrame(feature.header, payloadHex, feature.preCommands, false);
+        const parsed = classifyControlReply(rawReply, feature.expectedPositivePrefix);
+        vehicleControlsRuntime.lastOutcome[feature.id] = parsed;
+        appendControlLog(`${feature.title} [ON ${payloadHex}] -> ${parsed.label}`);
+        logControlOutcomeToCloud(feature, parsed.outcome, parsed.nrcHex, null);
       }
       vehicleControlsRuntime.activeTimers[feature.id] = setInterval(() => {
         vehicleControlsRuntime.heartbeats[feature.id] = (vehicleControlsRuntime.heartbeats[feature.id] || 0) + 1;
         if (!isShowcase) {
-          sendControlCanFrame(feature.header, payloadHex || feature.keepAliveHex);
+          sendControlCanFrame(feature.header, payloadHex || feature.keepAliveHex, null, false);
         }
         updateControlsUIStatus();
       }, feature.intervalMs || 2000);
@@ -7328,31 +7755,63 @@
       if (!box || !plat) return;
       box.innerHTML = '';
       plat.features.forEach(feat => {
-        const isActive = Boolean(vehicleControlsRuntime.savedEnabled[feat.id] || vehicleControlsRuntime.activeTimers[feat.id]);
+        const isOneShot = feat.mode === 'oneshot';
+        const isActive = !isOneShot && Boolean(vehicleControlsRuntime.savedEnabled[feat.id] || vehicleControlsRuntime.activeTimers[feat.id]);
         const savedHex = vehicleControlsRuntime.customPayloads[feat.id] || feat.defaultHoldHex || '';
-        const readyLabel = savedHex ? `Frame: ${savedHex}` : 'Awaiting Sniffed Frame';
+        const readyLabel = savedHex ? `Header ${feat.header || '7E0'} • Frame: ${savedHex}` : `Header ${feat.header || '7E0'} • Awaiting Frame`;
+        const verLabel = feat.verification === 'community_documented' ? 'Community Documented' : (feat.verification === 'requires_sniff' ? 'Needs Sniffed Frame' : 'Experimental');
+        const verCls = feat.verification === 'community_documented' ? 'bg-cyan-500/15 text-cyan-300 border-cyan-500/30' : 'bg-amber-500/15 text-amber-300 border-amber-500/30';
+        const last = vehicleControlsRuntime.lastOutcome[feat.id];
+        const outcomeHtml = last
+          ? `<div class="flex flex-wrap items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-[11px] ${last.outcome === 'positive' ? 'bg-emerald-500/10 border border-emerald-500/35 text-emerald-200' : 'bg-amber-500/10 border border-amber-500/35 text-amber-200'}">
+               <span class="font-mono">${escHtmlSafe(last.label)}</span>
+               <div class="flex items-center gap-1.5">
+                 <span class="text-slate-400">Report:</span>
+                 <button type="button" data-ctrl-fb="worked" class="px-2 py-0.5 rounded bg-emerald-600/30 hover:bg-emerald-600/50 text-emerald-200 border border-emerald-500/40 font-semibold">Worked</button>
+                 <button type="button" data-ctrl-fb="did_not_work" class="px-2 py-0.5 rounded bg-rose-600/25 hover:bg-rose-600/45 text-rose-200 border border-rose-500/40 font-semibold">Didn't work</button>
+               </div>
+             </div>`
+          : '';
+        const revertBtnHtml = (isOneShot && feat.releaseHex)
+          ? `<button type="button" data-ctrl-revert="${escHtmlSafe(feat.id)}" class="shrink-0 px-2.5 py-2 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700">Revert</button>`
+          : '';
         const card = document.createElement('div');
         card.className = `rounded-2xl bg-[#111827] border ${isActive ? 'border-emerald-500/60' : 'border-slate-800'} p-4 space-y-3`;
         card.innerHTML = `
           <div class="flex items-start justify-between gap-3">
             <div class="min-w-0">
-              <div class="flex flex-wrap items-center gap-2">
-                <h3 class="text-sm font-bold text-white">${feat.title}</h3>
-                <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-cyan-500/15 text-cyan-300 border border-cyan-500/30">${feat.badge}</span>
+              <div class="flex flex-wrap items-center gap-1.5">
+                <h3 class="text-sm font-bold text-white">${escHtmlSafe(feat.title)}</h3>
+                <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold border ${verCls}">${verLabel}</span>
+                <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-800 text-slate-300 border border-slate-700">${escHtmlSafe(feat.badge)}</span>
               </div>
-              <p class="text-xs text-slate-400 mt-1">${feat.description}</p>
+              <p class="text-xs text-slate-400 mt-1">${escHtmlSafe(feat.description)}</p>
             </div>
-            <button type="button" data-ctrl-toggle="${feat.id}" class="shrink-0 px-3.5 py-2 rounded-xl text-xs font-bold transition ${isActive ? 'bg-emerald-600 hover:bg-emerald-500 text-white' : 'bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700'}">
-              ${isActive ? 'ON • Hold' : 'OFF • Auto'}
-            </button>
+            <div class="flex items-center gap-1.5 shrink-0">
+              ${revertBtnHtml}
+              <button type="button" data-ctrl-toggle="${escHtmlSafe(feat.id)}" class="shrink-0 px-3.5 py-2 rounded-xl text-xs font-bold transition ${isActive ? 'bg-emerald-600 hover:bg-emerald-500 text-white' : 'bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700'}">
+                ${isOneShot ? 'Run (Risk)' : (isActive ? 'ON • Hold' : 'OFF • Auto')}
+              </button>
+            </div>
           </div>
+          ${outcomeHtml}
           <div class="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-800/80">
-            <span class="text-[11px] font-mono ${savedHex ? 'text-emerald-300' : 'text-amber-300'}">${readyLabel}</span>
-            <input type="text" data-ctrl-hex="${feat.id}" value="${savedHex}" placeholder="Sniffed CAN hex (e.g. AE 10 ...)" class="flex-1 min-w-[160px] rounded-lg bg-slate-900 border border-slate-700 px-2.5 py-1 text-[11px] font-mono text-white" />
-            <button type="button" data-ctrl-save="${feat.id}" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-cyan-600/25 hover:bg-cyan-600/40 text-cyan-200 border border-cyan-500/40">Save Frame</button>
+            <span class="text-[11px] font-mono ${savedHex ? 'text-emerald-300' : 'text-amber-300'}">${escHtmlSafe(readyLabel)}</span>
+            <input type="text" data-ctrl-hex="${escHtmlSafe(feat.id)}" value="${escHtmlSafe(savedHex)}" placeholder="CAN/UDS hex (e.g. 3B AC 40 or AE 10 ...)" class="flex-1 min-w-[160px] rounded-lg bg-slate-900 border border-slate-700 px-2.5 py-1 text-[11px] font-mono text-white" />
+            <button type="button" data-ctrl-save="${escHtmlSafe(feat.id)}" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-cyan-600/25 hover:bg-cyan-600/40 text-cyan-200 border border-cyan-500/40">Save Frame</button>
           </div>
         `;
         card.querySelector(`[data-ctrl-toggle="${feat.id}"]`)?.addEventListener('click', () => toggleVehicleControlFeature(feat));
+        card.querySelector(`[data-ctrl-revert="${feat.id}"]`)?.addEventListener('click', () => runOneShotControlFeature(feat, true));
+        card.querySelectorAll('[data-ctrl-fb]').forEach(fbBtn => {
+          fbBtn.addEventListener('click', () => {
+            const fb = fbBtn.dataset.ctrlFb;
+            const cur = vehicleControlsRuntime.lastOutcome[feat.id] || { outcome: 'unknown', nrcHex: null };
+            logControlOutcomeToCloud(feat, cur.outcome, cur.nrcHex, fb);
+            appendControlLog(`${feat.title}: user reported "${fb === 'worked' ? 'Worked' : "Didn't work"}"`);
+            if (typeof showToast === 'function') showToast('Thanks! Feedback recorded to improve vehicle compatibility.');
+          });
+        });
         card.querySelector(`[data-ctrl-save="${feat.id}"]`)?.addEventListener('click', () => {
           const inp = card.querySelector(`[data-ctrl-hex="${feat.id}"]`);
           saveCustomControlPayload(feat.id, inp ? inp.value : '');
