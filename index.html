@@ -66,6 +66,33 @@
       color: #67e8f9;
       border: 1px solid rgba(34, 211, 238, 0.4);
     }
+    /* ===== UX v5.0 (Claude 2026-12-06): calmer, plainer, one primary color ===== */
+    body:not(.pro-on) .pro-only { display: none !important; }
+    #driveHealthBanner, #driveSyncBadge, #unitToggleBtn { display: none !important; }
+    #demoToggleBtn:not(.ux-demo-live) { display: none !important; }
+    /* One primary color (cyan). Other solid action buttons become quiet secondary buttons. */
+    main button.bg-indigo-600, main button.bg-purple-600, main button.bg-amber-600, main button.bg-emerald-600,
+    main button[class*="bg-indigo-600/"], main button[class*="bg-emerald-600/"], main button[class*="bg-cyan-600/"], main button[class*="bg-indigo-600/"] {
+      background-color: #1e293b !important; color: #e2e8f0 !important; border: 1px solid #334155 !important; background-image: none !important;
+    }
+    main .uppercase.tracking-wider { text-transform: none; letter-spacing: 0; font-size: 12px; }
+    /* Compact Ask AI button that no longer covers content */
+    #askAiFab { width: 48px; height: 48px; padding: 0 !important; justify-content: center; font-size: 0 !important; gap: 0 !important; bottom: 84px !important; right: 14px !important; }
+    #askAiFab svg { width: 20px !important; height: 20px !important; }
+    @media (min-width: 768px) { #askAiFab { bottom: 24px !important; } }
+    .ux-seg { display: inline-flex; background: #0f172a; border: 1px solid #1e293b; border-radius: 12px; padding: 3px; gap: 2px; }
+    .ux-seg button { padding: 6px 14px; border-radius: 9px; font-size: 13px; font-weight: 600; color: #94a3b8; }
+    .ux-seg button.on { background: #0891b2; color: #fff; }
+    .ux-sheet.hidden { display: none !important; }
+    .ux-sheet { position: fixed; inset: 0; z-index: 60; background: rgba(2,6,23,.78); display: flex; align-items: flex-end; justify-content: center; }
+    .ux-sheet > div { width: 100%; max-width: 32rem; max-height: 88vh; overflow-y: auto; background: #111827; border: 1px solid #1e293b; border-radius: 20px 20px 0 0; padding: 20px; }
+    @media (min-width: 768px) { .ux-sheet { align-items: center; } .ux-sheet > div { border-radius: 20px; } }
+    .ux-stat { background: rgba(15,23,42,.8); border: 1px solid #1e293b; border-radius: 14px; padding: 10px; text-align: center; }
+    .ux-stat .v { font-size: 18px; font-weight: 800; color: #fff; }
+    .ux-stat .l { font-size: 11px; color: #94a3b8; margin-top: 2px; }
+    .ux-link { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; text-align: left; background: rgba(15,23,42,.8); border: 1px solid #1e293b; border-radius: 14px; padding: 10px 12px; }
+    .ux-dot { width: 8px; height: 8px; border-radius: 9999px; display: inline-block; }
+    .ux-off { display: none !important; }
   </style>
 </head>
 <body class="min-h-screen flex flex-col bg-[#080c15] text-slate-100 antialiased">
@@ -81,7 +108,7 @@
           </button>
           <div class="min-w-0">
             <h1 class="text-sm sm:text-base font-bold tracking-tight text-white whitespace-nowrap leading-tight">OBD2 Pro Link</h1>
-            <p id="activeVehicleLabel" class="text-[10px] sm:text-[11px] text-slate-400 truncate">Not Connected — Auto-VIN Ready</p>
+            <p id="activeVehicleLabel" class="text-[10px] sm:text-[11px] text-slate-400 truncate">Not connected</p>
           </div>
         </div>
         <button id="connectBleBtn" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-cyan-600 hover:bg-cyan-500 text-white shadow-sm shadow-cyan-500/25 whitespace-nowrap shrink-0 transition">
@@ -114,10 +141,10 @@
       <!-- Row 3: Desktop / Tablet Persistent Navigation Bar -->
       <nav id="desktopTopNav" class="hidden md:flex items-center gap-1.5 pt-1.5 border-t border-slate-800/80">
         <button type="button" data-view="home" class="bottom-nav-btn active px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-300 hover:text-white hover:bg-slate-800/70 transition">Home</button>
-        <button type="button" data-view="topology" class="bottom-nav-btn px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-300 hover:text-white hover:bg-slate-800/70 transition">ECU Topology</button>
+        <button type="button" data-view="topology" class="bottom-nav-btn px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-300 hover:text-white hover:bg-slate-800/70 transition">All modules</button>
         <button type="button" data-view="live" class="bottom-nav-btn px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-300 hover:text-white hover:bg-slate-800/70 transition">Live &amp; Dyno</button>
-        <button type="button" data-view="diag" class="bottom-nav-btn px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-300 hover:text-white hover:bg-slate-800/70 transition">Health Summary</button>
-        <button type="button" data-view="fleet" class="bottom-nav-btn px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-300 hover:text-white hover:bg-slate-800/70 transition">Fleet &amp; Settings</button>
+        <button type="button" data-view="diag" class="bottom-nav-btn px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-300 hover:text-white hover:bg-slate-800/70 transition">Health check</button>
+        <button type="button" data-view="fleet" class="bottom-nav-btn px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-300 hover:text-white hover:bg-slate-800/70 transition">Service &amp; history</button>
         <button id="desktopNavControlsBtn" type="button" data-view="controls" class="hidden bottom-nav-btn px-3 py-1.5 rounded-lg text-xs font-semibold text-cyan-300 hover:text-white hover:bg-cyan-500/20 border border-cyan-500/30 transition">Controls</button>
       </nav>
     </div>
@@ -166,11 +193,35 @@
 
     <!-- ==================== VIEW 1: HOME / HEALTH DASHBOARD ==================== -->
     <section id="view-home" class="view-panel space-y-4">
+      <!-- UX v5.0: one-glance health card (Claude 2026-12-06) -->
+      <div id="uxHero" class="rounded-2xl bg-[#111827] border border-slate-800 p-4 sm:p-5 space-y-4">
+        <div class="flex items-center gap-3">
+          <div id="uxHeroIcon" class="w-14 h-14 rounded-2xl flex items-center justify-center shrink-0 bg-slate-800 text-slate-300">
+            <svg class="w-7 h-7" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+          </div>
+          <div class="min-w-0">
+            <div id="uxHeroTitle" class="text-xl font-extrabold text-white leading-tight">Not connected</div>
+            <div id="uxHeroSub" class="text-sm text-slate-400">Plug in your adapter, start the car, then tap Connect.</div>
+          </div>
+        </div>
+        <div id="uxHeroCar" class="text-xs text-slate-400"></div>
+        <div class="grid grid-cols-3 gap-2">
+          <div class="ux-stat"><div id="uxStatCodes" class="v">--</div><div class="l">Trouble codes</div></div>
+          <div class="ux-stat"><div id="uxStatBatt" class="v">--</div><div class="l">Battery</div></div>
+          <div class="ux-stat"><div id="uxStatSmog" class="v">--</div><div class="l">Smog ready</div></div>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-sm">
+          <button id="uxHeroSvc" type="button" class="ux-link"><span><span class="block text-[11px] text-slate-400">Next service</span><span id="uxHeroSvcText" class="text-slate-100 font-semibold">Set up reminders</span></span><span class="text-slate-500">›</span></button>
+          <button id="uxHeroLast" type="button" class="ux-link"><span><span class="block text-[11px] text-slate-400">Last check</span><span id="uxHeroLastText" class="text-slate-100 font-semibold">None yet</span></span><span class="text-slate-500">›</span></button>
+        </div>
+        <div id="uxHeroActions" class="flex flex-wrap gap-2"></div>
+      </div>
+
       <!-- Live Hybrid HV Battery BMS Card (auto-revealed on Hybrid vehicles) -->
       <div id="hvBmsCard" class="hidden rounded-2xl bg-[#111827] border border-emerald-500/30 p-4 space-y-2.5">
         <div class="flex items-center justify-between gap-2">
           <div>
-            <div class="text-[11px] font-semibold uppercase tracking-wider text-emerald-400">HV Battery BMS (7E4 • 220101)</div>
+            <div class="text-[11px] font-semibold uppercase tracking-wider text-emerald-400">Hybrid battery</div>
             <div id="hvBmsSummary" class="text-sm font-bold text-white mt-0.5">Waiting for HV pack data...</div>
           </div>
           <span id="hvBmsSocBadge" class="px-2.5 py-1 rounded-full text-xs font-bold font-mono bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">--%</span>
@@ -201,9 +252,9 @@
         <div class="rounded-2xl bg-[#111827] border border-slate-800 p-4 flex flex-col justify-between gap-3">
           <div class="flex items-start justify-between gap-2">
             <div>
-              <div class="text-[11px] uppercase tracking-wider font-semibold text-cyan-400">Auto-VIN &amp; Active Profile</div>
+              <div class="text-[11px] uppercase tracking-wider font-semibold text-cyan-400">Your car</div>
               <div id="homeVehicleName" class="text-base font-bold text-white mt-0.5">No Vehicle Connected</div>
-              <div id="homeVinDisplay" class="text-xs font-mono text-slate-400 mt-0.5">Connect IOS-Vlink to auto-identify vehicle</div>
+              <div id="homeVinDisplay" class="text-xs font-mono text-slate-400 mt-0.5">Plug in your adapter and tap Connect</div>
             </div>
             <div class="flex items-center gap-1.5 shrink-0">
               <button id="homePrintReportBtn" type="button" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700">
@@ -216,11 +267,11 @@
           </div>
           <div class="grid grid-cols-3 gap-2 text-center">
             <div class="rounded-xl bg-slate-900/80 border border-slate-800 p-2">
-              <div class="text-[10px] text-slate-400">ECUs Found</div>
+              <div class="text-[10px] text-slate-400">Modules</div>
               <div id="homeEcuCount" class="text-sm font-bold font-mono text-cyan-300 mt-0.5">--</div>
             </div>
             <div class="rounded-xl bg-slate-900/80 border border-slate-800 p-2">
-              <div class="text-[10px] text-slate-400">Active DTCs</div>
+              <div class="text-[10px] text-slate-400">Trouble codes</div>
               <div id="homeDtcCount" class="text-sm font-bold font-mono text-white mt-0.5">--</div>
             </div>
             <div class="rounded-xl bg-slate-900/80 border border-slate-800 p-2">
@@ -234,22 +285,22 @@
         <div class="rounded-2xl bg-[#111827] border border-slate-800 p-4 flex flex-col justify-between gap-3">
           <div class="flex items-center justify-between">
             <div>
-              <div class="text-[11px] uppercase tracking-wider font-semibold text-emerald-400">Battery &amp; Charging Monitor</div>
-              <div id="battGradeText" class="text-sm font-semibold text-slate-300 mt-0.5">Waiting for live voltage (ATRV)</div>
+              <div class="text-[11px] uppercase tracking-wider font-semibold text-emerald-400">12V battery</div>
+              <div id="battGradeText" class="text-sm font-semibold text-slate-300 mt-0.5">Waiting for battery reading</div>
             </div>
             <div id="homeVoltBig" class="text-2xl font-extrabold font-mono text-emerald-400">-- V</div>
           </div>
           <div class="grid grid-cols-3 gap-2 text-center">
             <div class="rounded-xl bg-slate-900/80 border border-slate-800 p-2">
-              <div class="text-[10px] text-slate-400">Session Min</div>
+              <div class="text-[10px] text-slate-400">Lowest</div>
               <div id="battMinV" class="text-xs font-bold font-mono text-amber-300 mt-0.5">--</div>
             </div>
             <div class="rounded-xl bg-slate-900/80 border border-slate-800 p-2">
-              <div class="text-[10px] text-slate-400">Session Max</div>
+              <div class="text-[10px] text-slate-400">Highest</div>
               <div id="battMaxV" class="text-xs font-bold font-mono text-emerald-300 mt-0.5">--</div>
             </div>
             <div class="rounded-xl bg-slate-900/80 border border-slate-800 p-2">
-              <div class="text-[10px] text-slate-400">Target Spec</div>
+              <div class="text-[10px] text-slate-400">Normal range</div>
               <div class="text-[11px] font-mono text-slate-300 mt-0.5">12.6–14.8V</div>
             </div>
           </div>
@@ -261,29 +312,29 @@
         <button type="button" data-jump="diag" class="quick-tile rounded-2xl bg-[#111827] hover:bg-slate-800/80 border border-slate-800 hover:border-emerald-500/40 p-4 text-left transition space-y-2">
           <div class="w-10 h-10 rounded-xl bg-emerald-500/15 text-emerald-400 flex items-center justify-center"><svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg></div>
           <div>
-            <div class="text-sm font-bold text-white">Health Summary</div>
-            <div class="text-[11px] text-slate-400">Auto-scan highlights, faults &amp; trends</div>
+            <div class="text-sm font-bold text-white">Health check</div>
+            <div class="text-[11px] text-slate-400">Codes and warnings</div>
           </div>
         </button>
         <button type="button" data-jump="topology" class="quick-tile rounded-2xl bg-[#111827] hover:bg-slate-800/80 border border-slate-800 hover:border-cyan-500/40 p-4 text-left transition space-y-2">
           <div class="w-10 h-10 rounded-xl bg-cyan-500/15 text-cyan-400 flex items-center justify-center"><svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="16" y="16" width="6" height="6" rx="1"/><rect x="2" y="16" width="6" height="6" rx="1"/><rect x="9" y="2" width="6" height="6" rx="1"/><path d="M5 16v-3a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v3"/><path d="M12 12V8"/></svg></div>
           <div>
-            <div class="text-sm font-bold text-white">ECU Topology</div>
-            <div class="text-[11px] text-slate-400">ICON T10-style CAN module tree</div>
+            <div class="text-sm font-bold text-white">All modules</div>
+            <div class="text-[11px] text-slate-400">Every computer in your car</div>
           </div>
         </button>
         <button type="button" data-jump="live" class="quick-tile rounded-2xl bg-[#111827] hover:bg-slate-800/80 border border-slate-800 hover:border-sky-500/40 p-4 text-left transition space-y-2">
           <div class="w-10 h-10 rounded-xl bg-sky-500/15 text-sky-400 flex items-center justify-center"><svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 14 4-4"/><path d="M3.34 19a10 10 0 1 1 17.32 0"/></svg></div>
           <div>
-            <div class="text-sm font-bold text-white">Live Data &amp; Dyno</div>
-            <div class="text-[11px] text-slate-400">Gauges, graphs, 0–60 &amp; VE %</div>
+            <div class="text-sm font-bold text-white">Live data</div>
+            <div class="text-[11px] text-slate-400">Gauges and graphs</div>
           </div>
         </button>
-        <button type="button" data-jump="fleet" class="quick-tile rounded-2xl bg-[#111827] hover:bg-slate-800/80 border border-slate-800 hover:border-indigo-500/40 p-4 text-left transition space-y-2">
+        <button type="button" data-jump="history" class="quick-tile rounded-2xl bg-[#111827] hover:bg-slate-800/80 border border-slate-800 hover:border-indigo-500/40 p-4 text-left transition space-y-2">
           <div class="w-10 h-10 rounded-xl bg-indigo-500/15 text-indigo-400 flex items-center justify-center"><svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg></div>
           <div>
-            <div class="text-sm font-bold text-white">Fleet &amp; Settings</div>
-            <div class="text-[11px] text-slate-400">Profiles, Sync &amp; Service Guide</div>
+            <div class="text-sm font-bold text-white">Service &amp; history</div>
+            <div class="text-[11px] text-slate-400">Maintenance due and past checks</div>
           </div>
         </button>
       </div>
@@ -294,8 +345,8 @@
       <div class="rounded-2xl bg-[#111827] border border-slate-800 p-4 sm:p-5 space-y-4">
         <div class="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 class="text-base font-bold text-white">CAN Network ECU Topology Map</h2>
-            <p class="text-xs text-slate-400">ICON T10 / Autel style full-system sweep: checks Mode 01 bitmasks (0100–01A0), Mode 09 VIN/CalID, UDS module presence, Part #, SW Version &amp; UDS DTCs (19 02 FF)</p>
+            <h2 class="text-base font-bold text-white">All modules</h2>
+            <p class="text-xs text-slate-400">Checks every computer in your car for problems. Tap a module to see its readings.</p>
           </div>
           <div class="flex flex-wrap items-center gap-1.5">
             <div class="inline-flex rounded-xl bg-slate-900 border border-slate-700 p-0.5 text-[11px] font-semibold">
@@ -305,7 +356,7 @@
             <button id="topoClearAllBtn" type="button" class="px-3 py-2 rounded-xl text-xs font-semibold bg-rose-600/20 hover:bg-rose-600/30 text-rose-300 border border-rose-500/40 transition">Clear All Codes</button>
             <button id="runTopologyScanBtn" type="button" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold bg-cyan-600 hover:bg-cyan-500 text-white shadow-sm shadow-cyan-500/25 transition">
               <i data-lucide="radar" class="w-4 h-4"></i>
-              <span id="topologyBtnText">Run Full Auto-Scan</span>
+              <span id="topologyBtnText">Scan all modules</span>
             </button>
           </div>
         </div>
@@ -327,7 +378,7 @@
         <div class="rounded-xl bg-black/60 border border-slate-800 p-3 space-y-1">
           <div class="text-[11px] font-semibold uppercase tracking-wider text-cyan-400 mb-1">Discovery &amp; Topology Log (Auto-Synced to Drive 02 Logs)</div>
           <div id="discoveryOutput" class="font-mono text-[11px] text-emerald-300 max-h-52 overflow-y-auto space-y-1">
-            <div class="text-slate-400">Connect to your Vgate iCar Pro and tap <strong>Run Full Auto-Scan</strong> to map every live module on your car's CAN bus.</div>
+            <div class="text-slate-400">Connect to your Vgate iCar Pro and tap <strong>Scan all modules</strong> to map every live module on your car's CAN bus.</div>
           </div>
         </div>
       </div>
@@ -340,7 +391,7 @@
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h2 class="text-sm font-bold text-white">Live Systems View</h2>
-            <p class="text-xs text-slate-400">Organized by vehicle system — mirrors your Android Auto layout</p>
+            <p class="text-xs text-slate-400">Grouped by system</p>
           </div>
         </div>
         <div id="liveSystemTabs" class="flex flex-wrap gap-1.5 text-xs">
@@ -393,7 +444,7 @@
 
         <div class="rounded-2xl bg-[#111827] border border-slate-800 p-4 flex flex-col justify-between">
           <div class="flex items-center justify-between">
-            <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Instant Output &amp; VE</span>
+            <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Power estimate</span>
             <span id="liveVeBadge" class="text-xs font-mono text-purple-300">VE: --%</span>
           </div>
           <div class="grid grid-cols-2 gap-2.5 my-2.5">
@@ -408,11 +459,11 @@
           </div>
           <div class="space-y-2">
             <div>
-              <div class="flex justify-between text-xs mb-1"><span class="text-slate-400">Throttle (0x11)</span><span id="throttleBarText" class="font-mono text-slate-200">--</span></div>
+              <div class="flex justify-between text-xs mb-1"><span class="text-slate-400">Throttle</span><span id="throttleBarText" class="font-mono text-slate-200">--</span></div>
               <div class="h-2 rounded-full bg-slate-800 overflow-hidden"><div id="throttleBar" class="h-full bg-cyan-400 transition-all duration-150" style="width: 0%"></div></div>
             </div>
             <div>
-              <div class="flex justify-between text-xs mb-1"><span class="text-slate-400">Engine Load (0x04)</span><span id="loadBarText" class="font-mono text-slate-200">--</span></div>
+              <div class="flex justify-between text-xs mb-1"><span class="text-slate-400">Engine load</span><span id="loadBarText" class="font-mono text-slate-200">--</span></div>
               <div class="h-2 rounded-full bg-slate-800 overflow-hidden"><div id="loadBar" class="h-full bg-indigo-400 transition-all duration-150" style="width: 0%"></div></div>
             </div>
           </div>
@@ -463,12 +514,12 @@
         </div>
       </div>
 
-      <!-- Selectable 4-Channel Multi-PID Live Graph (TopScan / Autel style) -->
+      <!-- Selectable Live graph (TopScan / Autel style) -->
       <div class="rounded-2xl bg-[#111827] border border-slate-800 p-4 space-y-3">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h2 class="text-sm font-semibold text-white">4-Channel Multi-PID Live Graph</h2>
-            <p class="text-xs text-slate-400">Toggle up to 4 live channels to overlay in real time</p>
+            <h2 class="text-sm font-semibold text-white">Live graph</h2>
+            <p class="text-xs text-slate-400">Pick up to 4 readings to chart</p>
           </div>
           <div id="graphChannelToggles" class="flex flex-wrap gap-1.5"></div>
         </div>
@@ -484,7 +535,7 @@
       <div class="rounded-2xl bg-[#111827] border border-slate-800 p-4 sm:p-5 space-y-4">
         <div class="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
           <div class="min-w-0">
-            <div class="text-[11px] uppercase tracking-wider font-semibold text-cyan-400">Automated Health Review</div>
+            <div class="text-[11px] uppercase tracking-wider font-semibold text-cyan-400">Health check</div>
             <div id="diagVerdictTitle" class="text-lg font-bold text-white mt-0.5">Waiting for Vehicle Connection</div>
             <p id="diagVerdictSub" class="text-xs text-slate-400 mt-0.5">Auto-scans faults, readiness &amp; vitals while connected.</p>
           </div>
@@ -492,7 +543,7 @@
             <button id="openBattTestBtn" type="button" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-300 border border-emerald-500/40">Battery Test</button>
             <button id="openPrePurchaseBtn" type="button" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-cyan-600/20 hover:bg-cyan-600/30 text-cyan-200 border border-cyan-500/40">Used-Car Check</button>
             <button id="openPrePostScanBtn" type="button" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-indigo-600/20 hover:bg-indigo-600/30 text-indigo-200 border border-indigo-500/40">Pre / Post Scan</button>
-            <button id="clearDtcBtn" type="button" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-rose-600/20 hover:bg-rose-600/30 text-rose-300 border border-rose-500/40">Clear Codes (04)</button>
+            <button id="clearDtcBtn" type="button" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-rose-600/20 hover:bg-rose-600/30 text-rose-300 border border-rose-500/40">Clear codes</button>
           </div>
         </div>
 
@@ -507,11 +558,11 @@
             <div id="dtcStoredCount" class="text-sm font-bold font-mono text-white mt-0.5">0</div>
           </div>
           <div class="rounded-xl bg-slate-900/80 border border-slate-800 p-2.5">
-            <div class="text-[10px] text-slate-400">SMOG / I/M</div>
+            <div class="text-[10px] text-slate-400">SMOG READY</div>
             <div id="diagImCompact" class="text-sm font-bold font-mono text-slate-300 mt-0.5">--</div>
           </div>
           <div class="rounded-xl bg-slate-900/80 border border-slate-800 p-2.5">
-            <div class="text-[10px] text-slate-400">LAST AUTO-CHECK</div>
+            <div class="text-[10px] text-slate-400">LAST CHECKED</div>
             <div id="dtcLastScan" class="text-sm font-bold font-mono text-slate-400 mt-0.5">--</div>
           </div>
         </div>
@@ -537,8 +588,8 @@
       <!-- Important Highlights: What It Found & What It Means -->
       <div class="rounded-2xl bg-[#111827] border border-slate-800 p-4 sm:p-5 space-y-3">
         <div>
-          <h2 class="text-base font-bold text-white">Key Findings &amp; Advisories</h2>
-          <p class="text-xs text-slate-400">Active faults, watch items &amp; core health</p>
+          <h2 class="text-base font-bold text-white">What we found</h2>
+          <p class="text-xs text-slate-400">Problems first, then everything that checked out</p>
         </div>
         <div id="diagHighlightsList" class="space-y-2 text-xs">
           <div class="rounded-xl bg-slate-900/70 border border-slate-800 p-3.5 text-slate-400">Connect to a vehicle (or tap <strong>Demo</strong>) to see automated diagnostic highlights. Full multi-drive analysis runs automatically on your Google Drive logs.</div>
@@ -679,8 +730,8 @@
     <!-- ==================== VIEW 6: FLEET, SERVICE, UDS MODULES & LOGS ==================== -->
     <section id="view-fleet" class="view-panel hidden space-y-4">
       <div class="flex items-center gap-1.5 overflow-x-auto pb-1">
-        <button type="button" data-fleet-sub="tools" class="subtab-btn active shrink-0 px-3 py-1.5 rounded-lg text-xs font-semibold border border-slate-800 text-slate-300">Tool Settings</button>
-        <button type="button" data-fleet-sub="specs" class="subtab-btn shrink-0 px-3 py-1.5 rounded-lg text-xs font-semibold border border-slate-800 text-slate-300">Vehicle Profiles</button>
+        <button type="button" data-fleet-sub="tools" class="subtab-btn active shrink-0 px-3 py-1.5 rounded-lg text-xs font-semibold border border-slate-800 text-slate-300">App</button>
+        <button type="button" data-fleet-sub="specs" class="subtab-btn shrink-0 px-3 py-1.5 rounded-lg text-xs font-semibold border border-slate-800 text-slate-300">My cars</button>
       </div>
 
       <!-- Fleet Subtab 1: Tool Settings & App Controls (Clean, Zero Redundancy) -->
@@ -689,13 +740,13 @@
         <div class="rounded-2xl bg-[#111827] border border-slate-800 p-4 sm:p-5 space-y-3">
           <div>
             <div class="flex flex-wrap items-center justify-between gap-2">
-            <h2 class="text-base font-bold text-white">Tool &amp; Scanner Controls</h2>
+            <h2 class="text-base font-bold text-white">Scanner</h2>
             <span id="appVersionBadge" class="px-2.5 py-0.5 rounded-full text-[11px] font-mono font-semibold bg-cyan-500/15 text-cyan-300 border border-cyan-500/35">Showcase v4.18.0 • Public Preview</span>
           </div>
-            <p class="text-xs text-slate-400">Connect a new OBD2 fob, sync cloud logs, or pull the latest app build (old install files auto-delete after update)</p>
+            <p class="text-xs text-slate-400">Pair or switch your OBD2 adapter.</p>
           </div>
           <div class="flex flex-wrap gap-2">
-            <button id="openBtPickerBtn" type="button" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-cyan-600 hover:bg-cyan-500 text-white">Pair / Switch Scanner</button>
+            <button id="openBtPickerBtn" type="button" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-cyan-600 hover:bg-cyan-500 text-white">Pair adapter</button>
             <button id="fleetApkUpdateBtn" type="button" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white">
               <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
               <span>Sync &amp; Update APK</span>
@@ -718,7 +769,7 @@
           <div class="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h3 class="text-sm font-bold text-white">Background Auto-Capture</h3>
-              <p class="text-xs text-slate-400">Auto-starts on car Bluetooth OR nearby VLink OBD2 fob, streams to Drive every 10s, and disconnects when the timer ends</p>
+              <p class="text-xs text-slate-400">Starts recording when you get in the car and stops on its own.</p>
             </div>
             <label class="inline-flex items-center gap-2 text-xs font-semibold text-emerald-300 cursor-pointer">
               <input id="nativeAutoStartChk" type="checkbox" checked class="w-4 h-4 accent-emerald-500 rounded" />
@@ -950,6 +1001,15 @@
       </div>
     </section>
   
+    <!-- ==================== UX v5.0: SERVICE & HISTORY ==================== -->
+    <section id="view-history" class="view-panel hidden space-y-4">
+      <div>
+        <h2 class="text-lg font-bold text-white">Service &amp; history</h2>
+        <p class="text-xs text-slate-400">What's due next, and how your car has been doing.</p>
+      </div>
+      <div id="uxHistorySlot" class="space-y-4"></div>
+    </section>
+
     <!-- ==================== DYNAMIC VIN-GATED VEHICLE CONTROLS (v4.17.0) ==================== -->
     <section id="view-controls" class="view-panel hidden space-y-4">
       <div class="rounded-2xl bg-[#111827] border border-cyan-500/35 p-4 sm:p-5 space-y-2">
@@ -1009,17 +1069,17 @@
     <button type="button" data-view="home" class="bottom-nav-btn active flex flex-col items-center justify-center py-1 text-slate-400">
       <i data-lucide="layout-grid" class="w-5 h-5"></i><span class="text-[10px] font-medium mt-0.5">Home</span>
     </button>
-    <button type="button" data-view="topology" class="bottom-nav-btn flex flex-col items-center justify-center py-1 text-slate-400">
-      <i data-lucide="network" class="w-5 h-5"></i><span class="text-[10px] font-medium mt-0.5">Topology</span>
+    <button type="button" data-view="diag" class="bottom-nav-btn flex flex-col items-center justify-center py-1 text-slate-400">
+      <i data-lucide="shield-check" class="w-5 h-5"></i><span class="text-[10px] font-medium mt-0.5">Scan</span>
     </button>
     <button type="button" data-view="live" class="bottom-nav-btn flex flex-col items-center justify-center py-1 text-slate-400">
       <i data-lucide="gauge" class="w-5 h-5"></i><span class="text-[10px] font-medium mt-0.5">Live</span>
     </button>
-    <button type="button" data-view="diag" class="bottom-nav-btn flex flex-col items-center justify-center py-1 text-slate-400">
-      <i data-lucide="shield-alert" class="w-5 h-5"></i><span class="text-[10px] font-medium mt-0.5">Diag</span>
+    <button type="button" data-view="history" class="bottom-nav-btn flex flex-col items-center justify-center py-1 text-slate-400">
+      <i data-lucide="history" class="w-5 h-5"></i><span class="text-[10px] font-medium mt-0.5">History</span>
     </button>
     <button type="button" data-view="fleet" class="bottom-nav-btn flex flex-col items-center justify-center py-1 text-slate-400">
-      <i data-lucide="wrench" class="w-5 h-5"></i><span class="text-[10px] font-medium mt-0.5">Fleet</span>
+      <i data-lucide="settings" class="w-5 h-5"></i><span class="text-[10px] font-medium mt-0.5">Settings</span>
     </button>
     <button id="navControlsBtn" type="button" data-view="controls" class="hidden bottom-nav-btn flex flex-col items-center justify-center py-1 text-cyan-400">
       <i data-lucide="sliders-horizontal" class="w-5 h-5"></i><span class="text-[10px] font-medium mt-0.5">Controls</span>
@@ -1503,7 +1563,7 @@
         topoNav.level = 1; topoNav.ecu = null; topoNav.category = null; topoNav.lastValues = {};
         state.minMax = {};
         const vinEl = document.getElementById('homeVinDisplay');
-        if (vinEl) vinEl.textContent = 'Connect IOS-Vlink to auto-identify vehicle';
+        if (vinEl) vinEl.textContent = 'Plug in your adapter and tap Connect';
         const bMin = document.getElementById('batMinV'); if (bMin) bMin.textContent = '-- V';
         const bMax = document.getElementById('batMaxV'); if (bMax) bMax.textContent = '-- V';
         const bSt = document.getElementById('batStatusText'); if (bSt) bSt.textContent = 'Connect adapter to monitor voltage';
@@ -3856,7 +3916,7 @@
         document.getElementById('activeVehicleLabel').textContent = state.vehicle.name;
         document.getElementById('homeVehicleName').textContent = state.vehicle.name;
       } else {
-        document.getElementById('activeVehicleLabel').textContent = 'Not Connected — Auto-VIN Ready';
+        document.getElementById('activeVehicleLabel').textContent = 'Not connected';
         document.getElementById('homeVehicleName').textContent = 'No Vehicle Connected';
       }
       renderModulesTab();
@@ -4733,7 +4793,7 @@
       if (!d) { card.classList.add('hidden'); return; }
       card.classList.remove('hidden');
       const imp = state.units === 'imperial';
-      const tVal = imp ? `${Math.round(d.tempMaxC * 9 / 5 + 32)} °F` : `${d.tempMaxC} °C`;
+      const tVal = !Number.isFinite(d.tempMaxC) ? '--' : (imp ? `${Math.round(d.tempMaxC * 9 / 5 + 32)} °F` : `${d.tempMaxC} °C`);
       document.getElementById('hvBmsSocBadge').textContent = `${d.socPct.toFixed(1)}%`;
       document.getElementById('hvBmsSummary').textContent = `Cell Balance: ${d.cellDeltaMv} mV delta (${d.cellDeltaMv <= 40 ? 'Healthy' : 'Check Balance'})`;
       document.getElementById('hvPackV').textContent = `${d.packV.toFixed(1)} V`;
@@ -5055,7 +5115,7 @@
         await sendAdapterCmd('ATCRA', 1000);
         await sendAdapterCmd('ATH0', 1000);
         state.pollingPaused = false;
-        btn.disabled = false; txt.textContent = 'Run Full Auto-Scan';
+        btn.disabled = false; txt.textContent = 'Scan all modules';
       }
     }
 
@@ -6591,7 +6651,7 @@
     // Clickable Top-Left App Icon -> About Popup (v4.14.1)
     // -------------------------------------------------------------------------
     const APP_BUILD_INFO = {
-      version: 'v4.16.0',
+      version: 'v5.0.0',
       date: '2026-12-05',
       timestamp: '09:20:00 AM ET',
       iso: '2026-12-05T09:20:00-05:00'
@@ -7698,7 +7758,7 @@
       <div class="rounded-xl bg-slate-900/90 border border-slate-800 divide-y divide-slate-800/80 text-xs">
         <div class="flex items-center justify-between px-3.5 py-2.5">
           <span class="text-slate-400">Version</span>
-          <span id="aboutVersionVal" class="font-mono font-semibold text-cyan-300">v4.18.0</span>
+          <span id="aboutVersionVal" class="font-mono font-semibold text-cyan-300">v5.0.0</span>
         </div>
         <div class="flex items-center justify-between px-3.5 py-2.5">
           <span class="text-slate-400">Build Date</span>
@@ -7760,6 +7820,431 @@
       <div id="prePostComparisonBody" class="space-y-2.5 text-xs"></div>
     </div>
   </div>
+
+  <!-- ==================== UX v5.0: first-run setup + live gauge picker (Claude 2026-12-06) ==================== -->
+  <div id="uxOnboard" class="ux-sheet hidden">
+    <div class="space-y-4">
+      <div class="flex items-center justify-between">
+        <div id="uxObStepLabel" class="text-xs font-semibold text-cyan-400">Step 1 of 3</div>
+        <button id="uxObSkip" type="button" class="text-xs text-slate-400 hover:text-white">Skip</button>
+      </div>
+      <div id="uxOb1" class="space-y-3">
+        <h3 class="text-xl font-extrabold text-white">Plug in your adapter</h3>
+        <p class="text-sm text-slate-300">The OBD2 port is under the dashboard, usually left of the steering wheel. Plug in your adapter and turn the car on (engine running or ignition on).</p>
+        <details class="rounded-xl bg-slate-900/70 border border-slate-800 p-3">
+          <summary class="text-sm font-semibold text-slate-200 cursor-pointer">Will it work on my car?</summary>
+          <div id="uxObCompatSlot" class="mt-3"></div>
+        </details>
+      </div>
+      <div id="uxOb2" class="hidden space-y-3">
+        <h3 class="text-xl font-extrabold text-white">Connect</h3>
+        <p class="text-sm text-slate-300">Tap Connect and pick your adapter. We'll read your car's VIN and set everything up automatically.</p>
+        <button id="uxObConnect" type="button" class="w-full py-3 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white font-semibold">Connect now</button>
+      </div>
+      <div id="uxOb3" class="hidden space-y-3">
+        <h3 class="text-xl font-extrabold text-white">You're all set</h3>
+        <p class="text-sm text-slate-300">We check your car on every drive and tell you if anything needs attention. Tap <strong>Scan</strong> any time for a full health check.</p>
+      </div>
+      <div class="flex gap-2 pt-1">
+        <button id="uxObDemo" type="button" class="flex-1 py-3 rounded-xl bg-slate-800 border border-slate-700 text-slate-200 text-sm font-semibold">Not in the car? Try demo</button>
+        <button id="uxObNext" type="button" class="flex-1 py-3 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white text-sm font-semibold">Next</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="uxGaugePicker" class="ux-sheet hidden">
+    <div class="space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-lg font-bold text-white">Choose your gauges</h3>
+        <button id="uxGaugeDone" type="button" class="px-4 py-2 rounded-xl bg-cyan-600 text-white text-sm font-semibold">Done</button>
+      </div>
+      <p class="text-xs text-slate-400">Pick what shows on the Live screen. Saved on this phone.</p>
+      <div id="uxGaugeList" class="grid grid-cols-1 sm:grid-cols-2 gap-2"></div>
+    </div>
+  </div>
+
+  <script>
+  /* ===== UX v5.0 layer (Claude 2026-12-06): plain language, one-glance health, simpler navigation ===== */
+  (function () {
+    const $ = (id) => document.getElementById(id);
+    const LS = {
+      get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : v; } catch (e) { return d; } },
+      set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+    };
+    const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const showcase = (typeof IS_PUBLIC_SHOWCASE !== 'undefined' && IS_PUBLIC_SHOWCASE);
+    const connected = () => state.mode !== 'disconnected';
+
+    /* ---------- Technical details switch ---------- */
+    function applyPro() { document.body.classList.toggle('pro-on', LS.get('obd2_pro_details', '0') === '1'); }
+    function markPro() {
+      ['hwDebugBar', 'rawMonitorDetailsCard', 'fleetApkUpdateBtn', 'syncDriveNowBtn', 'openDiscoveryWizardBtn', 'openT10SnifferBtn',
+        'driveSyncStatusLine', 'appVersionBadge', 'topoClearAllBtn'].forEach((id) => $(id)?.classList.add('pro-only'));
+      $('discoveryOutput')?.parentElement?.classList.add('pro-only');
+      $('cloudSyncToggleChk')?.closest('div.flex')?.classList.add('pro-only');
+      $('compatMakeSel')?.closest('.rounded-2xl')?.classList.add('pro-only');
+      $('homeVehicleName')?.closest('.grid')?.classList.add('pro-only');   // old VIN + 12V cards: now in the health card
+      document.querySelectorAll('#view-live span, #view-live div').forEach((el) => {
+        if (el.children.length === 0 && /^(0x[0-9A-Fa-f]{2}|ATRV)$/.test(el.textContent.trim())) el.classList.add('pro-only');
+      });
+    }
+
+    /* ---------- Navigation: Home / Scan / Live / History / Settings ---------- */
+    const scanSeg = (on) => `<div class="ux-seg"><button type="button" data-ux-scan="diag" class="${on === 'diag' ? 'on' : ''}">Health check</button><button type="button" data-ux-scan="topology" class="${on === 'topology' ? 'on' : ''}">All modules</button></div>`;
+    function addScanSeg() {
+      ['diag', 'topology'].forEach((v) => {
+        const sec = $('view-' + v);
+        if (!sec || sec.querySelector('.ux-seg')) return;
+        const wrap = document.createElement('div');
+        wrap.innerHTML = scanSeg(v);
+        sec.prepend(wrap);
+      });
+      document.addEventListener('click', (e) => {
+        const b = e.target.closest('[data-ux-scan]');
+        if (b) switchView(b.dataset.uxScan);
+      });
+    }
+    function moveIntoHistory() {
+      const slot = $('uxHistorySlot');
+      if (!slot) return;
+      [$('serviceTrackerCard'), $('diagTrendBox')?.closest('.rounded-2xl'), $('diagHealthHistoryList')?.closest('.rounded-2xl')]
+        .forEach((el) => { if (el) slot.appendChild(el); });
+    }
+    const origSwitch = switchView;
+    switchView = function (v, sub) {
+      origSwitch(v, sub);
+      const navV = v === 'topology' ? 'diag' : v;
+      document.querySelectorAll('.bottom-nav-btn').forEach((b) => b.classList.toggle('active', b.dataset.view === navV));
+      if (v === 'home') renderHero();
+      try { window.scrollTo(0, 0); } catch (e) {}
+    };
+
+    /* ---------- One-glance health card ---------- */
+    const SVC_NAMES = { oil: 'Oil change', engine_filter: 'Engine air filter', cabin_filter: 'Cabin air filter', tires: 'Tires', brakes_rotors: 'Brakes',
+      brake_fluid: 'Brake fluid', trans_fluid: 'Transmission fluid', coolant: 'Coolant', spark_plugs: 'Spark plugs', battery_12v: '12V battery', wipers: 'Wiper blades' };
+    const SVC_DEFAULT = { oil: 5000, engine_filter: 30000, cabin_filter: 20000, tires: 50000, brakes_rotors: 50000, brake_fluid: 30000, trans_fluid: 60000,
+      coolant: 60000, spark_plugs: 75000, battery_12v: 50000, wipers: 15000 };
+    function nextService() {
+      try {
+        const all = JSON.parse(LS.get('obd2_service_tracker_v1', '{}'));
+        const vin = ((state.vehicle && state.vehicle.vin) || state.detectedVin || '').toUpperCase().trim();
+        const car = all[vin.length >= 11 ? vin : ((state.vehicle && state.vehicle.id) || 'elantra')];
+        if (!car || !car.items) return null;
+        const odo = (state.extraSensors && state.extraSensors.odometerMi > 0) ? Math.round(state.extraSensors.odometerMi) : car.lastOdo;
+        let best = null;
+        Object.entries(car.items).forEach(([id, rec]) => {
+          if (!rec || rec.doneOdo == null || odo == null) return;
+          const rem = rec.doneOdo + (rec.intervalMi || SVC_DEFAULT[id] || 5000) - odo;
+          if (!best || rem < best.rem) best = { name: SVC_NAMES[id] || id, rem };
+        });
+        return best;
+      } catch (e) { return null; }
+    }
+    function lastCheck() {
+      try {
+        const all = JSON.parse(LS.get('obd2_smart_health_history_v2', '{}'));
+        const key = typeof getHealthHistoryKey === 'function' ? getHealthHistoryKey() : '';
+        const s = all[key];
+        if (!s) return null;
+        const rows = [...(s.permanent || []), ...(s.rolling || [])].filter((r) => r && r.ts).sort((a, b) => b.ts - a.ts);
+        return rows[0] || null;
+      } catch (e) { return null; }
+    }
+    function setHeroTone(tone) {
+      const ic = $('uxHeroIcon');
+      if (!ic) return;
+      const tones = { idle: 'bg-slate-800 text-slate-300', busy: 'bg-cyan-500/15 text-cyan-300', ok: 'bg-emerald-500/15 text-emerald-300', warn: 'bg-amber-500/15 text-amber-300', bad: 'bg-rose-500/15 text-rose-300' };
+      ic.className = 'w-14 h-14 rounded-2xl flex items-center justify-center shrink-0 ' + (tones[tone] || tones.idle);
+    }
+    function heroBtn(label, primary, fn) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = primary ? 'px-4 py-2.5 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white text-sm font-semibold'
+        : 'px-4 py-2.5 rounded-xl bg-slate-800 border border-slate-700 text-slate-200 text-sm font-semibold';
+      b.textContent = label;
+      b.addEventListener('click', fn);
+      return b;
+    }
+    function renderHero() {
+      if (!$('uxHero')) return;
+      const title = $('uxHeroTitle'), sub = $('uxHeroSub'), acts = $('uxHeroActions');
+      const n = (state.dtcs || []).length;
+      acts.innerHTML = '';
+      if (!connected()) {
+        title.textContent = 'Not connected';
+        sub.textContent = 'Plug in your adapter, start the car, then tap Connect.';
+        setHeroTone('idle');
+        acts.append(heroBtn('Connect', true, () => $('connectBleBtn')?.click()), heroBtn('Try demo', false, () => $('demoToggleBtn')?.click()));
+      } else if (!state.dtcScanned) {
+        title.textContent = 'Checking your car…';
+        sub.textContent = 'Reading trouble codes and sensors. This takes a few seconds.';
+        setHeroTone('busy');
+      } else if (n > 0) {
+        const worst = Math.max(...state.dtcs.map((d) => codeInfo(d).sev));
+        title.textContent = `${n} issue${n > 1 ? 's' : ''} found`;
+        sub.textContent = `${codeInfo(state.dtcs[0]).title}${n > 1 ? ` and ${n - 1} more` : ''}. ${SEV[worst].short}.`;
+        setHeroTone(worst >= 2 ? 'bad' : 'warn');
+        acts.append(heroBtn('See what it means', true, () => switchView('diag')));
+      } else {
+        title.textContent = 'Looks healthy';
+        sub.textContent = "No trouble codes. We'll keep watching while you drive.";
+        setHeroTone('ok');
+      }
+      if (connected()) {
+        if ($('homePrintReportBtn')) acts.append(heroBtn('PDF report', false, () => $('homePrintReportBtn').click()));
+        if ($('homeEmailReportBtn')) acts.append(heroBtn('Email report', false, () => $('homeEmailReportBtn').click()));
+      }
+      const carName = (state.vehicleIdentified || state.demoActive) && state.vehicle ? state.vehicle.name : '';
+      $('uxHeroCar').textContent = carName || '';
+      $('uxStatCodes').textContent = state.dtcScanned ? String(n) : '--';
+      const v = state.telemetry && state.telemetry.voltage;
+      $('uxStatBatt').textContent = (typeof v === 'number' && isFinite(v)) ? `${v.toFixed(1)} V` : '--';
+      const im = ($('homeImStatus')?.textContent || '').trim();
+      $('uxStatSmog').textContent = /ready/i.test(im) ? 'Yes' : (/inc/i.test(im) ? 'Not yet' : '--');
+      const svc = nextService();
+      $('uxHeroSvcText').textContent = svc ? (svc.rem <= 0 ? `${svc.name} overdue` : `${svc.name} in ${svc.rem.toLocaleString()} mi`) : 'Set up reminders';
+      const lc = lastCheck();
+      $('uxHeroLastText').textContent = lc
+        ? `${new Date(lc.ts).toLocaleDateString([], { month: 'short', day: 'numeric' })} · ${lc.status === 'healthy' ? 'Healthy' : lc.status === 'watch' ? 'Watch' : 'Needs attention'}`
+        : 'None yet';
+    }
+
+    /* ---------- Plain-English trouble codes ---------- */
+    const SEV = [
+      { label: 'Safe to drive', short: 'Safe to drive', note: 'Minor. Fix when convenient. It can fail an emissions test.', cls: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/35' },
+      { label: 'OK to drive, fix soon', short: 'OK to drive, fix soon', note: 'Not urgent, but have it looked at in the next few weeks.', cls: 'bg-amber-500/15 text-amber-300 border-amber-500/35' },
+      { label: 'Get it checked soon', short: 'Get it checked soon', note: 'Driving on it can cause damage. Avoid long trips until it is fixed.', cls: 'bg-rose-500/15 text-rose-300 border-rose-500/35' }
+    ];
+    const KB = {
+      P0101: ['Air flow sensor reading off', 1, ['Dirty mass air flow (MAF) sensor: clean it', 'Air leak after the air filter', 'Faulty MAF sensor']],
+      P0128: ['Engine warms up too slowly', 0, ['Thermostat stuck open', 'Coolant temperature sensor']],
+      P0171: ['Engine running lean (too much air)', 1, ['Vacuum leak (cracked hose or intake gasket)', 'Dirty or failing MAF sensor', 'Weak fuel pump or clogged filter']],
+      P0172: ['Engine running rich (too much fuel)', 1, ['Leaking fuel injector', 'Faulty oxygen sensor', 'High fuel pressure']],
+      P0174: ['Engine running lean, bank 2', 1, ['Vacuum leak', 'Dirty MAF sensor', 'Low fuel pressure']],
+      P0300: ['Random engine misfires', 2, ['Worn spark plugs', 'Failing ignition coil', 'Vacuum leak', 'Fuel injector problem']],
+      P0301: ['Cylinder 1 misfire', 2, ['Bad ignition coil on cylinder 1 (swap it to test)', 'Worn spark plug', 'Clogged fuel injector']],
+      P0302: ['Cylinder 2 misfire', 2, ['Bad ignition coil on cylinder 2', 'Worn spark plug', 'Clogged fuel injector']],
+      P0303: ['Cylinder 3 misfire', 2, ['Bad ignition coil on cylinder 3', 'Worn spark plug', 'Clogged fuel injector']],
+      P0304: ['Cylinder 4 misfire', 2, ['Bad ignition coil on cylinder 4', 'Worn spark plug', 'Clogged fuel injector']],
+      P0325: ['Knock sensor circuit', 1, ['Damaged knock sensor wiring', 'Faulty knock sensor']],
+      P0335: ['Crankshaft position sensor', 2, ['Faulty crank sensor', 'Wiring or connector problem']],
+      P0401: ['Low EGR flow', 1, ['Carbon-clogged EGR valve or passages', 'Faulty EGR valve']],
+      P0420: ['Catalytic converter not working well', 0, ['Aging catalytic converter', 'Faulty rear oxygen sensor', 'Exhaust leak before the sensor']],
+      P0430: ['Catalytic converter not working well, bank 2', 0, ['Aging catalytic converter', 'Faulty rear oxygen sensor']],
+      P0440: ['Fuel vapor (EVAP) system fault', 0, ['Loose or worn gas cap', 'Cracked EVAP hose', 'Faulty purge or vent valve']],
+      P0441: ['EVAP purge flow problem', 0, ['Faulty purge valve', 'Cracked EVAP hose']],
+      P0442: ['Small fuel vapor leak', 0, ['Gas cap not tight or seal worn', 'Small crack in an EVAP hose', 'Leaking purge or vent valve']],
+      P0446: ['EVAP vent control problem', 0, ['Faulty vent valve', 'Blocked charcoal canister vent']],
+      P0455: ['Large fuel vapor leak', 0, ['Gas cap missing or loose', 'Disconnected EVAP hose', 'Faulty purge valve']],
+      P0456: ['Very small fuel vapor leak', 0, ['Gas cap seal', 'Tiny EVAP hose crack']],
+      P0500: ['Vehicle speed sensor', 1, ['Faulty speed sensor', 'Wiring problem']],
+      P0505: ['Idle control problem', 1, ['Dirty throttle body: clean it', 'Vacuum leak']],
+      P0507: ['Idle speed too high', 0, ['Vacuum leak', 'Dirty throttle body']],
+      P0562: ['Low system voltage', 1, ['Weak 12V battery', 'Failing alternator', 'Loose battery cable']],
+      P0700: ['Transmission reported a fault', 1, ['Read the transmission module codes (All modules)', 'Low or old transmission fluid']],
+      P0715: ['Transmission input speed sensor', 1, ['Faulty speed sensor', 'Wiring problem']],
+      P0741: ['Torque converter clutch problem', 1, ['Old transmission fluid', 'Faulty converter clutch solenoid']],
+      P0A80: ['Hybrid battery pack needs attention', 1, ['One or more battery modules weakening', 'Have the hybrid battery tested']],
+      P0AA6: ['Hybrid high-voltage isolation fault', 2, ['Have a hybrid technician inspect the high-voltage system']],
+      P0217: ['Engine overheating', 2, ['Low coolant: check when cool', 'Cooling fan not working', 'Stuck thermostat or failing water pump']],
+      P0520: ['Oil pressure sensor', 2, ['Check the oil level now', 'Faulty oil pressure sensor']],
+      P0521: ['Oil pressure out of range', 2, ['Check the oil level now', 'Faulty oil pressure sensor', 'Worn oil pump']],
+      P0606: ['Engine computer internal fault', 2, ['Have the engine computer (ECM) checked']],
+      C0035: ['Left front wheel speed sensor', 1, ['Dirty or damaged ABS sensor', 'Wiring at the wheel']],
+      C0040: ['Right front wheel speed sensor', 1, ['Dirty or damaged ABS sensor', 'Wiring at the wheel']],
+      C0077: ['Low tire pressure', 0, ['Inflate tires to the door-sticker pressure', 'Check for a slow leak']],
+      U0100: ['Lost contact with the engine computer', 2, ['Loose connector or wiring', 'Weak 12V battery', 'Engine computer fault']],
+      U0101: ['Lost contact with the transmission computer', 1, ['Loose connector or wiring', 'Weak 12V battery']],
+      U0121: ['Lost contact with the ABS module', 1, ['Loose connector or wiring', 'ABS module fault']]
+    };
+    function category(code) {
+      const c = code[0];
+      if (c === 'B') return { area: 'Body (airbags, locks, lights)', sev: /^B00/.test(code) ? 1 : 0 };
+      if (c === 'C') return { area: 'Brakes, ABS and steering', sev: 1 };
+      if (c === 'U') return { area: 'Communication between modules', sev: 1 };
+      const d = code[2];
+      if (code[1] === '0' && d === 'A') return { area: 'Hybrid system', sev: 1 };
+      return {
+        area: { '0': 'Fuel and air', '1': 'Fuel and air', '2': 'Fuel and air', '3': 'Ignition and misfires', '4': 'Emissions', '5': 'Speed and idle control', '6': 'Engine computer', '7': 'Transmission', '8': 'Transmission', '9': 'Transmission' }[d] || 'Engine',
+        sev: d === '3' ? 2 : (d === '4' ? 0 : 1)
+      };
+    }
+    function codeInfo(d) {
+      const code = String((d && (d.code || d)) || '').toUpperCase();
+      const kb = KB[code];
+      const cat = category(code || 'P0000');
+      const dict = (typeof DTC_DICT !== 'undefined' && DTC_DICT[code]) ? DTC_DICT[code].split(' — ')[0] : '';
+      return {
+        code,
+        title: kb ? kb[0] : (dict || (d && d.desc) || `${cat.area} fault`),
+        sev: kb ? kb[1] : cat.sev,
+        fixes: kb ? kb[2] : [],
+        area: cat.area,
+        type: (d && (d.type || d.kind)) || ''
+      };
+    }
+    function codeCard(d) {
+      const i = codeInfo(d), s = SEV[i.sev];
+      const fixes = i.fixes.length
+        ? `<div class="text-xs text-slate-300"><div class="text-slate-400 mb-1">Most likely fixes</div><ol class="list-decimal pl-5 space-y-0.5">${i.fixes.map((f) => `<li>${esc(f)}</li>`).join('')}</ol></div>`
+        : '';
+      return `<div class="rounded-2xl bg-slate-900/90 border border-slate-800 p-4 space-y-2.5">
+        <div class="flex items-start justify-between gap-3">
+          <div class="min-w-0"><div class="text-base font-bold text-white">${esc(i.title)}</div><div class="text-[11px] text-slate-400">${esc(i.code)} · ${esc(i.area)}${i.type ? ' · ' + esc(i.type) : ''}</div></div>
+        </div>
+        <div class="rounded-xl border px-3 py-2 ${s.cls}"><div class="text-sm font-semibold">${s.label}</div><div class="text-xs opacity-90">${s.note}</div></div>
+        ${fixes}
+        <div id="uxStat-${esc(i.code)}" class="text-[11px] text-slate-400"></div>
+        ${showcase ? '' : `<button type="button" data-ux-ai-code="${esc(i.code)}" class="px-3 py-2 rounded-xl bg-slate-800 border border-slate-700 text-slate-100 text-xs font-semibold">Explain this for my car (AI)</button>`}
+      </div>`;
+    }
+    const statCache = {};
+    function fillModelStats() {
+      if (showcase || typeof ASK_AI_KEY === 'undefined') return;
+      const prefix = (state.detectedVin || (state.vehicle && state.vehicle.vin) || '').toUpperCase().slice(0, 8);
+      if (prefix.length !== 8 || state.demoActive) return;
+      (state.dtcs || []).forEach((d) => {
+        const code = codeInfo(d).code;
+        const put = (r) => { const el = $('uxStat-' + code); if (el && r && r.enough) el.textContent = `Seen on ${r.with_code} of ${r.similar_cars} similar cars using OBD2 Pro Link.`; };
+        if (statCache[code]) return put(statCache[code]);
+        fetch('https://clckvuwcxfotwgmcvxfh.supabase.co/functions/v1/dtc-stats', {
+          method: 'POST', headers: { 'Content-Type': 'application/json', apikey: ASK_AI_KEY, Authorization: 'Bearer ' + ASK_AI_KEY },
+          body: JSON.stringify({ code, vin_prefix: prefix })
+        }).then((r) => r.json()).then((r) => { statCache[code] = r; put(r); }).catch(() => {});
+      });
+    }
+    window.uxAsk = function (q) {
+      $('askAiFab')?.click();
+      setTimeout(() => { const i = $('askAiInput'); if (i) { i.value = q; i.focus(); } }, 200);
+    };
+    document.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-ux-ai-code]');
+      if (b) window.uxAsk(`What does trouble code ${b.dataset.uxAiCode} mean on my car? Is it safe to drive, and what are the most likely fixes?`);
+    });
+    const origDtcs = renderDtcs;
+    renderDtcs = function () {
+      origDtcs.apply(this, arguments);
+      try {
+        const box = $('dtcListContainer');
+        if (box && !state.dtcScanned) box.innerHTML = '<div class="rounded-xl bg-slate-900/70 border border-slate-800 p-4 text-xs text-slate-400">Connect to your car to check for trouble codes.</div>';
+        else if (box && state.dtcs.length) { box.innerHTML = state.dtcs.map(codeCard).join(''); fillModelStats(); }
+      } catch (e) {}
+      renderHero();
+    };
+
+    /* ---------- Fold passed checks into one line ---------- */
+    function foldPassed() {
+      const list = $('diagHighlightsList');
+      if (!list) return;
+      const items = [...list.children].filter((el) => el.id !== 'uxPassedToggle' && /^\s*✓/.test(el.textContent));
+      if (items.length < 2) return;
+      const open = list.dataset.uxOpen === '1';
+      items.forEach((el) => el.classList.toggle('hidden', !open));
+      let t = $('uxPassedToggle');
+      if (!t) {
+        t = document.createElement('button');
+        t.id = 'uxPassedToggle'; t.type = 'button'; t.className = 'ux-link text-sm';
+        t.addEventListener('click', () => { list.dataset.uxOpen = list.dataset.uxOpen === '1' ? '0' : '1'; foldPassed(); });
+      }
+      t.innerHTML = `<span class="text-emerald-300 font-semibold">✓ ${items.length} checks passed</span><span class="text-slate-400 text-xs">${open ? 'Hide' : 'Show'}</span>`;
+      list.prepend(t);
+    }
+    const origDiag = renderDiagHealthSummary;
+    renderDiagHealthSummary = function () {
+      const r = origDiag.apply(this, arguments);
+      try { foldPassed(); } catch (e) {}
+      return r;
+    };
+
+    /* ---------- Settings: preferences card ---------- */
+    function addPrefs() {
+      const host = $('fleet-sub-tools');
+      if (!host || $('uxPrefsCard')) return;
+      const card = document.createElement('div');
+      card.id = 'uxPrefsCard';
+      card.className = 'rounded-2xl bg-[#111827] border border-slate-800 p-4 sm:p-5 space-y-1';
+      card.innerHTML = `<h2 class="text-base font-bold text-white mb-2">Preferences</h2>
+        <div class="flex items-center justify-between py-2 border-b border-slate-800"><span class="text-sm text-slate-200">Units</span><button id="uxUnitsBtn" type="button" class="px-3 py-1.5 rounded-lg bg-slate-800 border border-slate-700 text-xs font-semibold text-slate-200"></button></div>
+        <label class="flex items-center justify-between py-2 border-b border-slate-800 cursor-pointer"><span><span class="block text-sm text-slate-200">Show technical details</span><span class="block text-[11px] text-slate-400">Codes, protocols, raw logs and developer tools</span></span><input id="uxProChk" type="checkbox" class="w-5 h-5 accent-cyan-500"></label>
+        <div class="flex items-center justify-between py-2 border-b border-slate-800"><span class="text-sm text-slate-200">Demo mode</span><button id="uxDemoBtn" type="button" class="px-3 py-1.5 rounded-lg bg-slate-800 border border-slate-700 text-xs font-semibold text-slate-200"></button></div>
+        <div class="flex items-center justify-between py-2"><span class="text-sm text-slate-200">Setup guide</span><button id="uxGuideBtn" type="button" class="px-3 py-1.5 rounded-lg bg-slate-800 border border-slate-700 text-xs font-semibold text-slate-200">Open</button></div>`;
+      host.prepend(card);
+      $('uxUnitsBtn').addEventListener('click', () => { $('unitToggleBtn')?.click(); setTimeout(syncPrefs, 50); });
+      $('uxProChk').addEventListener('change', (e) => { LS.set('obd2_pro_details', e.target.checked ? '1' : '0'); applyPro(); });
+      $('uxDemoBtn').addEventListener('click', () => { $('demoToggleBtn')?.click(); setTimeout(syncPrefs, 100); });
+      $('uxGuideBtn').addEventListener('click', () => openOnboard());
+    }
+    function syncPrefs() {
+      if ($('uxUnitsBtn')) $('uxUnitsBtn').textContent = state.units === 'imperial' ? 'Miles · °F' : 'Kilometers · °C';
+      if ($('uxProChk')) $('uxProChk').checked = LS.get('obd2_pro_details', '0') === '1';
+      if ($('uxDemoBtn')) $('uxDemoBtn').textContent = state.demoActive ? 'Stop demo' : 'Try demo';
+      $('demoToggleBtn')?.classList.toggle('ux-demo-live', !!state.demoActive);
+    }
+
+    /* ---------- Live: choose your gauges ---------- */
+    const GAUGES = [
+      ['systems', 'Systems view', 'liveSystemGrid', 1], ['rpm', 'Engine speed (RPM)', 'rpmValue', 1], ['speed', 'Speed', 'speedValue', 1],
+      ['power', 'Power estimate', 'liveHpValue', 0], ['coolant', 'Coolant temperature', 'coolantVal', 1], ['iat', 'Intake air temperature', 'iatVal', 0],
+      ['map', 'Boost / vacuum', 'mapVal', 0], ['volt', 'Battery voltage', 'voltVal', 1], ['maf', 'Air flow', 'mafVal', 0],
+      ['timing', 'Ignition timing', 'timingVal', 0], ['stft', 'Fuel trim (short term)', 'stftVal', 0], ['ltft', 'Fuel trim (long term)', 'ltftVal', 1],
+      ['graph', 'Live graph', 'liveStreamChart', 1]
+    ];
+    const gaugeCard = (anchorId) => { const a = $(anchorId); return a ? a.closest(['liveSystemGrid', 'liveStreamChart', 'rpmValue', 'speedValue', 'liveHpValue'].includes(anchorId) ? '.rounded-2xl' : '.rounded-xl, .rounded-2xl') : null; };
+    function gaugePrefs() { try { return JSON.parse(LS.get('obd2_live_gauges_v1', 'null')) || {}; } catch (e) { return {}; } }
+    function applyGauges() {
+      const p = gaugePrefs();
+      GAUGES.forEach(([k, , a, def]) => { const c = gaugeCard(a); if (c) c.classList.toggle('ux-off', !(k in p ? p[k] : def)); });
+    }
+    function openGaugePicker() {
+      const p = gaugePrefs();
+      $('uxGaugeList').innerHTML = GAUGES.map(([k, label, , def]) => `<label class="flex items-center justify-between gap-2 rounded-xl bg-slate-900/80 border border-slate-800 px-3 py-2.5 cursor-pointer"><span class="text-sm text-slate-200">${label}</span><input type="checkbox" data-gauge="${k}" class="w-5 h-5 accent-cyan-500" ${(k in p ? p[k] : def) ? 'checked' : ''}></label>`).join('');
+      $('uxGaugePicker').classList.remove('hidden');
+    }
+    function addGaugeButton() {
+      const head = $('liveSystemGrid')?.closest('.rounded-2xl')?.querySelector('.flex.flex-wrap.items-center.justify-between');
+      if (!head || $('uxGaugeBtn')) return;
+      const b = document.createElement('button');
+      b.id = 'uxGaugeBtn'; b.type = 'button';
+      b.className = 'px-3 py-1.5 rounded-lg bg-slate-800 border border-slate-700 text-xs font-semibold text-slate-200';
+      b.textContent = 'Customize';
+      b.addEventListener('click', openGaugePicker);
+      head.appendChild(b);
+      $('uxGaugeList').addEventListener('change', (e) => {
+        const k = e.target.dataset.gauge; if (!k) return;
+        const p = gaugePrefs(); p[k] = e.target.checked; LS.set('obd2_live_gauges_v1', JSON.stringify(p)); applyGauges();
+      });
+      $('uxGaugeDone').addEventListener('click', () => $('uxGaugePicker').classList.add('hidden'));
+      $('uxGaugePicker').addEventListener('click', (e) => { if (e.target.id === 'uxGaugePicker') e.target.classList.add('hidden'); });
+    }
+
+    /* ---------- First-run setup ---------- */
+    let obStep = 1;
+    function showStep() {
+      [1, 2, 3].forEach((i) => $('uxOb' + i)?.classList.toggle('hidden', i !== obStep));
+      $('uxObStepLabel').textContent = `Step ${obStep} of 3`;
+      $('uxObNext').textContent = obStep === 3 ? 'Done' : 'Next';
+    }
+    function closeOnboard() { $('uxOnboard')?.classList.add('hidden'); LS.set('obd2_onboarded_v1', '1'); }
+    function openOnboard() { obStep = 1; showStep(); $('uxOnboard')?.classList.remove('hidden'); }
+    function initOnboard() {
+      const compat = $('compatMakeSel')?.closest('.rounded-2xl');
+      if (compat && $('uxObCompatSlot')) { compat.classList.remove('pro-only'); $('uxObCompatSlot').appendChild(compat); }
+      $('uxObNext').addEventListener('click', () => { if (obStep >= 3) closeOnboard(); else { obStep++; showStep(); } });
+      $('uxObSkip').addEventListener('click', closeOnboard);
+      $('uxObConnect').addEventListener('click', () => { obStep = 3; showStep(); $('connectBleBtn')?.click(); });
+      $('uxObDemo').addEventListener('click', () => { closeOnboard(); if (!state.demoActive) $('demoToggleBtn')?.click(); });
+      if (!showcase && LS.get('obd2_onboarded_v1', '0') !== '1' && !connected()) openOnboard();
+    }
+
+    function init() {
+      $('uxHeroSvc')?.addEventListener('click', () => switchView('history'));
+      $('uxHeroLast')?.addEventListener('click', () => switchView('history'));
+      markPro(); applyPro(); addScanSeg(); moveIntoHistory(); addPrefs(); syncPrefs(); addGaugeButton(); applyGauges(); initOnboard(); renderHero();
+      setInterval(() => { renderHero(); syncPrefs(); }, 1500);
+    }
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
+  })();
+  </script>
 
 </body>
 </html>
