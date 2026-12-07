@@ -12,6 +12,7 @@ import android.os.Handler
 import android.os.Looper
 import androidx.car.app.CarAppService
 import androidx.car.app.CarContext
+import androidx.car.app.CarToast
 import androidx.car.app.Screen
 import androidx.car.app.Session
 import androidx.car.app.model.Action
@@ -140,6 +141,22 @@ class ObdCarDashboardScreen(carContext: CarContext) : Screen(carContext) {
         val detailText: String,
         val ringColor: Int
     )
+
+    /** Short car-screen alert for new serious codes only (misfire, overheating, oil pressure...).
+     *  Safe-to-drive codes just update the Faults tile, so nothing distracts the driver. Claude 2026-12-07. */
+    private val alertedCodes = mutableSetOf<String>()
+    private fun alertSeriousNewFaults(diag: JSONObject) {
+        runCatching {
+            val arr = diag.optJSONArray("dtcs") ?: return
+            for (i in 0 until arr.length()) {
+                val code = arr.optString(i).trim().uppercase().take(5)
+                if (code.length != 5 || !alertedCodes.add(code)) continue
+                if (FaultText.severity(code) >= 2) {
+                    CarToast.makeText(carContext, "${FaultText.title(code)}: ${FaultText.verdict(2).lowercase()}", CarToast.LENGTH_LONG).show()
+                }
+            }
+        }
+    }
 
     private val refreshTick = object : Runnable {
         override fun run() {
@@ -646,6 +663,7 @@ class ObdCarDashboardScreen(carContext: CarContext) : Screen(carContext) {
             val hv = runCatching { JSONObject(ObdCaptureService.hvBmsJson) }.getOrElse { JSONObject() }
             val extra = runCatching { JSONObject(ObdCaptureService.extraSensorsJson) }.getOrElse { JSONObject() }
             val diag = runCatching { JSONObject(ObdCaptureService.diagSnapshotJson) }.getOrElse { JSONObject() }
+            alertSeriousNewFaults(diag)
 
             val veh = ObdCaptureService.currentVehicle.ifBlank { "OBD2 Pro Link" }
             val carKey = detectCarKey(ObdCaptureService.currentVin, veh)

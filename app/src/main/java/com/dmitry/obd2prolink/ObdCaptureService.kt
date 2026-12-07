@@ -535,12 +535,18 @@ class ObdCaptureService : Service() {
         runCatching {
             val openIntent = Intent(this, MainActivity::class.java).apply {
                 flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+                putExtra(MainActivity.EXTRA_FAULT_CODES, codes)   // opens the fault card in the app
             }
-            val pi = PendingIntent.getActivity(this, 11, openIntent, PendingIntent.FLAG_IMMUTABLE)
-            val body = "New fault code $codes — full logging resumed for the rest of this drive."
+            val pi = PendingIntent.getActivity(this, 11, openIntent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+            // Plain English (Claude 2026-12-07): "Cylinder 1 misfire" + how urgent, instead of the raw code.
+            val list = codes.split(",").map { it.trim() }.filter { it.isNotEmpty() }
+            val first = list.firstOrNull() ?: codes
+            val worst = list.maxOfOrNull { FaultText.severity(it) } ?: 1
+            val title = if (list.size > 1) "${FaultText.title(first)} + ${list.size - 1} more" else FaultText.title(first)
+            val body = "${FaultText.verdict(worst)}. $vehicleName ($codes). Tap for what it means and likely fixes."
             val notif = NotificationCompat.Builder(this, CHANNEL_ID)
                 .setSmallIcon(android.R.drawable.stat_sys_warning)
-                .setContentTitle("$vehicleName — new fault code")
+                .setContentTitle(title)
                 .setContentText(body)
                 .setStyle(NotificationCompat.BigTextStyle().bigText(body))
                 .setAutoCancel(true)

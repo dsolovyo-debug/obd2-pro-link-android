@@ -55,9 +55,25 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    companion object {
+        const val EXTRA_FAULT_CODES = "fault_codes"
+    }
+
+    /** Codes from a tapped fault notification, handed to the page's fault card. Claude 2026-12-07. */
+    @Volatile private var pendingFaultCodes: String? = null
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        val codes = intent.getStringExtra(EXTRA_FAULT_CODES) ?: return
+        val safe = org.json.JSONObject.quote(codes)
+        webView.evaluateJavascript("window.uxShowFaultCodes && window.uxShowFaultCodes($safe);", null)
+    }
+
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        pendingFaultCodes = intent?.getStringExtra(EXTRA_FAULT_CODES)
         setContentView(R.layout.activity_main)
         db = ObdLocalDb(this)
 
@@ -84,6 +100,16 @@ class MainActivity : AppCompatActivity() {
                     return WebResourceResponse("text/html", "UTF-8", java.io.ByteArrayInputStream(bytes))
                 }
                 return null
+            }
+
+            // Links that leave the app (repair videos, parts searches, mailto) open in the phone's
+            // browser or mail app instead of replacing the app's own screen. Claude 2026-12-07.
+            override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
+                val u = request?.url ?: return false
+                if (u.host == UI_HOST) return false
+                if (u.scheme !in setOf("http", "https", "mailto", "tel")) return true
+                runCatching { startActivity(Intent(Intent.ACTION_VIEW, u).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                return true
             }
         }
         webView.settings.apply {
@@ -262,6 +288,10 @@ class MainActivity : AppCompatActivity() {
     inner class AndroidObdBridge {
         @JavascriptInterface
         fun isNative(): Boolean = true
+
+        /** Fault codes from the notification that opened the app (cleared once read). */
+        @JavascriptInterface
+        fun takePendingFaultCodes(): String { val c = pendingFaultCodes ?: ""; pendingFaultCodes = null; return c }
 
         // ---- Google Play Billing (results arrive via window.__onBilling(event, json)) ----
         private fun billingManager(): BillingManager {

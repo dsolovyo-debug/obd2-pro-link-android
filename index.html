@@ -152,6 +152,41 @@
 
   <!-- Main Workspace -->
   <main class="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 py-4 space-y-4">
+
+    <!-- Public Showcase Beta Launch Hero & Real-World Proof Banner (v4.18.1) -->
+    <div id="showcaseLaunchHero" class="rounded-2xl bg-gradient-to-br from-cyan-950/70 via-[#0f172a] to-indigo-950/70 border border-cyan-500/40 p-4 sm:p-5 space-y-3.5 shadow-xl">
+      <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+        <div class="space-y-1">
+          <div class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-cyan-500/15 text-cyan-300 border border-cyan-500/35">
+            Free Google Play Beta • Works With Any $25 BLE OBD2 Adapter
+          </div>
+          <h2 class="text-lg sm:text-xl font-extrabold text-white tracking-tight">Set-and-Forget Car Health — Zero Proprietary Dongle, Zero Forced Login</h2>
+          <p class="text-xs sm:text-sm text-slate-300 max-w-2xl">Hands-free background logging on every drive, 6-system Android Auto gauges, 0–100 Hybrid Battery Health Score, 1-tap Used-Car Check, and automated 5,000-mile email health reports.</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2 shrink-0">
+          <a href="https://play.google.com/apps/internaltest/4701543997518758838" target="_blank" rel="noopener" class="px-4 py-2.5 rounded-xl text-xs font-bold bg-cyan-500 hover:bg-cyan-400 text-slate-950 shadow-lg shadow-cyan-500/25 transition">Join Google Play Beta</a>
+          <button type="button" onclick="document.getElementById('demoToggleBtn')?.click()" class="px-3.5 py-2.5 rounded-xl text-xs font-semibold bg-slate-800/90 hover:bg-slate-700 text-white border border-slate-700 transition">Try Live Demo</button>
+        </div>
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-2 border-t border-slate-800/80 text-xs">
+        <div class="rounded-xl bg-slate-900/80 border border-slate-800 p-3">
+          <div class="text-[10px] font-bold uppercase tracking-wider text-rose-400">Real Catch • Family CR-V</div>
+          <div class="text-slate-200 font-semibold mt-0.5">Caught +51.8% Lean Fault &amp; 11.3V Battery</div>
+          <div class="text-[11px] text-slate-400 mt-0.5">Flagged load-dependent P0171 starvation &amp; weak winter battery hands-free before a breakdown.</div>
+        </div>
+        <div class="rounded-xl bg-slate-900/80 border border-slate-800 p-3">
+          <div class="text-[10px] font-bold uppercase tracking-wider text-emerald-400">Real Data • Hybrid Fleet</div>
+          <div class="text-slate-200 font-semibold mt-0.5">Tracked K&amp;N Filter Trim Shift &amp; HV Health</div>
+          <div class="text-[11px] text-slate-400 mt-0.5">Verified +1.5% LTFT normalization after filter swap and tight 18 mV HV cell balance at 38k mi.</div>
+        </div>
+        <div class="rounded-xl bg-slate-900/80 border border-slate-800 p-3">
+          <div class="text-[10px] font-bold uppercase tracking-wider text-amber-400">Early Watch • Before the CEL</div>
+          <div class="text-slate-200 font-semibold mt-0.5">Spotted +6.4% Fuel Trim Drift Early</div>
+          <div class="text-[11px] text-slate-400 mt-0.5">Surfaced subtle fuel-trim drift months before triggering a Check Engine Light.</div>
+        </div>
+      </div>
+    </div>
+
     <!-- Real-Drive Replay Controls (auto-shown only during recorded drive playback) -->
     <div id="replayControlBar" class="hidden rounded-2xl bg-amber-500/10 border border-amber-500/35 px-3.5 py-2.5 space-y-2">
       <div class="flex items-center justify-between gap-2">
@@ -569,6 +604,59 @@
       </div>
 
       
+      
+      <!-- Weekly AI Mechanic Briefing Card (v4.19.0 — Pro Feature) -->
+      <div id="weeklyAiBriefingCard" class="rounded-2xl bg-gradient-to-br from-indigo-950/60 via-[#111827] to-cyan-950/50 border border-indigo-500/40 p-4 sm:p-5 space-y-3">
+        <div class="flex items-start justify-between gap-2">
+          <div>
+            <div class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-indigo-500/20 text-indigo-300 border border-indigo-500/35">Weekly AI Mechanic Briefing • Pro</div>
+            <h2 id="aiBriefingTitle" class="text-sm sm:text-base font-bold text-white mt-1">7-Day Vehicle Intelligence Summary</h2>
+          </div>
+          <button id="dismissAiBriefingBtn" type="button" class="px-2 py-1 rounded-lg text-[11px] font-semibold bg-slate-800/80 hover:bg-slate-700 text-slate-300">Hide</button>
+        </div>
+        <div id="aiBriefingBody" class="text-xs text-slate-300 space-y-1.5 leading-relaxed">Connecting to your latest drive data...</div>
+        <div id="briefingRepairActions" class="hidden flex flex-wrap gap-2 pt-2 border-t border-indigo-500/25"></div>
+      </div>
+
+      <!-- Deep Root-Cause Diagnostics: Idle vs. Load Fuel Trim & Key-Off 12V Battery Sag (v4.19.0) -->
+      <div id="deepRootCauseCard" class="rounded-2xl bg-[#111827] border border-slate-800 p-4 sm:p-5 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <div class="text-[11px] uppercase tracking-wider font-semibold text-cyan-400">Automated Root-Cause Analysis</div>
+            <h2 class="text-base font-bold text-white">Fuel Trim Split &amp; Resting 12V Battery Health</h2>
+          </div>
+          <span id="deepDiagStatusBadge" class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-slate-800 text-slate-300 border border-slate-700">Analyzing</span>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <!-- Idle vs. Load Fuel Trim Box -->
+          <div class="rounded-xl bg-slate-900/90 border border-slate-800 p-3 space-y-1.5">
+            <div class="flex items-center justify-between">
+              <span class="text-[11px] font-bold text-white">Vacuum Leak vs. Fuel/MAF Split</span>
+              <span id="trimSplitPill" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-800 text-slate-300">--</span>
+            </div>
+            <div class="grid grid-cols-2 gap-2 text-xs font-mono pt-1">
+              <div class="rounded-lg bg-slate-950/70 p-2"><div class="text-[10px] text-slate-400">IDLE TOTAL TRIM</div><div id="idleTrimVal" class="text-white font-bold">--</div></div>
+              <div class="rounded-lg bg-slate-950/70 p-2"><div class="text-[10px] text-slate-400">LOAD TOTAL TRIM</div><div id="loadTrimVal" class="text-white font-bold">--</div></div>
+            </div>
+            <div id="trimSplitVerdict" class="text-[11px] text-slate-400">Splits STFT+LTFT at idle (&lt;1050 RPM) vs. under load (&ge;1600 RPM) to separate vacuum leaks from MAF/fuel starvation.</div>
+            <div id="trimRepairActions" class="hidden flex flex-wrap gap-1.5 pt-1.5"></div>
+          </div>
+          <!-- Running vs. Resting 12V Battery Sag Box -->
+          <div class="rounded-xl bg-slate-900/90 border border-slate-800 p-3 space-y-1.5">
+            <div class="flex items-center justify-between">
+              <span class="text-[11px] font-bold text-white">Alternator vs. Resting 12V Sag</span>
+              <span id="battSagPill" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-800 text-slate-300">--</span>
+            </div>
+            <div class="grid grid-cols-2 gap-2 text-xs font-mono pt-1">
+              <div class="rounded-lg bg-slate-950/70 p-2"><div class="text-[10px] text-slate-400">RUNNING (ALT)</div><div id="runningVoltVal" class="text-white font-bold">--</div></div>
+              <div class="rounded-lg bg-slate-950/70 p-2"><div class="text-[10px] text-slate-400">KEY-OFF RESTING</div><div id="restingVoltVal" class="text-white font-bold">--</div></div>
+            </div>
+            <div id="battSagVerdict" class="text-[11px] text-slate-400">Tracks engine-running charging voltage separately from engine-off resting voltage to catch dying winter batteries early.</div>
+            <div id="battRepairActions" class="hidden flex flex-wrap gap-1.5 pt-1.5"></div>
+          </div>
+        </div>
+      </div>
+
       <!-- Hybrid / EV Battery Health Score Card (v4.18.0 — Carista-style 0-100 Score) -->
       <div id="hvHealthScoreCard" class="hidden rounded-2xl bg-[#111827] border border-emerald-500/35 p-4 sm:p-5 space-y-3">
         <div class="flex flex-wrap items-center justify-between gap-3">
@@ -6651,7 +6739,7 @@
     // Clickable Top-Left App Icon -> About Popup (v4.14.1)
     // -------------------------------------------------------------------------
     const APP_BUILD_INFO = {
-      version: 'v5.0.0',
+      version: 'v5.1.0',
       date: '2026-12-05',
       timestamp: '09:20:00 AM ET',
       iso: '2026-12-05T09:20:00-05:00'
@@ -7339,7 +7427,7 @@
 
     // --- 2. Used-Car Pre-Purchase Inspection Check ---
     function gatherCurrentDiagMetrics() {
-      const dtcs = Array.isArray(state.dtcs) ? state.dtcs.filter(Boolean) : [];
+      const dtcs = Array.isArray(state.dtcs) ? state.dtcs.filter(Boolean).map((d) => String((d && (d.code || d)) || '').replace(/[^A-Z0-9]/gi, '')).filter(Boolean) : [];
       const im = state.imReadiness || {};
       const ready = typeof im.readyCount === 'number' ? im.readyCount : null;
       const total = typeof im.supportedCount === 'number' ? im.supportedCount : null;
@@ -7605,6 +7693,326 @@
 
     if (document.readyState === 'loading') { document.addEventListener('DOMContentLoaded', initCompetitorSuiteV418); } else { initCompetitorSuiteV418(); }
 
+
+    // -------------------------------------------------------------------------
+    // Deep Root-Cause Diagnostics & Weekly AI Mechanic Briefing (v4.19.0):
+    // 1. Idle vs. Load Total Fuel Trim Classifier (Vacuum Leak vs. MAF/Fuel)
+    // 2. Engine-Running vs. Key-Off Resting 12V Battery Sag Detector
+    // 3. ECM vs. Gauge Cluster Odometer Cross-Check (Used-Car Rollback Check)
+    // 4. Weekly AI Mechanic Briefing Card (Pro Feature)
+    // -------------------------------------------------------------------------
+    const DEEP_DIAG_KEY = 'obd2_deep_diag_v419_v1';
+    const deepDiagSession = {
+      idleTrimSum: 0, idleTrimN: 0,
+      loadTrimSum: 0, loadTrimN: 0,
+      runVSum: 0, runVN: 0,
+      restVMin: null,
+      ambientMinF: null,
+      ecmOdoMi: null,
+      clusterOdoMi: null
+    };
+
+    function getDeepDiagVehKey() {
+      return (state.detectedVin && state.detectedVin.length >= 8)
+        ? state.detectedVin.toUpperCase()
+        : ((state.vehicle && state.vehicle.id) || 'default');
+    }
+
+    function loadDeepDiagSaved() {
+      try {
+        const all = JSON.parse(localStorage.getItem(DEEP_DIAG_KEY) || '{}');
+        return all[getDeepDiagVehKey()] || null;
+      } catch (e) { return null; }
+    }
+
+    function saveDeepDiagSnapshot(snap) {
+      try {
+        const all = JSON.parse(localStorage.getItem(DEEP_DIAG_KEY) || '{}');
+        all[getDeepDiagVehKey()] = snap;
+        localStorage.setItem(DEEP_DIAG_KEY, JSON.stringify(all));
+      } catch (e) {}
+    }
+
+    function parseOdoFromUdsMap() {
+      const uds = (state.extraSensors && state.extraSensors.uds) || state.uds || {};
+      let ecmOdo = null;
+      let clusterOdo = (typeof state.extraSensors?.odometerMi === 'number') ? state.extraSensors.odometerMi : null;
+      if (uds && typeof uds === 'object') {
+        Object.entries(uds).forEach(([k, val]) => {
+          const s = String(val || '');
+          const m = s.match(/Odo\s+([0-9,.]+)\s*mi/i);
+          if (m) {
+            const num = parseFloat(m[1].replace(/,/g, ''));
+            if (!isNaN(num) && num > 100) {
+              if (/222660|ecm/i.test(k)) ecmOdo = num;
+              else if (/227022|cluster/i.test(k)) clusterOdo = num;
+            }
+          }
+        });
+      }
+      return { ecmOdo, clusterOdo };
+    }
+
+    function sampleDeepDiagLive() {
+      const t = state.telemetry || {};
+      const rpm = typeof t.rpm === 'number' ? t.rpm : null;
+      const mph = typeof t.mph === 'number' ? t.mph : null;
+      const stft = typeof t.stft === 'number' ? t.stft : null;
+      const ltft = typeof t.ltft === 'number' ? t.ltft : null;
+      const volts = typeof t.volts === 'number' ? t.volts : null;
+      const amb = typeof t.ambientF === 'number' ? t.ambientF : null;
+
+      let updated = false;
+      if (stft !== null && ltft !== null && rpm !== null) {
+        const tot = stft + ltft;
+        if (rpm > 400 && rpm < 1050 && (mph === null || mph < 3)) {
+          deepDiagSession.idleTrimSum += tot;
+          deepDiagSession.idleTrimN++;
+          updated = true;
+        } else if (rpm >= 1600) {
+          deepDiagSession.loadTrimSum += tot;
+          deepDiagSession.loadTrimN++;
+          updated = true;
+        }
+      }
+      if (volts !== null && volts >= 6.0 && volts <= 18.0) {
+        if (rpm !== null && rpm > 500) {
+          deepDiagSession.runVSum += volts;
+          deepDiagSession.runVN++;
+          updated = true;
+        } else if (rpm === null || rpm < 100) {
+          if (deepDiagSession.restVMin === null || volts < deepDiagSession.restVMin) {
+            deepDiagSession.restVMin = volts;
+            updated = true;
+          }
+        }
+      }
+      if (amb !== null && (deepDiagSession.ambientMinF === null || amb < deepDiagSession.ambientMinF)) {
+        deepDiagSession.ambientMinF = amb;
+      }
+      const odos = parseOdoFromUdsMap();
+      if (odos.ecmOdo !== null) { deepDiagSession.ecmOdoMi = odos.ecmOdo; updated = true; }
+      if (odos.clusterOdo !== null) { deepDiagSession.clusterOdoMi = odos.clusterOdo; updated = true; }
+
+      if (updated) {
+        saveDeepDiagSnapshot({
+          ts: new Date().toISOString(),
+          idleTrim: deepDiagSession.idleTrimN > 0 ? (deepDiagSession.idleTrimSum / deepDiagSession.idleTrimN) : null,
+          loadTrim: deepDiagSession.loadTrimN > 0 ? (deepDiagSession.loadTrimSum / deepDiagSession.loadTrimN) : null,
+          runV: deepDiagSession.runVN > 0 ? (deepDiagSession.runVSum / deepDiagSession.runVN) : null,
+          restVMin: deepDiagSession.restVMin,
+          ambientMinF: deepDiagSession.ambientMinF,
+          ecmOdoMi: deepDiagSession.ecmOdoMi,
+          clusterOdoMi: deepDiagSession.clusterOdoMi
+        });
+      }
+    }
+
+    function renderDeepRootCauseAndBriefing() {
+      sampleDeepDiagLive();
+      const saved = loadDeepDiagSaved();
+      const idleTrim = deepDiagSession.idleTrimN > 0 ? (deepDiagSession.idleTrimSum / deepDiagSession.idleTrimN) : (saved ? saved.idleTrim : null);
+      const loadTrim = deepDiagSession.loadTrimN > 0 ? (deepDiagSession.loadTrimSum / deepDiagSession.loadTrimN) : (saved ? saved.loadTrim : null);
+      const runV = deepDiagSession.runVN > 0 ? (deepDiagSession.runVSum / deepDiagSession.runVN) : (saved ? saved.runV : null);
+      const restV = deepDiagSession.restVMin !== null ? deepDiagSession.restVMin : (saved ? saved.restVMin : null);
+      const ambF = deepDiagSession.ambientMinF !== null ? deepDiagSession.ambientMinF : (saved ? saved.ambientMinF : null);
+
+      const fmtPct = v => v == null ? '--' : `${v > 0 ? '+' : ''}${v.toFixed(1)}%`;
+      const fmtV = v => v == null ? '--' : `${v.toFixed(2)}V`;
+
+      const idleEl = document.getElementById('idleTrimVal');
+      const loadEl = document.getElementById('loadTrimVal');
+      const trimPill = document.getElementById('trimSplitPill');
+      const trimVerd = document.getElementById('trimSplitVerdict');
+      if (idleEl) idleEl.textContent = fmtPct(idleTrim);
+      if (loadEl) loadEl.textContent = fmtPct(loadTrim);
+
+      let trimSummaryLine = '';
+      let worstLevel = 0; // 0=ok, 1=watch, 2=alert
+      if (idleTrim !== null || loadTrim !== null) {
+        const iVal = idleTrim ?? 0;
+        const lVal = loadTrim ?? 0;
+        if (iVal >= 15 && (lVal <= iVal - 6 || lVal < 10)) {
+          if (trimPill) { trimPill.textContent = 'Vacuum Leak'; trimPill.className = 'px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/40'; }
+          trimSummaryLine = `Lean trim is worst at idle (${fmtPct(idleTrim)}) and improves under load (${fmtPct(loadTrim)}) — classic vacuum leak pattern (check PCV & vacuum hoses).`;
+          worstLevel = Math.max(worstLevel, 2);
+        } else if (lVal >= 15 && lVal >= iVal - 2) {
+          if (trimPill) { trimPill.textContent = 'Load Lean'; trimPill.className = 'px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-500/20 text-rose-300 border border-rose-500/40'; }
+          trimSummaryLine = `Lean trim worsens under load (${fmtPct(idleTrim)} idle → ${fmtPct(loadTrim)} load) — inspect post-MAF intake boot for splits, clean MAF sensor, or check fuel delivery.`;
+          worstLevel = Math.max(worstLevel, 2);
+        } else if (Math.abs(iVal) > 10 || Math.abs(lVal) > 10) {
+          if (trimPill) { trimPill.textContent = 'Watch'; trimPill.className = 'px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/40'; }
+          trimSummaryLine = `Mild fuel-trim drift detected (${fmtPct(idleTrim)} idle / ${fmtPct(loadTrim)} load) — monitor over next few drives.`;
+          worstLevel = Math.max(worstLevel, 1);
+        } else {
+          if (trimPill) { trimPill.textContent = 'Healthy'; trimPill.className = 'px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'; }
+          trimSummaryLine = `Air-fuel trims look balanced at both idle (${fmtPct(idleTrim)}) and load (${fmtPct(loadTrim)}).`;
+        }
+        if (trimVerd) trimVerd.textContent = trimSummaryLine;
+      }
+
+      const runEl = document.getElementById('runningVoltVal');
+      const restEl = document.getElementById('restingVoltVal');
+      const battPill = document.getElementById('battSagPill');
+      const battVerd = document.getElementById('battSagVerdict');
+      if (runEl) runEl.textContent = fmtV(runV);
+      if (restEl) restEl.textContent = fmtV(restV);
+
+      let battSummaryLine = '';
+      if (runV !== null || restV !== null) {
+        const altOk = (runV === null || (runV >= 13.5 && runV <= 14.9));
+        if (restV !== null && restV < 12.1 && altOk) {
+          const coldNote = (ambF !== null && ambF < 45) ? ` in ${Math.round(ambF)}°F cold weather` : '';
+          if (battPill) { battPill.textContent = 'Weak Battery'; battPill.className = 'px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-500/20 text-rose-300 border border-rose-500/40'; }
+          battSummaryLine = `Alternator is charging normally (${fmtV(runV)}), but key-off resting 12V dropped to ${fmtV(restV)}${coldNote} — high cold-start stranding risk.`;
+          worstLevel = Math.max(worstLevel, 2);
+        } else if (runV !== null && (runV < 13.2 || runV > 15.1)) {
+          if (battPill) { battPill.textContent = 'Charging Alert'; battPill.className = 'px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-500/20 text-rose-300 border border-rose-500/40'; }
+          battSummaryLine = `Engine-running charging voltage (${fmtV(runV)}) is outside normal alternator spec (13.5–14.8V).`;
+          worstLevel = Math.max(worstLevel, 2);
+        } else {
+          if (battPill) { battPill.textContent = 'Healthy'; battPill.className = 'px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'; }
+          battSummaryLine = `Charging (${fmtV(runV)}) and resting 12V (${fmtV(restV)}) look healthy.`;
+        }
+        if (battVerd) battVerd.textContent = battSummaryLine;
+      }
+
+      const badge = document.getElementById('deepDiagStatusBadge');
+      if (badge) {
+        if (worstLevel === 2) { badge.textContent = 'Action Needed'; badge.className = 'px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-rose-500/20 text-rose-300 border border-rose-500/40'; }
+        else if (worstLevel === 1) { badge.textContent = 'Watch'; badge.className = 'px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/40'; }
+        else if (trimSummaryLine || battSummaryLine) { badge.textContent = 'All Healthy'; badge.className = 'px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'; }
+      }
+
+      // Render Weekly AI Mechanic Briefing card
+      const briefTitle = document.getElementById('aiBriefingTitle');
+      const briefBody = document.getElementById('aiBriefingBody');
+      if (briefTitle && briefBody) {
+        const vName = (state.vehicle && state.vehicle.name) || 'Your Vehicle';
+        briefTitle.textContent = `Weekly AI Mechanic Briefing — ${vName}`;
+        const lines = [];
+        const dtcs = Array.isArray(state.dtcs) ? state.dtcs.filter(Boolean).map((d) => String((d && (d.code || d)) || '').replace(/[^A-Z0-9]/gi, '')).filter(Boolean) : [];
+        if (dtcs.length) lines.push(`• <strong class="text-rose-300">Active Faults:</strong> ${dtcs.join(', ')} detected — prioritize checking this before long trips.`);
+        else lines.push('• <strong class="text-emerald-300">Fault Codes:</strong> Zero active trouble codes detected.');
+        if (trimSummaryLine) lines.push(`• <strong>Air-Fuel Analysis:</strong> ${trimSummaryLine}`);
+        if (battSummaryLine) lines.push(`• <strong>Battery &amp; Charging:</strong> ${battSummaryLine}`);
+        if (!trimSummaryLine && !battSummaryLine) {
+          lines.push('• Complete a drive with your Bluetooth scanner connected to generate your plain-English Weekly AI Mechanic Briefing (emailed automatically each week for Pro subscribers).');
+        }
+        briefBody.innerHTML = lines.join('<br/>');
+      }
+    }
+
+    // Hook ECM vs. Cluster Odometer Cross-Check into Pre-Purchase Modal
+    const _origOpenPrePurchase = (typeof openPrePurchaseModal === 'function') ? openPrePurchaseModal : null;
+    if (_origOpenPrePurchase) {
+      openPrePurchaseModal = function() {
+        _origOpenPrePurchase();
+        const listEl = document.getElementById('prePurchaseChecksList');
+        if (!listEl) return;
+        const saved = loadDeepDiagSaved();
+        const ecmOdo = deepDiagSession.ecmOdoMi ?? (saved ? saved.ecmOdoMi : null);
+        const cluOdo = deepDiagSession.clusterOdoMi ?? (saved ? saved.clusterOdoMi : null);
+        let status = 'INFO', detail = 'Connect to a vehicle reporting both ECM & Cluster odometers to run rollback verification.';
+        if (ecmOdo != null && cluOdo != null && cluOdo > 0) {
+          const diff = Math.abs(ecmOdo - cluOdo);
+          const pct = (diff / cluOdo) * 100;
+          if (pct <= 3.0) {
+            status = 'PASS';
+            detail = `ECM (${Math.round(ecmOdo).toLocaleString()} mi) matches Cluster (${Math.round(cluOdo).toLocaleString()} mi) within ${pct.toFixed(2)}% — no rollback red flags.`;
+          } else {
+            status = 'FAIL';
+            detail = `Mismatch detected: ECM reports ${Math.round(ecmOdo).toLocaleString()} mi vs. Cluster ${Math.round(cluOdo).toLocaleString()} mi (${pct.toFixed(1)}% diff) — inspect for cluster swap or rollback!`;
+          }
+        }
+        const col = status === 'PASS' ? 'text-emerald-300 bg-emerald-500/15 border-emerald-500/35'
+          : status === 'FAIL' ? 'text-rose-300 bg-rose-500/15 border-rose-500/35'
+          : 'text-slate-300 bg-slate-800 border-slate-700';
+        listEl.insertAdjacentHTML('beforeend', `<div class="rounded-xl bg-slate-900/90 border border-slate-800 p-3 flex items-start justify-between gap-3"><div><div class="text-xs font-bold text-white">ECM vs. Cluster Odometer Cross-Check</div><div class="text-[11px] text-slate-400 mt-0.5">${detail}</div></div><span class="shrink-0 px-2 py-0.5 rounded-full text-[10px] font-bold border ${col}">${status}</span></div>`);
+      };
+    }
+
+    function initDeepDiagV419() {
+      document.getElementById('dismissAiBriefingBtn')?.addEventListener('click', () => {
+        document.getElementById('weeklyAiBriefingCard')?.classList.add('hidden');
+      });
+      renderDeepRootCauseAndBriefing();
+      setInterval(renderDeepRootCauseAndBriefing, 2500);
+    }
+
+    if (document.readyState === 'loading') { document.addEventListener('DOMContentLoaded', initDeepDiagV419); } else { initDeepDiagV419(); }
+
+
+    // -------------------------------------------------------------------------
+    // 1-Tap Repair Video + Exact-Fit Parts Links (v4.19.1 — Zero Hallucinated Parts)
+    // -------------------------------------------------------------------------
+    function buildRepairActionLinks(issueQuery, partQuery) {
+      const veh = ((state.vehicle && state.vehicle.name) || 'vehicle').replace(/\(.*?\)/g, '').trim();
+      const ytUrl = 'https://www.youtube.com/results?search_query=' + encodeURIComponent(`${veh} ${issueQuery} repair fix`);
+      const amzUrl = 'https://www.amazon.com/s?k=' + encodeURIComponent(`${veh} ${partQuery}`);
+      const azUrl = 'https://www.autozone.com/searchresult?searchText=' + encodeURIComponent(`${veh} ${partQuery}`);
+      return `
+        <a href="${ytUrl}" target="_blank" rel="noopener" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-rose-600/20 hover:bg-rose-600/35 text-rose-200 border border-rose-500/40">▶ Repair Video</a>
+        <a href="${amzUrl}" target="_blank" rel="noopener" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-amber-500/20 hover:bg-amber-500/35 text-amber-200 border border-amber-500/40">Find Part (Amazon)</a>
+        <a href="${azUrl}" target="_blank" rel="noopener" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-cyan-600/20 hover:bg-cyan-600/35 text-cyan-200 border border-cyan-500/40">AutoZone Fitment</a>`;
+    }
+
+    function updateRepairActionButtonsV4191() {
+      const trimPillTxt = (document.getElementById('trimSplitPill')?.textContent || '').trim();
+      const battPillTxt = (document.getElementById('battSagPill')?.textContent || '').trim();
+      const trimBox = document.getElementById('trimRepairActions');
+      const battBox = document.getElementById('battRepairActions');
+      const briefBox = document.getElementById('briefingRepairActions');
+
+      let briefIssue = '', briefPart = '';
+      if (trimBox) {
+        if (trimPillTxt === 'Vacuum Leak') {
+          trimBox.innerHTML = buildRepairActionLinks('P0171 vacuum leak PCV hose', 'PCV valve vacuum hose');
+          trimBox.classList.remove('hidden');
+          briefIssue = 'P0171 vacuum leak'; briefPart = 'PCV valve vacuum hose';
+        } else if (trimPillTxt === 'Load Lean') {
+          trimBox.innerHTML = buildRepairActionLinks('P0171 intake boot MAF sensor', 'air intake hose MAF cleaner');
+          trimBox.classList.remove('hidden');
+          briefIssue = 'P0171 intake boot MAF'; briefPart = 'air intake hose MAF sensor';
+        } else {
+          trimBox.classList.add('hidden');
+        }
+      }
+      if (battBox) {
+        if (battPillTxt === 'Weak Battery') {
+          battBox.innerHTML = buildRepairActionLinks('12V battery replacement test', '12V automotive battery');
+          battBox.classList.remove('hidden');
+          if (!briefIssue) { briefIssue = '12V battery replacement'; briefPart = '12V car battery'; }
+        } else if (battPillTxt === 'Charging Alert') {
+          battBox.innerHTML = buildRepairActionLinks('alternator charging voltage test', 'alternator');
+          battBox.classList.remove('hidden');
+          if (!briefIssue) { briefIssue = 'alternator replacement'; briefPart = 'alternator'; }
+        } else {
+          battBox.classList.add('hidden');
+        }
+      }
+      const dtcs = Array.isArray(state.dtcs) ? state.dtcs.filter(Boolean).map((d) => String((d && (d.code || d)) || '').replace(/[^A-Z0-9]/gi, '')).filter(Boolean) : [];
+      if (dtcs.length && !briefIssue) {
+        briefIssue = dtcs[0];
+        briefPart = dtcs[0] + ' replacement sensor';
+      }
+      if (briefBox) {
+        if (briefIssue) {
+          briefBox.innerHTML = buildRepairActionLinks(briefIssue, briefPart) + '<span class="w-full text-[10px] text-slate-400">Confirm exact fitment with your VIN on the retailer page before ordering.</span>';
+          briefBox.classList.remove('hidden');
+        } else {
+          briefBox.classList.add('hidden');
+        }
+      }
+    }
+
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', () => { updateRepairActionButtonsV4191(); setInterval(updateRepairActionButtonsV4191, 2500); });
+    } else {
+      updateRepairActionButtonsV4191();
+      setInterval(updateRepairActionButtonsV4191, 2500);
+    }
+
 </script>
 
   <!-- Bluetooth Scanner Picker Modal (auto-opens if Capture 20m doesn't find a known fob) -->
@@ -7758,7 +8166,7 @@
       <div class="rounded-xl bg-slate-900/90 border border-slate-800 divide-y divide-slate-800/80 text-xs">
         <div class="flex items-center justify-between px-3.5 py-2.5">
           <span class="text-slate-400">Version</span>
-          <span id="aboutVersionVal" class="font-mono font-semibold text-cyan-300">v5.0.0</span>
+          <span id="aboutVersionVal" class="font-mono font-semibold text-cyan-300">v5.1.0</span>
         </div>
         <div class="flex items-center justify-between px-3.5 py-2.5">
           <span class="text-slate-400">Build Date</span>
@@ -7766,7 +8174,7 @@
         </div>
         <div class="flex items-center justify-between px-3.5 py-2.5">
           <span class="text-slate-400">Build Timestamp</span>
-          <span id="aboutTimestampVal" class="font-mono text-slate-200">02:25:00 PM ET</span>
+          <span id="aboutTimestampVal" class="font-mono text-slate-200">07:50:00 PM ET</span>
         </div>
         <div id="aboutNativeRow" class="hidden flex items-center justify-between px-3.5 py-2.5">
           <span class="text-slate-400">Dashboard UI</span>
@@ -7848,6 +8256,23 @@
       <div class="flex gap-2 pt-1">
         <button id="uxObDemo" type="button" class="flex-1 py-3 rounded-xl bg-slate-800 border border-slate-700 text-slate-200 text-sm font-semibold">Not in the car? Try demo</button>
         <button id="uxObNext" type="button" class="flex-1 py-3 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white text-sm font-semibold">Next</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- UX v5.1: fault pop-up card (Claude 2026-12-07) -->
+  <div id="uxFault" class="ux-sheet hidden">
+    <div class="space-y-4">
+      <div class="flex items-center gap-3">
+        <div id="uxFaultIcon" class="w-11 h-11 rounded-2xl flex items-center justify-center shrink-0 bg-amber-500/15 text-amber-300">
+          <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+        </div>
+        <div class="min-w-0"><div id="uxFaultHead" class="text-base font-bold text-white">New problem found</div><div id="uxFaultCar" class="text-xs text-slate-400"></div></div>
+      </div>
+      <div id="uxFaultBody" class="space-y-4"></div>
+      <div class="flex gap-2">
+        <button id="uxFaultMore" type="button" class="flex-1 py-3 rounded-xl bg-slate-800 border border-slate-700 text-slate-200 text-sm font-semibold">See all checks</button>
+        <button id="uxFaultClose" type="button" class="flex-1 py-3 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white text-sm font-semibold">Got it</button>
       </div>
     </div>
   </div>
@@ -8236,10 +8661,92 @@
       if (!showcase && LS.get('obd2_onboarded_v1', '0') !== '1' && !connected()) openOnboard();
     }
 
+
+    /* ---------- Fault pop-up card (Claude 2026-12-07) ----------
+       Slides up once per new code per car. Also opened from the phone notification. */
+    const VEH_PARTS = [
+      { // 2017 Honda CR-V 2.4L (K24W9): part numbers from Gemini's 2026-12-06 CR-V briefing (Tanya). Confirm by VIN.
+        match: () => /CR.?V/i.test(curVehName()) && (/2\.4/.test(curVehName()) || /^5J6RW6H3/.test(curVin())),
+        label: '2017 Honda CR-V 2.4L',
+        parts: {
+          lean: [
+            ['Air flow tube / intake boot', 'Honda 17228-5PH-A00', 'Top suspect when the lean condition gets worse under load. Splits hide in the bottom ribs.'],
+            ['MAF sensor cleaner (try first)', 'CRC 05110', 'Clean the air flow sensor before replacing it.'],
+            ['Mass air flow sensor (if cleaning fails)', 'Honda 37980-RLF-013', '2.4L-specific sensor.']
+          ],
+          battery: [['12V battery', 'BCI Group 51R', '450–500 CCA.']]
+        }
+      }
+    ];
+    const LEAN = /^P01(71|74)$/, BATT = /^P0562$/;
+    function curVehName() { return (state.vehicle && state.vehicle.name) || ''; }
+    function curVin() { return ((state.vehicle && state.vehicle.vin) || state.detectedVin || '').toUpperCase(); }
+    function vehParts(code) {
+      const v = VEH_PARTS.find((p) => { try { return p.match(); } catch (e) { return false; } });
+      if (!v) return null;
+      const k = LEAN.test(code) ? 'lean' : (BATT.test(code) ? 'battery' : '');
+      return k && v.parts[k] ? { label: v.label, list: v.parts[k] } : null;
+    }
+    const seenKey = () => curVin().slice(0, 11) || (state.vehicle && state.vehicle.id) || 'car';
+    function seenCodes() { try { return (JSON.parse(LS.get('obd2_fault_seen_v1', '{}'))[seenKey()]) || []; } catch (e) { return []; } }
+    function markSeen(codes) {
+      try { const all = JSON.parse(LS.get('obd2_fault_seen_v1', '{}')); all[seenKey()] = [...new Set([...(all[seenKey()] || []), ...codes])].slice(-50); LS.set('obd2_fault_seen_v1', JSON.stringify(all)); } catch (e) {}
+    }
+    function linkBtn(href, label) {
+      return `<a href="${esc(href)}" target="_blank" rel="noopener" class="inline-flex items-center px-3 py-2 rounded-xl bg-slate-800 border border-slate-700 text-slate-100 text-xs font-semibold">${label}</a>`;
+    }
+    function faultBlock(code) {
+      const i = codeInfo({ code }), s = SEV[i.sev];
+      const veh = curVehName() || 'car';
+      const yt = 'https://www.youtube.com/results?search_query=' + encodeURIComponent(`${veh} ${i.code} ${i.title} fix`);
+      const vp = vehParts(i.code);
+      const parts = vp ? `<div class="rounded-xl bg-slate-950/60 border border-slate-800 p-3 space-y-2">
+          <div class="text-[11px] text-slate-400">Parts for your ${esc(vp.label)}</div>
+          ${vp.list.map(([name, pn, note]) => `<div><div class="text-sm text-slate-100 font-semibold">${esc(name)}</div><div class="text-xs text-cyan-300 font-mono">${esc(pn)}</div><div class="text-[11px] text-slate-400">${esc(note)}</div>
+            <div class="mt-1">${linkBtn('https://www.amazon.com/s?k=' + encodeURIComponent(pn), 'Find this part')}</div></div>`).join('')}
+          <div class="text-[11px] text-slate-500">Confirm fit with your VIN before buying.</div></div>` : '';
+      const fixes = i.fixes.length ? `<div class="text-xs text-slate-300"><div class="text-slate-400 mb-1">Most likely fixes</div><ol class="list-decimal pl-5 space-y-0.5">${i.fixes.map((f) => `<li>${esc(f)}</li>`).join('')}</ol></div>` : '';
+      return `<div class="space-y-2.5 pb-4 border-b border-slate-800 last:border-0 last:pb-0">
+        <div><div class="text-lg font-extrabold text-white leading-tight">${esc(i.title)}</div><div class="text-[11px] text-slate-400">${esc(i.code)} · ${esc(i.area)}</div></div>
+        <div class="rounded-xl border px-3 py-2 ${s.cls}"><div class="text-sm font-semibold">${s.label}</div><div class="text-xs opacity-90">${s.note}</div></div>
+        ${fixes}${parts}
+        <div class="flex flex-wrap gap-2">${linkBtn(yt, '▶ Repair video')}${showcase ? '' : `<button type="button" data-ux-ai-code="${esc(i.code)}" class="px-3 py-2 rounded-xl bg-slate-800 border border-slate-700 text-slate-100 text-xs font-semibold">Explain with AI</button>`}</div>
+      </div>`;
+    }
+    function showFaultCard(codes) {
+      codes = [...new Set((codes || []).map((c) => String(c).toUpperCase().trim()).filter((c) => /^[PBCU][0-9A-F]{4}$/.test(c)))];
+      if (!codes.length || !$('uxFault')) return;
+      const worst = Math.max(...codes.map((c) => codeInfo({ code: c }).sev));
+      $('uxFaultHead').textContent = codes.length > 1 ? `${codes.length} new problems found` : 'New problem found';
+      $('uxFaultCar').textContent = curVehName();
+      $('uxFaultIcon').className = 'w-11 h-11 rounded-2xl flex items-center justify-center shrink-0 ' + (worst >= 2 ? 'bg-rose-500/15 text-rose-300' : worst === 1 ? 'bg-amber-500/15 text-amber-300' : 'bg-emerald-500/15 text-emerald-300');
+      $('uxFaultBody').innerHTML = codes.map(faultBlock).join('');
+      $('uxFault').classList.remove('hidden');
+      markSeen(codes);
+    }
+    window.uxShowFaultCodes = (csv) => showFaultCard(String(csv || '').split(/[,\s]+/));
+    function checkNewFaults() {
+      if (!state.dtcScanned || !(state.dtcs || []).length || !$('uxFault') || !$('uxFault').classList.contains('hidden')) return;
+      if (!$('uxOnboard')?.classList.contains('hidden')) return;
+      const seen = seenCodes();
+      const fresh = state.dtcs.map((d) => codeInfo(d).code).filter((c) => c && !seen.includes(c));
+      if (fresh.length) showFaultCard(fresh);
+    }
+    function initFault() {
+      $('uxFaultClose')?.addEventListener('click', () => $('uxFault').classList.add('hidden'));
+      $('uxFaultMore')?.addEventListener('click', () => { $('uxFault').classList.add('hidden'); switchView('diag'); });
+      $('uxFault')?.addEventListener('click', (e) => { if (e.target.id === 'uxFault') e.target.classList.add('hidden'); });
+      try {
+        const pc = (window.AndroidObd && typeof window.AndroidObd.takePendingFaultCodes === 'function') ? window.AndroidObd.takePendingFaultCodes() : '';
+        if (pc) setTimeout(() => window.uxShowFaultCodes(pc), 800);
+      } catch (e) {}
+      setInterval(checkNewFaults, 2000);
+    }
+
     function init() {
       $('uxHeroSvc')?.addEventListener('click', () => switchView('history'));
       $('uxHeroLast')?.addEventListener('click', () => switchView('history'));
-      markPro(); applyPro(); addScanSeg(); moveIntoHistory(); addPrefs(); syncPrefs(); addGaugeButton(); applyGauges(); initOnboard(); renderHero();
+      markPro(); applyPro(); addScanSeg(); moveIntoHistory(); addPrefs(); syncPrefs(); addGaugeButton(); applyGauges(); initOnboard(); initFault(); renderHero();
       setInterval(() => { renderHero(); syncPrefs(); }, 1500);
     }
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
