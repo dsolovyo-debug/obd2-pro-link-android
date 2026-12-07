@@ -12,39 +12,43 @@
     ul { padding-left: 20px; }
     li { margin-bottom: 8px; }
     .card { background: #111827; border: 1px solid #1e293b; border-radius: 12px; padding: 20px; margin-top: 16px; }
+    code { color: #7dd3fc; }
   </style>
 </head>
 <body>
   <h1>OBD2 Pro Link — Privacy Policy</h1>
-  <div class="meta">Effective Date: December 4, 2026 &nbsp;•&nbsp; Package: <code>com.dmitry.obd2prolink</code></div>
+  <div class="meta">Effective Date: December 7, 2026 &nbsp;&bull;&nbsp; Package: <code>com.dmitry.obd2prolink</code></div>
 
   <div class="card">
-    <strong>Summary:</strong> OBD2 Pro Link is a private automotive diagnostics tool. It does not display ads, does not include third-party analytics or tracking SDKs, and never sells your data or shares it with advertisers or data brokers.
+    <strong>Summary:</strong> OBD2 Pro Link is an automotive diagnostics app. It shows no ads, includes no third-party advertising or cross-app tracking SDKs, never collects GPS location, and never sells your data. Anonymous diagnostic sharing and email health reports are strictly opt-in (off by default).
   </div>
 
   <h2>1. Data Collected &amp; How It Is Used</h2>
   <ul>
-    <li><strong>Vehicle Diagnostics &amp; VIN:</strong> When connected to an OBD-II Bluetooth adapter, the app reads vehicle telemetry (such as RPM, speed, temperatures, fuel trims, battery metrics, fault codes) and the Vehicle Identification Number (VIN) solely to display live diagnostics and maintain vehicle health logs.</li>
-    <li><strong>Optional Cloud Sync:</strong> If Cloud Sync is enabled in app settings, vehicle logs (telemetry, fault codes, VIN and the time of each reading) are uploaded over HTTPS to the Google Drive logging endpoint configured in the app. By default this is the developer's private Google Drive, used to maintain the vehicles of the family members who test the app; the endpoint can be changed in settings. Cloud Sync can be turned off at any time to keep all logs only on the device.</li>
-    <li><strong>Optional Email Health Reports:</strong> If you turn on Automated Email Reports in the app, the email address and name you enter are sent with your vehicle logs to the configured Google Drive logging endpoint and stored with each linked vehicle's health summary. That endpoint uses Google's Gmail service to send monthly digests, 5,000-mile health reports and post-drive fault alerts to that address. Reports are only sent to addresses the logging endpoint's owner has approved. You can turn reports off or clear your email in the app at any time.</li>
-    <li><strong>App interface and libraries:</strong> The dashboard downloads interface updates from GitHub and loads fonts and code libraries from public content servers (Google Fonts, jsDelivr, unpkg and the Tailwind CSS CDN). Like any website, these servers receive standard request information such as your IP address. No vehicle data is sent to them.</li>
-    <li><strong>VIN Lookup:</strong> When identifying an unfamiliar vehicle, the app may query the public NHTSA vPIC API with the VIN to retrieve year, make, and model specifications.</li>
+    <li><strong>On-Device Vehicle Diagnostics &amp; VIN:</strong> When connected to an OBD-II Bluetooth adapter, the app reads vehicle telemetry (RPM, speed, temperatures, fuel trims, battery metrics, fault codes) and the Vehicle Identification Number (VIN) to display live diagnostics and keep local health logs on your phone.</li>
+    <li><strong>Opt-In Anonymous Car Data Sharing (Off by Default):</strong> Only if you explicitly turn on <em>Share anonymous car data</em> in Setup or Settings &rarr; Preferences, the app uploads one summary per drive over HTTPS to our Supabase backend to improve fault detection and model support. Each upload contains a random app-generated install ID (UUID), the first 11 characters of the VIN (year/make/model/plant — never the unique 6-digit vehicle serial number), vehicle make/model/year, odometer rounded to 1,000-mile bands, per-signal min/max/average ranges, supported PID flags, and diagnostic trouble codes. No GPS location, name, email, or raw drive trace is included.</li>
+    <li><strong>Optional Automated Email Health Reports (Off by Default):</strong> If you enter your email address in Settings and confirm it via our double opt-in link, your email address and optional greeting name are stored in our Supabase database tied to your install ID and used via our email delivery provider (Resend) to send monthly vehicle digests, 5,000-mile reports, and post-drive fault alerts. Every email includes a one-tap unsubscribe link.</li>
+    <li><strong>Optional Ask AI Assistant:</strong> If you use <em>Ask AI</em>, the question you type and a snapshot of your current vehicle readings (with identifying fields removed) are sent over HTTPS through our Supabase backend to the Google Gemini API to generate an answer. Your question text is <strong>not</strong> stored on our servers; we store only per-install usage counts and token totals to enforce daily/monthly plan limits.</li>
+    <li><strong>In-App Purchases &amp; Subscriptions:</strong> Optional Pro and AI Add-on purchases are processed by Google Play Billing. We verify purchase tokens server-side with the Google Play Developer API and store your purchase entitlement status in Supabase tied to your install ID. We never see or store your payment card details.</li>
+    <li><strong>VIN Specification Lookup:</strong> When identifying an unfamiliar vehicle, the app may query the public U.S. NHTSA vPIC API with the VIN to retrieve year, make, model, and engine specifications.</li>
+    <li><strong>Interface Libraries &amp; Optional Owner Drive Sync:</strong> Google Play builds run only the bundled, reviewed app interface (no remote UI downloads). The dashboard loads fonts and standard UI libraries from public CDNs (Google Fonts, Tailwind CSS CDN, jsDelivr, unpkg), which receive standard HTTP request headers such as your IP address; no vehicle data is sent to them. Legacy Google Drive log sync is turned off by default for all new installs.</li>
   </ul>
 
   <h2>2. Device Permissions</h2>
   <ul>
-    <li><strong>Bluetooth / Nearby Devices:</strong> Used exclusively to discover and communicate with your OBD-II Bluetooth scanner.</li>
-    <li><strong>Location (Android 8–11 Only):</strong> Requested on older Android versions solely because Android requires Location permission to scan for Bluetooth Low Energy (BLE) devices. OBD2 Pro Link does <strong>not</strong> collect, store, or transmit your GPS location.</li>
-    <li><strong>Notifications:</strong> Used to display the active drive-capture status and end-of-drive health summary.</li>
+    <li><strong>Bluetooth / Nearby Devices:</strong> Used exclusively to discover and communicate with your OBD-II Bluetooth adapter.</li>
+    <li><strong>Location (Android 8&ndash;11 Only):</strong> Requested on older Android versions solely because Android requires Location permission to scan for Bluetooth Low Energy (BLE) devices. OBD2 Pro Link does <strong>not</strong> collect, store, or transmit your GPS location.</li>
+    <li><strong>Notifications:</strong> Used to display active drive-capture status, fault-code alerts, and end-of-drive health summaries.</li>
   </ul>
 
   <h2>3. Data Sharing, Retention &amp; Deletion</h2>
   <ul>
-    <li><strong>No Third-Party Sharing:</strong> Data is never sold, rented, or shared with advertisers or data brokers.</li>
-    <li><strong>User Control &amp; Deletion:</strong> Local data can be removed at any time by clearing the app's storage in Android settings or by uninstalling the app. Logs synced to Google Drive are kept in the Drive folder of the configured endpoint. If your logs or email address were synced to the developer's Drive, email the address below to have them deleted.</li>
+    <li><strong>Service Providers Only:</strong> Data is never sold, rented, or shared with advertisers or data brokers. We use Supabase (database and serverless functions), Google Gemini API (only when you tap Ask AI), Resend (only if you opt into email health reports), and Google Play (billing verification).</li>
+    <li><strong>In-App Deletion:</strong> You can turn off <em>Share anonymous car data</em> at any time and tap <strong>Delete my shared data</strong> in Settings &rarr; Preferences. This immediately deletes your install record, vehicles, drive summaries, health reports, and email report preferences from our Supabase database.</li>
+    <li><strong>Local &amp; Email Deletion:</strong> Local device data can be removed by clearing app storage in Android settings or uninstalling the app. You can also request deletion by emailing the contact below.</li>
   </ul>
 
   <h2>4. Contact</h2>
-  <p>For questions or data deletion requests, contact the developer at <strong>dsolovyo@gmail.com</strong>.</p>
+  <p>For privacy questions or data deletion requests, contact the developer at <strong>dsolovyo@gmail.com</strong>.</p>
 </body>
 </html>

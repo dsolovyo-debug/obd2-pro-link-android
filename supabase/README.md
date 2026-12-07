@@ -1,22 +1,38 @@
-# Telemetry backend (Supabase)
+# Telemetry & Email Reports Backend (Supabase)
 
-Anonymous, opt-in vehicle data used to improve the app. Family email reports stay in the
-Drive logger (`server/drive_logger.gs`); this database holds no names, emails or GPS.
+Anonymous, opt-in vehicle telemetry, automated email health reports, Ask AI, and Play billing
+entitlements for OBD2 Pro Link. No GPS or full VINs are ever stored.
 
 ## What's here
 - `migrations/20261205000000_telemetry_schema.sql`: tables for installs, vehicles (VIN cut to
   11 characters), drive sessions, per-signal stats, supported signals and fault codes. RLS on,
   no public policies.
-- `functions/ingest`: the only write path. Checks consent, strips identifying fields,
-  rate-limits each install.
-- `functions/delete-my-data`: deletes everything for one install.
+- `migrations/20261207000000_email_reports.sql`: `email_report_prefs` table for double opt-in
+  automated email health reports (monthly digest, 5,000-mile reports, post-drive alerts).
+- `functions/ingest`: the only write path for drive summaries. Checks consent, strips identifying
+  fields, rate-limits each install, and triggers post-drive / 5k-mile alert emails via Resend if
+  configured and verified.
+- `functions/email-reports`: double opt-in confirmation (`GET ?action=verify`), unsubscribe
+  (`GET ?action=unsubscribe`), save/test endpoints (`POST`), and scheduled monthly digest
+  (`POST { action: "monthly_digest" }` with `x-cron-key`).
+- `functions/fleet-readonly`: dedicated GET-only read-only analyst endpoint protected by
+  `READONLY_ANALYST_KEY` (`x-readonly-key` header). Strips all PII (no `install_id`, `email`,
+  `owner_name`, full VIN, or billing fields).
+- `functions/delete-my-data`: deletes everything for one install (including `email_report_prefs`).
 
 ## Live project (set up 2026-12-05)
 - Project `obd2-telemetry` (ref `clckvuwcxfotwgmcvxfh`), org "OBD2 Pro Link", free plan.
-- Functions: `https://clckvuwcxfotwgmcvxfh.supabase.co/functions/v1/ingest` and `/delete-my-data`,
+- Functions: `https://clckvuwcxfotwgmcvxfh.supabase.co/functions/v1/<name>`,
   legacy JWT check off (they validate input themselves); called with the publishable key.
-- All three migrations applied; functions live: ingest, delete-my-data, my-reports, admin-lookup.
-- admin-lookup stays locked (503) until Dmitry sets the ADMIN_KEY secret (Edge Functions -> Secrets).
+- Functions to deploy / keep live: `ingest`, `delete-my-data`, `my-reports`, `admin-lookup`,
+  `ask-ai`, `billing`, `dtc-stats`, `email-reports`, `fleet-readonly`.
+- Required secrets in Supabase -> Project Settings -> Edge Functions -> Secrets:
+  - `ADMIN_KEY` (>=16 chars): unlocks `admin-lookup`
+  - `READONLY_ANALYST_KEY` (>=16 chars): unlocks `fleet-readonly` (`GET` + `x-readonly-key`)
+  - `RESEND_API_KEY`: enables outbound email delivery in `email-reports` and `ingest` alerts
+  - `EMAIL_SIGNING_SECRET` (>=16 chars): HMAC-SHA256 signing key for verify/unsubscribe links
+  - `EMAIL_FROM` (optional): sender identity (default `OBD2 Pro Link <reports@obd2prolink.com>`)
+  - `EMAIL_CRON_KEY` (optional): secret header `x-cron-key` for monthly digest cron (falls back to `ADMIN_KEY`)
 - Dashboard gotcha: "Deploy updates" opens a confirm dialog; without confirming, the old code stays live.
 - Earlier test: End-to-end tested: consent refused without a version, VIN cut to 11,
   GPS stat dropped, bad DTC dropped, public key can't read tables, delete removes everything.

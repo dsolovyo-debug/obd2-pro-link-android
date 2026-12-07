@@ -946,17 +946,23 @@
           <div id="emailReportsStatus" class="text-[11px] text-slate-400">Enter your email once to link all vehicles registered on this phone.</div>
         </div>
 
-        <!-- Android Auto Driving Display Customizer (v4.10.0) -->
-        <div class="rounded-2xl bg-[#111827] border border-slate-800 p-4 sm:p-5 space-y-3">
+        <!-- Android Auto Driving Display Customizer (v5.4.0: collapsed behind Customize) -->
+        <div class="rounded-2xl bg-[#111827] border border-slate-800 p-4 sm:p-5 space-y-2.5">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h2 class="text-sm font-bold text-white">Android Auto Driving Display</h2>
-              <p class="text-xs text-slate-400">Pick up to 6 live gauge tiles per vehicle for your car screen (or use Smart Auto Preset)</p>
+              <p class="text-xs text-slate-400">Smart Auto Preset picks the right gauges for each car automatically.</p>
             </div>
-            <button id="aaPresetResetBtn" type="button" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-cyan-600/20 hover:bg-cyan-600/35 text-cyan-200 border border-cyan-500/40">Smart Auto Preset</button>
+            <button id="aaCustomizeToggleBtn" type="button" class="px-2.5 py-1 rounded-lg text-xs font-semibold text-cyan-300 hover:text-cyan-200 underline underline-offset-2">Customize</button>
           </div>
-          <div id="aaParamsGrid" class="grid grid-cols-2 sm:grid-cols-3 gap-2 text-xs"></div>
           <div id="aaParamsStatus" class="text-[11px] text-slate-400">Active: Smart Auto Preset (Hybrid HV/Temps/12V/RPM on Elantra; Temps/Trims/12V/RPM on gas vehicles)</div>
+          <div id="aaParamsPanel" class="hidden space-y-2.5 pt-2.5 border-t border-slate-800/80">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <span class="text-[11px] text-slate-400">Pick up to 6 live gauge tiles for the selected car:</span>
+              <button id="aaPresetResetBtn" type="button" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-cyan-600/20 hover:bg-cyan-600/35 text-cyan-200 border border-cyan-500/40">Reset to Smart Auto Preset</button>
+            </div>
+            <div id="aaParamsGrid" class="grid grid-cols-2 sm:grid-cols-3 gap-2 text-xs"></div>
+          </div>
         </div>
 
         <!-- Advanced / One-Time Setup Drawer (Tucked out of sight) -->
@@ -1068,25 +1074,28 @@
           <div id="serviceTrackerList" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs"></div>
         </div>
 
-        <form id="vehicleSpecsForm" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5 pt-2 border-t border-slate-800">
-          <div><label for="specName" class="block text-xs text-slate-400 mb-1">Vehicle Name</label><input id="specName" type="text" class="w-full rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-sm text-white" /></div>
-          <div><label for="specWeight" class="block text-xs text-slate-400 mb-1">Curb Weight (lbs)</label><input id="specWeight" type="number" min="1000" max="12000" step="10" class="w-full rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-sm font-mono text-white" /></div>
-          <div><label for="specLoss" class="block text-xs text-slate-400 mb-1">Drivetrain Loss (%)</label><input id="specLoss" type="number" min="5" max="35" step="1" class="w-full rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-sm font-mono text-white" /></div>
-          <div><label for="specRedline" class="block text-xs text-slate-400 mb-1">Redline (RPM)</label><input id="specRedline" type="number" min="4000" max="10000" step="100" class="w-full rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-sm font-mono text-white" /></div>
-          <div><label for="specDisp" class="block text-xs text-slate-400 mb-1">Displacement (L)</label><input id="specDisp" type="number" min="0.6" max="8.0" step="0.1" class="w-full rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-sm font-mono text-white" /></div>
-          <div>
-            <label for="specFuel" class="block text-xs text-slate-400 mb-1">Powertrain / Fuel</label>
-            <select id="specFuel" class="w-full rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-sm text-white">
-              <option value="Gasoline Hybrid">Gasoline Hybrid</option>
-              <option value="Gasoline">Gasoline</option>
-              <option value="Diesel">Diesel</option>
-              <option value="E85">E85</option>
-            </select>
-          </div>
-          <div class="sm:col-span-2 lg:col-span-3 flex justify-end">
-            <button type="submit" class="px-5 py-2 rounded-xl text-xs font-semibold bg-cyan-600 hover:bg-cyan-500 text-white">Save Vehicle Specs</button>
-          </div>
-        </form>
+        <details id="dynoSpecsDetails" class="rounded-xl bg-slate-900/50 border border-slate-800 p-3.5">
+          <summary class="text-xs font-semibold text-slate-300 cursor-pointer select-none">Dyno calibration for selected car</summary>
+          <form id="vehicleSpecsForm" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5 pt-3 mt-2 border-t border-slate-800">
+            <div><label for="specName" class="block text-xs text-slate-400 mb-1">Selected Vehicle (pick above in My cars)</label><input id="specName" type="text" readonly class="w-full rounded-xl bg-slate-950/70 border border-slate-800 px-3 py-2 text-sm text-slate-400 cursor-not-allowed" /></div>
+            <div><label for="specWeight" class="block text-xs text-slate-400 mb-1">Curb Weight (lbs)</label><input id="specWeight" type="number" min="1000" max="12000" step="10" class="w-full rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-sm font-mono text-white" /></div>
+            <div><label for="specLoss" class="block text-xs text-slate-400 mb-1">Drivetrain Loss (%)</label><input id="specLoss" type="number" min="5" max="35" step="1" class="w-full rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-sm font-mono text-white" /></div>
+            <div><label for="specRedline" class="block text-xs text-slate-400 mb-1">Redline (RPM)</label><input id="specRedline" type="number" min="4000" max="10000" step="100" class="w-full rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-sm font-mono text-white" /></div>
+            <div><label for="specDisp" class="block text-xs text-slate-400 mb-1">Displacement (L)</label><input id="specDisp" type="number" min="0.6" max="8.0" step="0.1" class="w-full rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-sm font-mono text-white" /></div>
+            <div>
+              <label for="specFuel" class="block text-xs text-slate-400 mb-1">Powertrain / Fuel</label>
+              <select id="specFuel" class="w-full rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-sm text-white">
+                <option value="Gasoline Hybrid">Gasoline Hybrid</option>
+                <option value="Gasoline">Gasoline</option>
+                <option value="Diesel">Diesel</option>
+                <option value="E85">E85</option>
+              </select>
+            </div>
+            <div class="sm:col-span-2 lg:col-span-3 flex justify-end">
+              <button type="submit" class="px-5 py-2 rounded-xl text-xs font-semibold bg-cyan-600 hover:bg-cyan-500 text-white">Save Dyno Specs</button>
+            </div>
+          </form>
+        </details>
       </div>
     </section>
   
@@ -5462,15 +5471,21 @@
 
       document.getElementById('vehicleSpecsForm').addEventListener('submit', e => {
         e.preventDefault();
-        state.vehicle = {
-          id: 'custom', name: document.getElementById('specName').value.trim() || 'Custom Vehicle',
-          weight: parseFloat(document.getElementById('specWeight').value) || 3500,
-          loss: parseFloat(document.getElementById('specLoss').value) || 15,
-          redline: parseFloat(document.getElementById('specRedline').value) || 6500,
-          disp: parseFloat(document.getElementById('specDisp').value) || 2.0,
-          fuel: document.getElementById('specFuel').value, vinPrefix: ''
+        const updated = {
+          ...state.vehicle,
+          weight: parseFloat(document.getElementById('specWeight').value) || state.vehicle.weight || 3500,
+          loss: parseFloat(document.getElementById('specLoss').value) || state.vehicle.loss || 15,
+          redline: parseFloat(document.getElementById('specRedline').value) || state.vehicle.redline || 6500,
+          disp: parseFloat(document.getElementById('specDisp').value) || state.vehicle.disp || 2.0,
+          fuel: document.getElementById('specFuel').value || state.vehicle.fuel || 'Gasoline'
         };
-        saveSpecsToStorage(); renderVehicleSpecs(); renderDynoChart(); showToast('Vehicle specs saved.');
+        state.vehicle = updated;
+        try {
+          const fleet = loadMyFleet();
+          const idx = fleet.findIndex(x => (updated.vin && x.vin === updated.vin) || (!updated.vin && x.id === updated.id && x.name === updated.name));
+          if (idx >= 0) { fleet[idx] = { ...fleet[idx], weight: updated.weight, loss: updated.loss, redline: updated.redline, disp: updated.disp, fuel: updated.fuel }; saveMyFleet(fleet); }
+        } catch (err) {}
+        saveSpecsToStorage(); renderVehicleSpecs(); renderDynoChart(); showToast('Dyno calibration saved for ' + updated.name + '.');
       });
     }
 
@@ -6054,29 +6069,8 @@
     }
 
   
-    // ==================== MASTER ADMIN CLOUD FLEET IMPORT & DEMO SELECTOR (v4.9.0) ====================
+    // ==================== MASTER ADMIN CLOUD FLEET IMPORT (v5.4.0: car picking is My cars only) ====================
     (function initMasterFleetAndDemoControls() {
-      const demoSel = document.getElementById('demoPresetSelect');
-      if (demoSel) {
-        demoSel.addEventListener('change', () => {
-          const id = demoSel.value;
-          if (!id) return;
-          const found = FLEET_PRESETS.find(p => p.id === id);
-          if (found) {
-            state.vehicle = { ...found, vin: '' };
-            renderVehicleSpecs();
-            renderDynoChart();
-            renderDiagHealthSummary(null);
-            if (!state.demoActive) toggleDemoMode();
-            else {
-              toggleDemoMode();
-              setTimeout(() => toggleDemoMode(), 80);
-            }
-          }
-          demoSel.value = '';
-        });
-      }
-
       const keyInp = document.getElementById('masterAdminKeyInput');
       const saveBtn = document.getElementById('saveMasterAdminBtn');
       const lockBtn = document.getElementById('lockMasterAdminBtn');
@@ -6200,7 +6194,15 @@
       const grid = document.getElementById('aaParamsGrid');
       const statusEl = document.getElementById('aaParamsStatus');
       const resetBtn = document.getElementById('aaPresetResetBtn');
+      const toggleBtn = document.getElementById('aaCustomizeToggleBtn');
+      const panel = document.getElementById('aaParamsPanel');
       if (!grid) return;
+      if (toggleBtn && panel) {
+        toggleBtn.addEventListener('click', () => {
+          const open = panel.classList.toggle('hidden');
+          toggleBtn.textContent = open ? 'Customize' : 'Done';
+        });
+      }
 
       const AA_OPTIONS = [
         { k: 'rpm_speed', label: 'RPM & Speed' },
@@ -6731,26 +6733,29 @@
           : `Paused for ${prefs.ownerEmail} — toggle Enabled to resume automated reports.`;
       }
 
-      const postEmailAction = async (bodyObj, okMsg) => {
+      const EMAIL_REPORTS_URL = 'https://clckvuwcxfotwgmcvxfh.supabase.co/functions/v1/email-reports';
+      const postEmailAction = async (bodyObj, fallbackOkMsg) => {
         if (typeof IS_PUBLIC_SHOWCASE !== 'undefined' && IS_PUBLIC_SHOWCASE) {
           if (statusEl) statusEl.textContent = 'Preview mode: In the live Android app, this links your cars for automated email reports.';
           return;
         }
-        const url = (state.driveSync && state.driveSync.url || '').trim();
-        if (!url) {
-          if (statusEl) statusEl.textContent = 'Saved locally (Cloud Sync endpoint unavailable).';
-          return;
-        }
         try {
-          await fetch(url, {
+          const r = await fetch(EMAIL_REPORTS_URL, {
             method: 'POST',
-            mode: 'no-cors',
-            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-            body: JSON.stringify(bodyObj)
+            headers: {
+              'Content-Type': 'application/json',
+              apikey: ASK_AI_KEY,
+              Authorization: 'Bearer ' + ASK_AI_KEY
+            },
+            body: JSON.stringify({ install_id: getInstallId(), ...bodyObj })
           });
-          if (statusEl) statusEl.textContent = okMsg;
+          let j = {};
+          try { j = await r.json(); } catch (e) {}
+          if (statusEl) {
+            statusEl.textContent = j.message || (r.ok ? fallbackOkMsg : (j.error || 'Could not update email settings right now.'));
+          }
         } catch (err) {
-          if (statusEl) statusEl.textContent = 'Saved locally — will sync on your next drive when online.';
+          if (statusEl) statusEl.textContent = 'Saved locally — could not reach server right now. Try again when online.';
         }
       };
 
@@ -6766,29 +6771,28 @@
         saveOwnerEmailPrefsLocal(next);
         const vehicles = collectRegisteredVehiclesForEmail();
         if (!ownerEmail) {
-          if (statusEl) statusEl.textContent = 'Email cleared — automated reports disabled on this phone.';
+          if (statusEl) statusEl.textContent = 'Clearing email preferences...';
         } else {
-          if (statusEl) statusEl.textContent = 'Syncing email preferences to your registered vehicles...';
+          if (statusEl) statusEl.textContent = 'Saving email preferences...';
         }
         await postEmailAction(
-          { type: 'email_prefs', ownerEmail, ownerName, emailEnabled, vehicles },
+          { action: 'save_prefs', email: ownerEmail, owner_name: ownerName, enabled: emailEnabled, vehicles },
           ownerEmail
-            ? `Saved! If ${ownerEmail} isn't confirmed yet, check that inbox for a confirmation email and tap the link — reports start after that.`
+            ? `Saved! Check ${ownerEmail} for a confirmation email and tap the link — reports start after that.`
             : 'Cleared email preferences.'
         );
       });
 
       testBtn?.addEventListener('click', async () => {
         const ownerEmail = (emailInp.value || '').trim();
-        const ownerName = (nameInp?.value || '').trim();
         if (!ownerEmail || !ownerEmail.includes('@') || !ownerEmail.includes('.')) {
           if (statusEl) statusEl.textContent = 'Enter and save a valid email address first.';
           return;
         }
         if (statusEl) statusEl.textContent = `Sending test report to ${ownerEmail}...`;
         await postEmailAction(
-          { type: 'send_test_email', ownerEmail, ownerName },
-          `Requested. If ${ownerEmail} is confirmed, the test report arrives in a minute; otherwise you'll get a confirmation email first.`
+          { action: 'send_test' },
+          `Test report requested for ${ownerEmail}.`
         );
       });
     }
@@ -6799,10 +6803,10 @@
     // Clickable Top-Left App Icon -> About Popup (v4.14.1)
     // -------------------------------------------------------------------------
     const APP_BUILD_INFO = {
-      version: 'v5.3.0',
-      date: '2026-12-05',
-      timestamp: '09:20:00 AM ET',
-      iso: '2026-12-05T09:20:00-05:00'
+      version: 'v5.4.0',
+      date: '2026-12-07',
+      timestamp: '01:25:00 PM ET',
+      iso: '2026-12-07T13:25:00-05:00'
     };
 
     function initAboutAppPopup() {
@@ -8225,15 +8229,15 @@
       <div class="rounded-xl bg-slate-900/90 border border-slate-800 divide-y divide-slate-800/80 text-xs">
         <div class="flex items-center justify-between px-3.5 py-2.5">
           <span class="text-slate-400">Version</span>
-          <span id="aboutVersionVal" class="font-mono font-semibold text-cyan-300">v5.3.0</span>
+          <span id="aboutVersionVal" class="font-mono font-semibold text-cyan-300">v5.4.0</span>
         </div>
         <div class="flex items-center justify-between px-3.5 py-2.5">
           <span class="text-slate-400">Build Date</span>
-          <span id="aboutDateVal" class="font-mono text-slate-200">2026-12-06</span>
+          <span id="aboutDateVal" class="font-mono text-slate-200">2026-12-07</span>
         </div>
         <div class="flex items-center justify-between px-3.5 py-2.5">
           <span class="text-slate-400">Build Timestamp</span>
-          <span id="aboutTimestampVal" class="font-mono text-slate-200">07:50:00 PM ET</span>
+          <span id="aboutTimestampVal" class="font-mono text-slate-200">01:25:00 PM ET</span>
         </div>
         <div id="aboutNativeRow" class="hidden flex items-center justify-between px-3.5 py-2.5">
           <span class="text-slate-400">Dashboard UI</span>
@@ -8883,6 +8887,33 @@
         row.innerHTML = `<span><span class="block text-sm text-slate-200">Share anonymous car data</span><span class="block text-[11px] text-slate-400">One summary per drive: car model, sensor ranges, trouble codes. No location, no name, partial VIN only. Helps us spot common problems. Off unless you turn it on.</span></span><input id="uxShareChk" type="checkbox" class="w-5 h-5 accent-cyan-500 shrink-0 ml-3">`;
         card.appendChild(row);
         $('uxShareChk').addEventListener('change', (e) => setShare(e.target.checked));
+        const delRow = document.createElement('div');
+        delRow.className = 'flex items-center justify-between py-2 border-t border-slate-800';
+        delRow.innerHTML = `<span><span class="block text-sm text-slate-200">Delete my shared data</span><span class="block text-[11px] text-slate-400">Removes all anonymous drive summaries, reports, and email settings stored on our server for this phone.</span></span><button id="uxDeleteDataBtn" type="button" class="px-3 py-1.5 rounded-lg bg-rose-950/70 hover:bg-rose-900/80 border border-rose-700/60 text-xs font-semibold text-rose-200 shrink-0 ml-3">Delete</button>`;
+        card.appendChild(delRow);
+        $('uxDeleteDataBtn').addEventListener('click', async () => {
+          if (!confirm('Delete all shared car data and email report settings stored on our server for this phone?')) return;
+          const btn = $('uxDeleteDataBtn');
+          btn.disabled = true; btn.textContent = 'Deleting...';
+          try {
+            const r = await fetch('https://clckvuwcxfotwgmcvxfh.supabase.co/functions/v1/delete-my-data', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json', apikey: ASK_AI_KEY, Authorization: 'Bearer ' + ASK_AI_KEY },
+              body: JSON.stringify({ install_id: getInstallId() })
+            });
+            if (r.ok) {
+              setShare(false);
+              try { localStorage.removeItem('obd2_owner_email_prefs_v1'); } catch (e) {}
+              if (typeof showToast === 'function') showToast('All shared data deleted from our server.');
+            } else {
+              if (typeof showToast === 'function') showToast('Could not delete right now — try again when online.');
+            }
+          } catch (e) {
+            if (typeof showToast === 'function') showToast('Offline — try again when connected to the internet.');
+          } finally {
+            btn.disabled = false; btn.textContent = 'Delete';
+          }
+        });
       }
       const ob3 = $('uxOb3');
       if (ob3 && native && !$('uxObShareChk')) {
@@ -8999,6 +9030,12 @@
     function init() {
       $('uxHeroSvc')?.addEventListener('click', () => switchView('history'));
       $('uxHeroLast')?.addEventListener('click', () => switchView('history'));
+      const heroCar = $('uxHeroCar');
+      if (heroCar) {
+        heroCar.classList.add('cursor-pointer', 'hover:text-cyan-300');
+        heroCar.title = 'Switch car in My cars';
+        heroCar.addEventListener('click', () => { switchView('fleet'); if (typeof switchFleetSub === 'function') switchFleetSub('specs'); });
+      }
       markPro(); applyPro(); addScanSeg(); moveIntoHistory(); addPrefs(); syncPrefs(); addGaugeButton(); applyGauges(); initOnboard(); initFault(); initRisk(); initShare(); addLiveSeg(); initDev(); mergeScannerCard(); applyCarCards(); renderHero();
       try {   // Drive checkbox shows the phone's real setting (off by default for new installs)
         const n = window.AndroidObd;
