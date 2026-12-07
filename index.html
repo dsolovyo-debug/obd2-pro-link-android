@@ -6739,6 +6739,28 @@
           if (statusEl) statusEl.textContent = 'Preview mode: In the live Android app, this links your cars for automated email reports.';
           return;
         }
+        // Until outbound email is turned on in Supabase (Resend), phones that already use the
+        // owner's Drive logger keep the working Drive mailer.
+        const driveUrl = (state.driveSync && state.driveSync.url || '').trim();
+        let ownerDrive = false;
+        try {
+          const n = window.AndroidObd;
+          ownerDrive = !!(n && typeof n.getStateJson === 'function' && JSON.parse(n.getStateJson()).cloudSync);
+        } catch (e) {}
+        if (driveUrl && ownerDrive) {
+          const legacy = bodyObj.action === 'send_test'
+            ? { type: 'send_test_email', ownerEmail: (emailInp.value || '').trim(), ownerName: (nameInp?.value || '').trim() }
+            : { type: 'email_prefs', ownerEmail: bodyObj.email, ownerName: bodyObj.owner_name, emailEnabled: bodyObj.enabled, vehicles: bodyObj.vehicles };
+          try {
+            await fetch(driveUrl, { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(legacy) });
+            if (statusEl) statusEl.textContent = bodyObj.action === 'send_test'
+              ? 'Requested. If your email is confirmed, the test report arrives in a minute.'
+              : (bodyObj.email ? `Saved for ${bodyObj.email}. If it isn't confirmed yet, check that inbox for a confirmation email.` : 'Email cleared — automated reports disabled on this phone.');
+          } catch (e) {
+            if (statusEl) statusEl.textContent = 'Saved locally — could not reach the server right now.';
+          }
+          return;
+        }
         try {
           const r = await fetch(EMAIL_REPORTS_URL, {
             method: 'POST',
