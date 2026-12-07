@@ -126,11 +126,19 @@ def main():
     files = sorted(list_logs(svc), key=lambda f: f["name"])
     print(f"{len(files)} log files")
     sent = skipped = failed = 0
+    only = [x.strip() for x in os.environ.get("ONLY", "").split(",") if x.strip()]
+    if only:
+        files = [f for f in files if any(f["name"].startswith(o) for o in only)]
+        print(f"ONLY filter: {len(files)} files")
     for f in files:
-        try:
-            s = summarize(f["name"], download(svc, f["id"]))
-        except Exception as e:
-            print("ERR ", f["name"], e); failed += 1; continue
+        s, err = None, None
+        for attempt in range(4):   # long rate-limit waits can leave the Drive connection dead; rebuild and retry
+            try:
+                s = summarize(f["name"], download(svc, f["id"])); err = None; break
+            except Exception as e:
+                err = e; import time; time.sleep(5 * (attempt + 1)); svc = drive()
+        if err is not None:
+            print("ERR ", f["name"], err); failed += 1; continue
         if not s:
             skipped += 1; continue
         code, tries = post(s), 0

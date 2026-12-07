@@ -4,6 +4,11 @@ name: Backfill Drive logs to Supabase (one-time)
 # Re-running is safe (the server upserts per drive). Claude 2026-12-07.
 on:
   workflow_dispatch:
+    inputs:
+      only:
+        description: "Comma-separated log name prefixes to (re)load; empty = all"
+        required: false
+        default: ""
 
 jobs:
   backfill:
@@ -19,4 +24,5 @@ jobs:
       - name: Backfill
         env:
           GDRIVE_SERVICE_ACCOUNT_JSON: ${{ secrets.GDRIVE_SERVICE_ACCOUNT_JSON }}
+          ONLY: ${{ inputs.only }}
         run: python .github/scripts/backfill_drive_logs.py

@@ -93,6 +93,7 @@
     .ux-link { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; text-align: left; background: rgba(15,23,42,.8); border: 1px solid #1e293b; border-radius: 14px; padding: 10px 12px; }
     .ux-dot { width: 8px; height: 8px; border-radius: 9999px; display: inline-block; }
     .ux-off { display: none !important; }
+    body:not(.dev-on) .dev-only { display: none !important; }
   </style>
 </head>
 <body class="min-h-screen flex flex-col bg-[#080c15] text-slate-100 antialiased">
@@ -779,8 +780,8 @@
         <div class="lg:col-span-2 rounded-2xl bg-[#111827] border border-slate-800 p-4 sm:p-5 space-y-4">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h2 class="text-sm font-bold text-white">Virtual Dyno &amp; Volumetric Efficiency (VE)</h2>
-              <p class="text-xs text-slate-400">Auto-captures live HP, Torque &amp; Engine VE % across RPM buckets</p>
+              <h2 class="text-sm font-bold text-white">Dyno</h2>
+              <p class="text-xs text-slate-400">Estimated horsepower and torque across the RPM range, built up as you drive</p>
             </div>
             <button id="clearDynoBtn" type="button" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700">Clear Curve</button>
           </div>
@@ -856,7 +857,7 @@
         <div id="androidNativePanel" class="hidden rounded-2xl bg-[#111827] border border-slate-800 p-4 sm:p-5 space-y-3">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h3 class="text-sm font-bold text-white">Background Auto-Capture</h3>
+              <h3 class="text-sm font-bold text-white">Adapter &amp; auto-recording</h3>
               <p class="text-xs text-slate-400">Starts recording when you get in the car and stops on its own.</p>
             </div>
             <label class="inline-flex items-center gap-2 text-xs font-semibold text-emerald-300 cursor-pointer">
@@ -4183,7 +4184,7 @@
         return;
       }
       if (state.mode === 'disconnected') {
-        showToast('Tap Capture 20m first so the scanner is connected.');
+        showToast('Tap Connect first so the scanner is connected.');
         return;
       }
       const step = DISCOVERY_STEPS[wizState.idx];
@@ -4421,13 +4422,28 @@
             <div class="text-[11px] font-mono text-slate-300">${dtcTxt}${e.metrics ? ' • ' + e.metrics : ''}</div>
           </div>`;
         };
-        let htmlOut = '';
-        if (perm.length) {
-          htmlOut += '<div class="text-[10px] font-bold uppercase tracking-wider text-cyan-300 pt-1">Permanent Lifetime Log (5,000-mi Milestones &amp; Issue Events)</div>' + perm.map(renderRow).join('');
-        }
-        if (roll.length) {
-          htmlOut += '<div class="text-[10px] font-bold uppercase tracking-wider text-slate-400 pt-2">Recent Rolling Checkpoints (Every 1,000 mi • Last 5)</div>' + roll.map(renderRow).join('');
-        }
+        // One card per day (Claude 2026-12-07): an initial baseline, a mileage milestone and a 6-month
+        // baseline saved on the same day are the same check, so they merge into one card with all tags.
+        const rank = { attention: 2, watch: 1, healthy: 0 };
+        const byDay = new Map();
+        [...perm, ...roll].filter(e => e && e.ts).sort((a, b) => b.ts - a.ts).forEach(e => {
+          const day = new Date(e.ts).toDateString();
+          const g = byDay.get(day);
+          if (!g) { byDay.set(day, { ...e, _types: [e], dtcs: [...(e.dtcs || [])] }); return; }
+          g._types.push(e);
+          if ((rank[e.status] || 0) > (rank[g.status] || 0)) g.status = e.status;
+          if (e.odo != null && (g.odo == null || e.odo > g.odo)) g.odo = e.odo;
+          (e.dtcs || []).forEach(c => { if (!g.dtcs.includes(c)) g.dtcs.push(c); });
+        });
+        const prio = ['manifested', 'resolved', 'initial_baseline', 'milestone_5k', 'milestone_6m', 'rolling_mo', 'rolling_1k'];
+        const htmlOut = [...byDay.values()].map(g => {
+          const lead = [...g._types].sort((a, b) => prio.indexOf(a.eventType) - prio.indexOf(b.eventType))[0];
+          const row = renderRow({ ...lead, status: g.status, odo: g.odo, dtcs: g.dtcs, metrics: g.metrics });
+          const extra = g._types.filter(t => t !== lead).map(t => renderRow(t).match(/<span class="px-2 py-0\.5 rounded-full[^>]*>[^<]*<\/span>/));
+          const tags = extra.filter(Boolean).map(m => m[0]).filter((v, k, a) => a.indexOf(v) === k).join(' ');
+          return tags ? row.replace('</span>\n            </div>', `</span>\n            </div><div class="flex flex-wrap gap-1">${tags}</div>`) : row;
+        }).join('');
+        if (badge) badge.textContent = `${byDay.size} check${byDay.size === 1 ? '' : 's'}`;
         box.innerHTML = htmlOut;
       } catch (e) {}
     }
@@ -5545,17 +5561,17 @@
             const rem = snap.remainingSec || 0;
             const mm = String(Math.floor(rem / 60)).padStart(2, '0');
             const ss = String(rem % 60).padStart(2, '0');
-            if (connText) connText.textContent = snap.connected ? `iCar Pro • ${mm}:${ss}` : 'Scanning BLE...';
+            if (connText) connText.textContent = snap.connected ? `Connected • ${mm}:${ss}` : 'Looking for adapter…';
             if (connBadge) connBadge.className = 'inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-emerald-500/15 text-emerald-300 border border-emerald-500/30';
             if (connDot) connDot.className = 'w-1.5 h-1.5 rounded-full bg-emerald-400';
             if (btn) btn.className = 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-rose-600 hover:bg-rose-500 text-white transition';
             if (btnTxt) btnTxt.textContent = 'Stop';
           } else {
-            if (connText) connText.textContent = 'Auto Standby';
+            if (connText) connText.textContent = 'Waiting for car';
             if (connBadge) connBadge.className = 'inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-slate-800 text-slate-300 border border-slate-700';
             if (connDot) connDot.className = 'w-1.5 h-1.5 rounded-full bg-cyan-400';
             if (btn) btn.className = 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-cyan-600 hover:bg-cyan-500 text-white shadow-sm shadow-cyan-500/25 transition';
-            if (btnTxt) btnTxt.textContent = 'Capture 20m';
+            if (btnTxt) btnTxt.textContent = 'Connect';
             if (state.vehicleIdentified) {
               state.vehicleIdentified = false;
               state.detectedVin = '';
@@ -5679,7 +5695,7 @@
           const sessBox = document.getElementById('nativeSessionsBox');
           if (sessBox && Array.isArray(snap.sessions)) {
             if (!snap.sessions.length) {
-              sessBox.textContent = 'No recorded background sessions yet. Start your car or tap Capture 20m.';
+              sessBox.textContent = 'No recorded background sessions yet. Start your car or tap Connect.';
             } else {
               sessBox.innerHTML = snap.sessions.filter(s => (s.rowCount || 0) > 0).map(s =>
                 `<div class="flex justify-between gap-2 border-b border-slate-800/70 pb-1"><span>${s.sessionId} • ${s.vehicleName}</span><span class="text-emerald-300">${s.syncedRows}/${s.rowCount} rows</span></div>`
@@ -6280,19 +6296,62 @@
     // ==================== 1-TAP SERVICE & WEAR TRACKER (v4.12.0) ====================
     (function initServiceTracker() {
       const SVC_STORE_KEY = 'obd2_service_tracker_v1';
+      // Claude 2026-12-07: some items go by time, not miles (brake fluid, 12V battery, wipers);
+      // others go by whichever comes first (oil, cabin filter, coolant, tires by age).
       const SVC_ITEMS = [
-        { id: 'oil', name: 'Engine Oil & Filter', defaultMi: 5000, presets: [3000, 5000, 7500, 10000] },
-        { id: 'engine_filter', name: 'Engine Air Filter', defaultMi: 30000, presets: [15000, 30000, 50000, 75000], labels: { 75000: '75,000 mi (K&N Washable)' } },
-        { id: 'cabin_filter', name: 'Cabin Air Filter', defaultMi: 20000, presets: [15000, 20000, 25000, 30000], labels: { 25000: '25,000 mi (K&N Washable)' } },
-        { id: 'tires', name: 'Tires (Set / Rotation)', defaultMi: 50000, presets: [5000, 7500, 30000, 50000, 60000, 80000], labels: { 5000: '5,000 mi (Rotation)', 7500: '7,500 mi (Rotation)' } },
-        { id: 'brakes_rotors', name: 'Brakes & Rotors', defaultMi: 50000, presets: [30000, 45000, 50000, 60000, 75000] },
-        { id: 'brake_fluid', name: 'Brake Fluid Flush', defaultMi: 30000, presets: [20000, 30000, 45000, 60000] },
-        { id: 'trans_fluid', name: 'Transmission / CVT / DCT Fluid', defaultMi: 60000, presets: [30000, 45000, 60000, 75000] },
-        { id: 'coolant', name: 'Engine Coolant Flush', defaultMi: 60000, presets: [50000, 60000, 100000] },
-        { id: 'spark_plugs', name: 'Spark Plugs', defaultMi: 75000, presets: [60000, 75000, 100000] },
-        { id: 'battery_12v', name: '12V Battery', defaultMi: 50000, presets: [36000, 50000, 60000] },
-        { id: 'wipers', name: 'Wiper Blades', defaultMi: 15000, presets: [10000, 15000, 20000] }
+        { id: 'oil', name: 'Engine Oil & Filter', mode: 'both', defaultMi: 5000, months: 12, presets: [3000, 5000, 7500, 10000] },
+        { id: 'engine_filter', name: 'Engine Air Filter', mode: 'both', defaultMi: 30000, months: 36, presets: [15000, 30000, 50000, 75000], labels: { 75000: '75,000 mi (K&N Washable)' } },
+        { id: 'cabin_filter', name: 'Cabin Air Filter', mode: 'both', defaultMi: 20000, months: 12, presets: [15000, 20000, 25000, 30000], labels: { 25000: '25,000 mi (K&N Washable)' } },
+        { id: 'tires', name: 'Tires (Set / Rotation)', mode: 'both', defaultMi: 50000, months: 72, presets: [5000, 7500, 30000, 50000, 60000, 80000], labels: { 5000: '5,000 mi (Rotation)', 7500: '7,500 mi (Rotation)' } },
+        { id: 'brakes_rotors', name: 'Brakes & Rotors', mode: 'mi', defaultMi: 50000, presets: [30000, 45000, 50000, 60000, 75000] },
+        { id: 'brake_fluid', name: 'Brake Fluid Flush', mode: 'mo', defaultMo: 24, moPresets: [12, 24, 36] },
+        { id: 'trans_fluid', name: 'Transmission / CVT / DCT Fluid', mode: 'mi', defaultMi: 60000, presets: [30000, 45000, 60000, 75000] },
+        { id: 'coolant', name: 'Engine Coolant Flush', mode: 'both', defaultMi: 60000, months: 60, presets: [50000, 60000, 100000] },
+        { id: 'spark_plugs', name: 'Spark Plugs', mode: 'mi', defaultMi: 75000, presets: [60000, 75000, 100000] },
+        { id: 'battery_12v', name: '12V Battery', mode: 'mo', defaultMo: 48, moPresets: [36, 48, 60] },
+        { id: 'wipers', name: 'Wiper Blades', mode: 'mo', defaultMo: 12, moPresets: [6, 12, 18] }
       ];
+      const moShort = (m) => m % 12 === 0 ? (m === 12 ? '1 year' : `${m / 12} years`) : `${m} months`;
+      const moLabel = (m) => m % 12 === 0 ? (m === 12 ? 'Every year' : `Every ${m / 12} years`) : `Every ${m} months`;
+      // Remaining miles / days for one item; whichever runs out first decides.
+      function svcDue(item, rec, curOdo) {
+        if (!rec) return null;
+        const intMi = item.mode === 'mo' ? null : ((rec.intervalMi) || item.defaultMi);
+        const intMo = item.mode === 'mi' ? null : (item.mode === 'mo' ? (rec.intervalMo || item.defaultMo) : item.months);
+        const remMi = (intMi && rec.doneOdo != null && curOdo != null) ? (rec.doneOdo + intMi) - curOdo : null;
+        let remDays = null, dueDate = null;
+        if (intMo && rec.date) {
+          const d = new Date(rec.date + 'T12:00:00');
+          if (!isNaN(d)) { d.setMonth(d.getMonth() + intMo); dueDate = d; remDays = Math.round((d - new Date()) / 86400000); }
+        }
+        if (remMi == null && remDays == null) return null;
+        const overdue = (remMi != null && remMi <= 0) || (remDays != null && remDays <= 0);
+        const soon = !overdue && ((remMi != null && remMi <= 1000) || (remDays != null && remDays <= 30));
+        const span = (d) => { const a = Math.abs(d); return a >= 60 ? `${Math.round(a / 30)} months` : `${a} day${a === 1 ? '' : 's'}`; };
+        const parts = [];
+        if (overdue) {   // name only what is actually past due
+          if (remMi != null && remMi <= 0) parts.push(`${Math.abs(remMi).toLocaleString()} mi past due`);
+          if (remDays != null && remDays <= 0) parts.push(`${span(remDays)} past due by date`);
+        } else {
+          if (remMi != null) parts.push(`${remMi.toLocaleString()} mi`);
+          if (remDays != null) parts.push(span(remDays));
+        }
+        const pctMi = (intMi && remMi != null) ? remMi / intMi : 1;
+        const pctMo = (intMo && remDays != null) ? remDays / (intMo * 30.4) : 1;
+        return { remMi, remDays, dueDate, overdue, soon, text: overdue ? `Overdue: ${parts.join(', ')}` : `${parts.join(' or ')} left`, pctLeft: Math.max(0, Math.min(1, Math.min(pctMi, pctMo))) };
+      }
+      window.__svcNextDue = function () {
+        try {
+          const all = loadAllSvc(); const c = all[getCarStoreKey()]; if (!c || !c.items) return null;
+          const curOdo = getBestKnownOdo(); let best = null;
+          SVC_ITEMS.forEach(item => {
+            const d = svcDue(item, c.items[item.id], curOdo); if (!d) return;
+            const score = Math.min(d.remMi != null ? d.remMi / 30 : 1e9, d.remDays != null ? d.remDays : 1e9);   // ~30 mi a day
+            if (!best || score < best.score) best = { score, name: item.name, d };
+          });
+          return best;
+        } catch (e) { return null; }
+      };
 
       function getCarStoreKey() {
         const vin = ((state.vehicle && state.vehicle.vin) || state.detectedVin || '').toUpperCase().trim();
@@ -6364,29 +6423,33 @@
 
         listEl.innerHTML = SVC_ITEMS.map(item => {
           const rec = (carData.items && carData.items[item.id]) || null;
-          const intervalMi = (rec && rec.intervalMi) || item.defaultMi;
-          const opts = item.presets.includes(intervalMi) ? item.presets : [...item.presets, intervalMi].sort((a, b) => a - b);
-          const optionsHtml = opts.map(v => {
-            const lbl = (item.labels && item.labels[v]) ? item.labels[v] : `${v.toLocaleString()} mi`;
-            return `<option value="${v}" ${v === intervalMi ? 'selected' : ''}>${lbl}</option>`;
-          }).join('') + `<option value="custom">Custom miles...</option>`;
+          let optionsHtml;
+          if (item.mode === 'mo') {
+            const intMo = (rec && rec.intervalMo) || item.defaultMo;
+            const mopts = item.moPresets.includes(intMo) ? item.moPresets : [...item.moPresets, intMo].sort((a, b) => a - b);
+            optionsHtml = mopts.map(v => `<option value="${v}" ${v === intMo ? 'selected' : ''}>${moLabel(v)}</option>`).join('') + `<option value="custom">Custom months...</option>`;
+          } else {
+            const intervalMi = (rec && rec.intervalMi) || item.defaultMi;
+            const opts = item.presets.includes(intervalMi) ? item.presets : [...item.presets, intervalMi].sort((a, b) => a - b);
+            optionsHtml = opts.map(v => {
+              const lbl = (item.labels && item.labels[v]) ? item.labels[v] : `${v.toLocaleString()} mi`;
+              return `<option value="${v}" ${v === intervalMi ? 'selected' : ''}>${lbl}${item.mode === 'both' ? ' or ' + moShort(item.months) : ''}</option>`;
+            }).join('') + `<option value="custom">Custom miles...</option>`;
+          }
 
           let statusHtml = '<div class="text-[11px] text-slate-500">Not logged yet</div>';
           let barHtml = '';
           if (rec) {
-            const doneOdo = rec.doneOdo;
             const dt = rec.date || '--';
-            if (doneOdo != null && curOdo != null) {
-              const dueOdo = doneOdo + intervalMi;
-              const rem = dueOdo - curOdo;
-              const pctUsed = Math.max(0, Math.min(100, Math.round(((curOdo - doneOdo) / Math.max(1, intervalMi)) * 100)));
-              const barCol = rem <= 0 ? 'bg-rose-500' : (rem <= 1000 ? 'bg-amber-400' : 'bg-emerald-400');
-              const txtCol = rem <= 0 ? 'text-rose-300' : (rem <= 1000 ? 'text-amber-300' : 'text-emerald-300');
-              const remLbl = rem <= 0 ? `OVERDUE by ${Math.abs(rem).toLocaleString()} mi` : `${rem.toLocaleString()} mi left (due ${dueOdo.toLocaleString()})`;
-              statusHtml = `<div class="text-[11px] text-slate-300">Done ${doneOdo.toLocaleString()} mi (${dt})</div><div class="text-[11px] font-semibold ${txtCol}">${remLbl}</div>`;
-              barHtml = `<div class="w-full h-1.5 rounded-full bg-slate-800 overflow-hidden"><div class="h-full ${barCol}" style="width:${100 - pctUsed}%"></div></div>`;
+            const due = svcDue(item, rec, curOdo);
+            const doneTxt = `Done ${rec.doneOdo != null ? rec.doneOdo.toLocaleString() + ' mi, ' : ''}${dt}`;
+            if (due) {
+              const barCol = due.overdue ? 'bg-rose-500' : (due.soon ? 'bg-amber-400' : 'bg-emerald-400');
+              const txtCol = due.overdue ? 'text-rose-300' : (due.soon ? 'text-amber-300' : 'text-emerald-300');
+              statusHtml = `<div class="text-[11px] text-slate-300">${doneTxt}</div><div class="text-[11px] font-semibold ${txtCol}">${due.text}</div>`;
+              barHtml = `<div class="w-full h-1.5 rounded-full bg-slate-800 overflow-hidden"><div class="h-full ${barCol}" style="width:${Math.round(due.pctLeft * 100)}%"></div></div>`;
             } else {
-              statusHtml = `<div class="text-[11px] text-emerald-300">Logged ${dt}${doneOdo != null ? ' at ' + doneOdo.toLocaleString() + ' mi' : ''}</div>`;
+              statusHtml = `<div class="text-[11px] text-emerald-300">Logged ${dt}${rec.doneOdo != null ? ' at ' + rec.doneOdo.toLocaleString() + ' mi' : ''}</div>`;
             }
           }
 
@@ -6409,12 +6472,13 @@
         listEl.querySelectorAll('.svc-int-sel').forEach(sel => {
           sel.addEventListener('change', () => {
             const id = sel.dataset.svcInt;
-            let val = sel.value === 'custom' ? Number(prompt('Enter service interval in miles (e.g. 25000):', '10000')) : Number(sel.value);
-            if (!val || isNaN(val) || val < 500) { renderServiceTracker(); return; }
+            const isMo = (SVC_ITEMS.find(x => x.id === id) || {}).mode === 'mo';
+            let val = sel.value === 'custom' ? Number(prompt(isMo ? 'Enter the interval in months (e.g. 24):' : 'Enter service interval in miles (e.g. 25000):', isMo ? '24' : '10000')) : Number(sel.value);
+            if (!val || isNaN(val) || (isMo ? (val < 1 || val > 240) : val < 500)) { renderServiceTracker(); return; }
             const allNow = loadAllSvc();
             const c = allNow[key] || { items: {}, lastOdo: curOdo || null };
             c.items = c.items || {};
-            c.items[id] = { ...(c.items[id] || {}), intervalMi: Math.round(val) };
+            c.items[id] = { ...(c.items[id] || {}), [isMo ? 'intervalMo' : 'intervalMi']: Math.round(val) };
             allNow[key] = c;
             saveAllSvc(allNow);
             syncServiceLogToDrive(key, c);
@@ -6427,7 +6491,9 @@
             const id = btn.dataset.svcLog;
             const itemDef = SVC_ITEMS.find(x => x.id === id);
             const selEl = listEl.querySelector(`select[data-svc-int="${id}"]`);
-            const intervalMi = (selEl && selEl.value !== 'custom') ? Number(selEl.value) : (itemDef ? itemDef.defaultMi : 5000);
+            const isMo = itemDef && itemDef.mode === 'mo';
+            const intervalVal = (selEl && selEl.value !== 'custom') ? Number(selEl.value) : (itemDef ? (isMo ? itemDef.defaultMo : itemDef.defaultMi) : 5000);
+            const intervalMi = isMo ? null : intervalVal;
             let stampOdo = getBestKnownOdo();
             if (stampOdo == null) {
               const typed = prompt(`No live odometer cached for ${vehName} yet. Enter current mileage (or leave blank to log date only):`, '');
@@ -6440,12 +6506,12 @@
             const c = allNow[key] || { items: {}, lastOdo: stampOdo || null };
             c.items = c.items || {};
             if (stampOdo != null) c.lastOdo = stampOdo;
-            c.items[id] = { doneOdo: stampOdo, date: today, intervalMi };
+            c.items[id] = isMo ? { doneOdo: stampOdo, date: today, intervalMo: intervalVal } : { doneOdo: stampOdo, date: today, intervalMi };
             allNow[key] = c;
             saveAllSvc(allNow);
             syncServiceLogToDrive(key, c);
             renderServiceTracker();
-            showToast(`Logged ${itemDef ? itemDef.name : id}${stampOdo != null ? ' at ' + stampOdo.toLocaleString() + ' mi' : ''} (${intervalMi.toLocaleString()} mi interval).`);
+            showToast(`Logged ${itemDef ? itemDef.name : id}${stampOdo != null ? ' at ' + stampOdo.toLocaleString() + ' mi' : ''} (${isMo ? moLabel(intervalVal).toLowerCase() : intervalMi.toLocaleString() + ' mi interval'}).`);
           });
         });
       }
@@ -6470,21 +6536,15 @@
       window.__getServiceAlertsForActiveCar = () => {
         const key = getCarStoreKey();
         const curOdo = getBestKnownOdo();
-        if (curOdo == null) return [];
         const all = loadAllSvc();
         const c = all[key];
         if (!c || !c.items) return [];
         const out = [];
         SVC_ITEMS.forEach(item => {
-          const rec = c.items[item.id];
-          if (!rec || rec.doneOdo == null) return;
-          const intervalMi = rec.intervalMi || item.defaultMi;
-          const rem = (rec.doneOdo + intervalMi) - curOdo;
-          if (rem <= 0) {
-            out.push({ level: 'alert', html: `<strong>Service Overdue (${escHtmlSafe(item.name)}):</strong> Past due by ${Math.abs(rem).toLocaleString()} mi (last done ${rec.doneOdo.toLocaleString()} mi).` });
-          } else if (rem <= 1000) {
-            out.push({ level: 'watch', html: `<strong>Service Due Soon (${escHtmlSafe(item.name)}):</strong> ${rem.toLocaleString()} mi remaining (due at ${(rec.doneOdo + intervalMi).toLocaleString()} mi).` });
-          }
+          const due = svcDue(item, c.items[item.id], curOdo);
+          if (!due) return;
+          if (due.overdue) out.push({ level: 'alert', html: `<strong>Service Overdue (${escHtmlSafe(item.name)}):</strong> ${escHtmlSafe(due.text)}` });
+          else if (due.soon) out.push({ level: 'watch', html: `<strong>Service Due Soon (${escHtmlSafe(item.name)}):</strong> ${escHtmlSafe(due.text)}` });
         });
         return out;
       };
@@ -6739,7 +6799,7 @@
     // Clickable Top-Left App Icon -> About Popup (v4.14.1)
     // -------------------------------------------------------------------------
     const APP_BUILD_INFO = {
-      version: 'v5.2.0',
+      version: 'v5.3.0',
       date: '2026-12-05',
       timestamp: '09:20:00 AM ET',
       iso: '2026-12-05T09:20:00-05:00'
@@ -7713,9 +7773,8 @@
     };
 
     function getDeepDiagVehKey() {
-      return (state.detectedVin && state.detectedVin.length >= 8)
-        ? state.detectedVin.toUpperCase()
-        : ((state.vehicle && state.vehicle.id) || 'default');
+      const vin = state.detectedVin || (state.vehicle && state.vehicle.vin) || '';
+      return (vin && vin.length >= 8) ? vin.toUpperCase() : ((state.vehicle && state.vehicle.id) || 'default');
     }
 
     function loadDeepDiagSaved() {
@@ -8021,7 +8080,7 @@
       <div class="flex items-start justify-between gap-2">
         <div>
           <h3 class="text-base font-bold text-white">Connect New OBD2 Scanner</h3>
-          <p class="text-xs text-slate-400 mt-0.5">Tap any nearby Bluetooth OBD2 fob to save it and start your 20-minute capture.</p>
+          <p class="text-xs text-slate-400 mt-0.5">Tap your OBD2 adapter to connect. We'll remember it next time.</p>
         </div>
         <button id="btPickerCloseBtn" type="button" class="px-2 py-1 rounded-lg text-xs text-slate-400 hover:text-white bg-slate-800">Close</button>
       </div>
@@ -8166,7 +8225,7 @@
       <div class="rounded-xl bg-slate-900/90 border border-slate-800 divide-y divide-slate-800/80 text-xs">
         <div class="flex items-center justify-between px-3.5 py-2.5">
           <span class="text-slate-400">Version</span>
-          <span id="aboutVersionVal" class="font-mono font-semibold text-cyan-300">v5.2.0</span>
+          <span id="aboutVersionVal" class="font-mono font-semibold text-cyan-300">v5.3.0</span>
         </div>
         <div class="flex items-center justify-between px-3.5 py-2.5">
           <span class="text-slate-400">Build Date</span>
@@ -8365,7 +8424,8 @@
     const origSwitch = switchView;
     switchView = function (v, sub) {
       origSwitch(v, sub);
-      const navV = v === 'topology' ? 'diag' : v;
+      const navV = ({ topology: 'diag', perf: 'live' })[v] || v;
+      applyCarCards();
       document.querySelectorAll('.bottom-nav-btn').forEach((b) => b.classList.toggle('active', b.dataset.view === navV));
       if (v === 'home') renderHero();
       try { window.scrollTo(0, 0); } catch (e) {}
@@ -8378,6 +8438,7 @@
       coolant: 60000, spark_plugs: 75000, battery_12v: 50000, wipers: 15000 };
     function nextService() {
       try {
+        if (typeof window.__svcNextDue === 'function') { const b = window.__svcNextDue(); return b ? { name: b.name, text: b.d.text, overdue: b.d.overdue } : null; }
         const all = JSON.parse(LS.get('obd2_service_tracker_v1', '{}'));
         const vin = ((state.vehicle && state.vehicle.vin) || state.detectedVin || '').toUpperCase().trim();
         const car = all[vin.length >= 11 ? vin : ((state.vehicle && state.vehicle.id) || 'elantra')];
@@ -8424,9 +8485,8 @@
       acts.innerHTML = '';
       if (!connected()) {
         title.textContent = 'Not connected';
-        sub.textContent = 'Plug in your adapter, start the car, then tap Connect.';
+        sub.textContent = 'Plug in your adapter, start the car, then tap Connect at the top.';
         setHeroTone('idle');
-        acts.append(heroBtn('Connect', true, () => $('connectBleBtn')?.click()), heroBtn('Try demo', false, () => $('demoToggleBtn')?.click()));
       } else if (!state.dtcScanned) {
         title.textContent = 'Checking your car…';
         sub.textContent = 'Reading trouble codes and sensors. This takes a few seconds.';
@@ -8454,7 +8514,7 @@
       const im = ($('homeImStatus')?.textContent || '').trim();
       $('uxStatSmog').textContent = /ready/i.test(im) ? 'Yes' : (/inc/i.test(im) ? 'Not yet' : '--');
       const svc = nextService();
-      $('uxHeroSvcText').textContent = svc ? (svc.rem <= 0 ? `${svc.name} overdue` : `${svc.name} in ${svc.rem.toLocaleString()} mi`) : 'Set up reminders';
+      $('uxHeroSvcText').textContent = svc ? (svc.text ? `${svc.name}: ${svc.text}` : (svc.rem <= 0 ? `${svc.name} overdue` : `${svc.name} in ${svc.rem.toLocaleString()} mi`)) : 'Set up reminders';
       const lc = lastCheck();
       $('uxHeroLastText').textContent = lc
         ? `${new Date(lc.ts).toLocaleDateString([], { month: 'short', day: 'numeric' })} · ${lc.status === 'healthy' ? 'Healthy' : lc.status === 'watch' ? 'Watch' : 'Needs attention'}`
@@ -8636,9 +8696,9 @@
     /* ---------- Live: choose your gauges ---------- */
     const GAUGES = [
       ['systems', 'Systems view', 'liveSystemGrid', 1], ['rpm', 'Engine speed (RPM)', 'rpmValue', 1], ['speed', 'Speed', 'speedValue', 1],
-      ['power', 'Power estimate', 'liveHpValue', 0], ['coolant', 'Coolant temperature', 'coolantVal', 1], ['iat', 'Intake air temperature', 'iatVal', 0],
-      ['map', 'Boost / vacuum', 'mapVal', 0], ['volt', 'Battery voltage', 'voltVal', 1], ['maf', 'Air flow', 'mafVal', 0],
-      ['timing', 'Ignition timing', 'timingVal', 0], ['stft', 'Fuel trim (short term)', 'stftVal', 0], ['ltft', 'Fuel trim (long term)', 'ltftVal', 1],
+      ['power', 'Power estimate', 'liveHpValue', 0], ['coolant', 'Coolant temperature', 'coolantVal', 0], ['iat', 'Intake air temperature', 'iatVal', 0],
+      ['map', 'Boost / vacuum', 'mapVal', 0], ['volt', 'Battery voltage', 'voltVal', 0], ['maf', 'Air flow', 'mafVal', 0],
+      ['timing', 'Ignition timing', 'timingVal', 0], ['stft', 'Fuel trim (short term)', 'stftVal', 0], ['ltft', 'Fuel trim (long term)', 'ltftVal', 0],
       ['graph', 'Live graph', 'liveStreamChart', 1]
     ];
     const gaugeCard = (anchorId) => { const a = $(anchorId); return a ? a.closest(['liveSystemGrid', 'liveStreamChart', 'rpmValue', 'speedValue', 'liveHpValue'].includes(anchorId) ? '.rounded-2xl' : '.rounded-xl, .rounded-2xl') : null; };
@@ -8835,15 +8895,116 @@
       syncShareUi();
     }
 
+
+    /* ---------- v5.3 (Claude 2026-12-07): cards follow the selected car ---------- */
+    function fleetSelected() {
+      try {
+        if (typeof loadMyFleet !== 'function' || !state.vehicle) return false;
+        const v = state.vehicle;
+        return loadMyFleet().some((p) => (p.vin && v.vin && p.vin === v.vin) || (!p.vin && p.id === v.id && p.name === v.name));
+      } catch (e) { return false; }
+    }
+    const carContext = () => connected() || fleetSelected();
+    const hasText = (id) => { const t = ($(id)?.textContent || '').trim(); return t && t !== '--' && !/^--/.test(t); };
+    function applyCarCards() {
+      const ctx = carContext();
+      const deep = $('deepRootCauseCard');
+      if (deep) deep.classList.toggle('ux-off', !(ctx && ['idleTrimVal', 'loadTrimVal', 'runningVoltVal', 'restingVoltVal'].some(hasText)));
+      $('weeklyAiBriefingCard')?.classList.toggle('ux-off', !ctx);
+      $('hvHealthScoreCard')?.classList.toggle('ux-off', !(ctx && hasText('hvScoreHeadline') && !/^--/.test($('hvScoreHeadline').textContent.trim())));
+    }
+
+    /* ---------- Live: Gauges | Performance (0-60 timer + dyno) ---------- */
+    const liveSeg = (on) => `<div class="ux-seg"><button type="button" data-ux-live="live" class="${on === 'live' ? 'on' : ''}">Gauges</button><button type="button" data-ux-live="perf" class="${on === 'perf' ? 'on' : ''}">Performance</button></div>`;
+    function addLiveSeg() {
+      ['live', 'perf'].forEach((v) => {
+        const sec = $('view-' + v);
+        if (!sec || sec.querySelector('[data-ux-live]')) return;
+        const wrap = document.createElement('div');
+        wrap.innerHTML = liveSeg(v);
+        sec.prepend(wrap);
+      });
+      const perf = $('view-perf');
+      if (perf && !$('uxPerfSafety')) {
+        const n = document.createElement('div');
+        n.id = 'uxPerfSafety';
+        n.className = 'rounded-xl border border-amber-500/35 bg-amber-500/10 px-3 py-2 text-xs text-amber-200';
+        n.innerHTML = '<strong>Closed course only.</strong> Do timed runs and dyno pulls on a track, never on public roads. Results are estimates from engine data, not a real dyno.';
+        perf.children[0].after(n);
+      }
+      document.addEventListener('click', (e) => { const b = e.target.closest('[data-ux-live]'); if (b) switchView(b.dataset.uxLive); });
+    }
+
+    /* ---------- Owner-only developer tools ---------- */
+    function devOn() {
+      if (showcase) return false;
+      try { if (localStorage.getItem('obd2_master_admin_key_v1')) return true; } catch (e) {}
+      return LS.get('obd2_dev_mode', '0') === '1';
+    }
+    function applyDev() { document.body.classList.toggle('dev-on', devOn()); }
+    function mergeScannerCard() {   // phone app: one card for the adapter instead of two
+      const panel = $('androidNativePanel');
+      if (!panel || panel.classList.contains('hidden')) return;
+      const scan = [...document.querySelectorAll('#fleet-sub-tools h2')].find((h) => h.textContent.trim() === 'Scanner')?.closest('.rounded-2xl');
+      const pair = $('openBtPickerBtn');
+      if (scan && pair && !panel.contains(pair)) {
+        const btnRow = pair.parentElement;            // Pair adapter + owner-only tool buttons
+        const syncRow = $('cloudSyncToggleChk')?.closest('div.flex.flex-wrap');
+        panel.children[0].after(btnRow);
+        if (syncRow) btnRow.after(syncRow);
+        scan.classList.add('ux-off');
+      }
+    }
+    function initDev() {
+      const adv = [...document.querySelectorAll('details > summary')].find((s) => /Advanced Setup/.test(s.textContent))?.parentElement;
+      if (adv) {
+        adv.classList.add('dev-only');
+        adv.querySelector('summary').textContent = 'Developer tools (owner only)';
+        const perms = $('nativePermsBtn')?.closest('.space-y-1\\.5');
+        const panel = $('androidNativePanel');
+        if (perms && panel) { perms.classList.add('pt-2', 'border-t', 'border-slate-800'); perms.querySelector('.text-xs').textContent = 'Phone permissions (only needed after a fresh install):'; panel.appendChild(perms); }
+      }
+      let taps = 0, timer = null;
+      $('aboutVersionVal')?.addEventListener('click', () => {
+        taps++; clearTimeout(timer); timer = setTimeout(() => { taps = 0; }, 3000);
+        if (taps >= 7) {
+          taps = 0;
+          LS.set('obd2_dev_mode', LS.get('obd2_dev_mode', '0') === '1' ? '0' : '1');
+          applyDev();
+          if (typeof showToast === 'function') showToast(devOn() ? 'Developer tools on (Settings).' : 'Developer tools off.');
+        }
+      });
+      applyDev();
+    }
+
+    /* ---------- Native app: feed scanned codes into the page (health card + fault card) ---------- */
+    let lastNativeCodes = '';
+    function pullNativeCodes() {
+      try {
+        const n = window.AndroidObd;
+        if (!n || typeof n.getStateJson !== 'function' || state.demoActive) return;
+        const snap = JSON.parse(n.getStateJson());
+        const dg = snap && snap.diag;
+        if (!dg || !dg.ts || !snap.running) return;
+        const codes = (Array.isArray(dg.dtcs) ? dg.dtcs : []).map((c) => String((c && c.code) || c).toUpperCase().trim()).filter((c) => /^[PBCU][0-9A-F]{4}$/.test(c));
+        const sig = dg.ts + '|' + codes.join(',');
+        if (sig === lastNativeCodes) return;
+        lastNativeCodes = sig;
+        state.dtcs = codes.map((c) => ({ code: c, type: 'Stored' }));
+        state.dtcScanned = true;
+        renderDtcs();
+      } catch (e) {}
+    }
+
     function init() {
       $('uxHeroSvc')?.addEventListener('click', () => switchView('history'));
       $('uxHeroLast')?.addEventListener('click', () => switchView('history'));
-      markPro(); applyPro(); addScanSeg(); moveIntoHistory(); addPrefs(); syncPrefs(); addGaugeButton(); applyGauges(); initOnboard(); initFault(); initRisk(); initShare(); renderHero();
+      markPro(); applyPro(); addScanSeg(); moveIntoHistory(); addPrefs(); syncPrefs(); addGaugeButton(); applyGauges(); initOnboard(); initFault(); initRisk(); initShare(); addLiveSeg(); initDev(); mergeScannerCard(); applyCarCards(); renderHero();
       try {   // Drive checkbox shows the phone's real setting (off by default for new installs)
         const n = window.AndroidObd;
         if (n && typeof n.getStateJson === 'function' && $('cloudSyncToggleChk')) $('cloudSyncToggleChk').checked = !!JSON.parse(n.getStateJson()).cloudSync;
       } catch (e) {}
-      setInterval(() => { renderHero(); syncPrefs(); }, 1500);
+      setInterval(() => { pullNativeCodes(); mergeScannerCard(); applyCarCards(); renderHero(); syncPrefs(); }, 1500);
     }
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
   })();
