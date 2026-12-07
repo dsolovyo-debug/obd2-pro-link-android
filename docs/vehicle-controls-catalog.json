@@ -1,0 +1,375 @@
+{
+  "schema_version": "1.0.0",
+  "updated": "2026-12-07",
+  "global_disclaimer": "Experimental feature — NOT guaranteed to work on every year, trim, or ECU firmware. Use strictly at your own risk (parked, ignition ON unless noted). If you opted into anonymous data sharing, the ECU response code (positive vs. NRC) and any feedback you tap are logged anonymously to improve compatibility.",
+  "nrc_decoder": {
+    "11": "Service not supported by this ECU",
+    "12": "Sub-function not supported",
+    "13": "Incorrect message length or format",
+    "22": "Conditions not correct (check Park, ignition ON, engine OFF, battery voltage)",
+    "31": "Request out of range (DID/Routine ID not present on this trim)",
+    "33": "Security access denied (ECU requires OEM $27 seed-key unlock or SGM bypass)",
+    "35": "Invalid security key",
+    "78": "Response pending (ECU busy — wait for final frame)"
+  },
+  "platforms": [
+    {
+      "platform_id": "toyota_lexus_can",
+      "makes": ["Toyota", "Lexus", "Scion"],
+      "protocol": "ISO 15765-4 CAN 11/500 (ATSP6)",
+      "features": [
+        {
+          "id": "toy_reverse_beep_single",
+          "title": "Reverse Beep -> Single Beep",
+          "models_years": "Prius (Gen 3/4), Camry Hybrid, RAV4 Hybrid, selected 2010–2022 Toyota/Lexus",
+          "category": "coding_persistent",
+          "ecu_name": "Combination Meter / Main Body ECU",
+          "tx_header": "7C0",
+          "rx_header": "7C8",
+          "pre_commands": ["ATSP6", "ATSH 7C0"],
+          "read_hex": "21 AC",
+          "action_hex": "3B AC 40",
+          "revert_hex": "3B AC 00",
+          "expected_positive_prefix": "7B AC",
+          "security_gate": "none",
+          "verification_status": "community_documented",
+          "risk_level": "low",
+          "notes": "Read 21 AC first (61 AC 00 = continuous, 61 AC 40 = single beep). Newer TNGA models may use UDS 22/2E."
+        },
+        {
+          "id": "toy_seatbelt_chime_driver",
+          "title": "Driver Seatbelt Chime Toggle",
+          "models_years": "Prius, Tacoma, 4Runner, Tundra, RAV4 (2010–2022 CAN models)",
+          "category": "coding_persistent",
+          "ecu_name": "Combination Meter",
+          "tx_header": "7C0",
+          "rx_header": "7C8",
+          "pre_commands": ["ATSP6", "ATSH 7C0"],
+          "read_hex": "21 A7",
+          "action_hex": "3B A7 C0",
+          "revert_hex": "3B A7 00",
+          "expected_positive_prefix": "7B A7",
+          "security_gate": "none",
+          "verification_status": "community_documented",
+          "risk_level": "medium",
+          "notes": "Bitmask varies by model (e.g. 00=all on, C0=driver+pass off, 40=driver off, 80=pass off). Always read 21 A7 first and back up original byte."
+        }
+      ]
+    },
+    {
+      "platform_id": "ford_mazda_asbuilt",
+      "makes": ["Ford", "Lincoln", "Mazda"],
+      "protocol": "ISO 15765-4 CAN 11/500 (HS-CAN / MS-CAN)",
+      "features": [
+        {
+          "id": "ford_auto_start_stop_off",
+          "title": "Auto Start-Stop Disable (BMS Method)",
+          "models_years": "F-150 (2015–2020), Explorer, Edge, Escape, Expedition (CGEA 1.3)",
+          "category": "coding_persistent",
+          "ecu_name": "BCM (BdyCM) + optional IPC",
+          "tx_header": "726",
+          "rx_header": "72E",
+          "pre_commands": ["ATSP6", "ATSH 726", "10 03"],
+          "asbuilt_block": "726-48-02",
+          "asbuilt_mask": "x0xx xxxx xxxx",
+          "optional_secondary": "IPC 720-01-01 xxxx 1xxx xxxx (hides dash icon)",
+          "expected_positive_prefix": "6E",
+          "security_gate": "asbuilt_checksum",
+          "verification_status": "community_documented",
+          "risk_level": "medium",
+          "notes": "Requires reading full DID, patching nibble, recalculating 2-hex-digit AsBuilt checksum, and writing via UDS 2E. Always backup original block."
+        },
+        {
+          "id": "ford_double_honk_off",
+          "title": "Disable Key-Fob Exit Double Honk",
+          "models_years": "F-150, Mustang, Explorer, Bronco Sport (2015–2022)",
+          "category": "coding_persistent",
+          "ecu_name": "BCM (BdyCM)",
+          "tx_header": "726",
+          "rx_header": "72E",
+          "pre_commands": ["ATSP6", "ATSH 726", "10 03"],
+          "asbuilt_block": "726-41-02",
+          "asbuilt_mask": "xxx0 xxxx xxxx",
+          "expected_positive_prefix": "6E",
+          "security_gate": "asbuilt_checksum",
+          "verification_status": "community_documented",
+          "risk_level": "low",
+          "notes": "Stops two-horn honk when stepping out with engine running. Some 2021+ models move this to 726-63-02."
+        },
+        {
+          "id": "ford_bambi_mode",
+          "title": "Bambi Mode (Fog Lights + High Beams)",
+          "models_years": "F-150, Super Duty, Explorer (2015–2020)",
+          "category": "coding_persistent",
+          "ecu_name": "BCM (BdyCM)",
+          "tx_header": "726",
+          "rx_header": "72E",
+          "pre_commands": ["ATSP6", "ATSH 726", "10 03"],
+          "asbuilt_block": "726-27-01",
+          "asbuilt_mask": "xxxx xxx0 01xx",
+          "expected_positive_prefix": "6E",
+          "security_gate": "asbuilt_checksum",
+          "verification_status": "community_documented",
+          "risk_level": "low",
+          "notes": "Keeps fog lamps on with high beams. Verify local road lighting laws."
+        }
+      ]
+    },
+    {
+      "platform_id": "gm_gmlan_global_a",
+      "makes": ["Chevrolet", "GMC", "Cadillac", "Buick"],
+      "protocol": "ISO 15765-4 CAN 11/500 (GMLAN HS-CAN)",
+      "features": [
+        {
+          "id": "gm_afm_disable_keepalive",
+          "title": "AFM / V4 Cylinder Deactivation Inhibit (Keep-Alive)",
+          "models_years": "Silverado, Sierra, Tahoe, Suburban, Yukon, Camaro (2007–2018 Gen IV/V; Global B 2019+ DFM blocked)",
+          "category": "override_keepalive",
+          "ecu_name": "ECM (E38 / E67 / E92)",
+          "tx_header": "7E0",
+          "rx_header": "7E8",
+          "pre_commands": ["ATSP6", "ATSH 7E0", "10 03"],
+          "action_hex": "",
+          "keepalive_hex": "3E 00",
+          "release_hex": "AE 00",
+          "expected_positive_prefix": "EE",
+          "security_gate": "seed_key_27_or_sniff",
+          "verification_status": "requires_sniff",
+          "risk_level": "high",
+          "notes": "Commercial plug-ins (Range/Topdon) use a continuous keep-alive/device-control frame or inhibit condition on 7E0/HS-CAN. Exact $AE/$31 payload varies by ECM OS and must be sniffed per ECM family (E38 vs E92). Blocked on 2019+ Global B encrypted CAN."
+        },
+        {
+          "id": "gm_cooling_fan_test",
+          "title": "Radiator Cooling Fan Active Override (Parked)",
+          "models_years": "GM GMLAN / Global A (2007–2019)",
+          "category": "active_test",
+          "ecu_name": "ECM",
+          "tx_header": "7E0",
+          "rx_header": "7E8",
+          "pre_commands": ["ATSP6", "ATSH 7E0", "10 03"],
+          "action_hex": "",
+          "keepalive_hex": "3E 00",
+          "release_hex": "AE 00",
+          "expected_positive_prefix": "EE",
+          "security_gate": "none_or_27",
+          "verification_status": "requires_sniff",
+          "risk_level": "medium",
+          "notes": "Uses GMLAN Service $AE (Device Control) or UDS $2F IO Control. Safe parked cool-down after towing."
+        },
+        {
+          "id": "gm_fuel_pump_prime",
+          "title": "Fuel Pump Relay / FPCM Prime Test (Parked)",
+          "models_years": "GM GMLAN / Global A (2007–2019)",
+          "category": "active_test",
+          "ecu_name": "ECM / FPCM",
+          "tx_header": "7E0",
+          "rx_header": "7E8",
+          "pre_commands": ["ATSP6", "ATSH 7E0", "10 03"],
+          "action_hex": "",
+          "release_hex": "AE 00",
+          "expected_positive_prefix": "EE",
+          "security_gate": "none_or_27",
+          "verification_status": "requires_sniff",
+          "risk_level": "medium",
+          "notes": "Commands fuel pump on briefly for pressure/flow testing."
+        }
+      ]
+    },
+    {
+      "platform_id": "vag_mqb_uds",
+      "makes": ["Volkswagen", "Audi", "Skoda", "SEAT"],
+      "protocol": "ISO 15765-4 CAN 11/500 (UDS)",
+      "features": [
+        {
+          "id": "vag_needle_sweep",
+          "title": "Gauge Needle Sweep (Staging)",
+          "models_years": "VW Golf Mk7, GTI, Jetta, Tiguan, Audi A3/A4/Q5 (MQB 2013–2020; SFD on 2021+)",
+          "category": "coding_persistent",
+          "ecu_name": "17 - Instrument Cluster",
+          "tx_header": "714",
+          "rx_header": "77E",
+          "pre_commands": ["ATSP6", "ATSH 714", "10 03"],
+          "read_hex": "22 06 00",
+          "action_hex": "2E 06 00 [Byte1 Bit0=1]",
+          "expected_positive_prefix": "6E 06 00",
+          "security_gate": "sgm_blocked_newer",
+          "verification_status": "community_documented",
+          "risk_level": "low",
+          "notes": "Long Coding Byte 1 Bit 0 (DID 0600 on MQB clusters). Read full 22 06 00 coding string first, set Bit 0 of Byte 1, write back via 2E 06 00. 2021+ SFD/SFD2 vehicles return NRC 33."
+        },
+        {
+          "id": "vag_start_stop_voltage",
+          "title": "Auto Start-Stop Disable (Voltage Limit Method)",
+          "models_years": "VW / Audi MQB (2013–2019, pre-SFD)",
+          "category": "coding_persistent",
+          "ecu_name": "19 - CAN Gateway",
+          "tx_header": "710",
+          "rx_header": "77A",
+          "pre_commands": ["ATSP6", "ATSH 710", "10 03"],
+          "read_hex": "22 [StartStopVoltageDID]",
+          "action_hex": "2E [StartStopVoltageDID] [12.1V]",
+          "expected_positive_prefix": "6E",
+          "security_gate": "seed_key_27",
+          "verification_status": "experimental_unverified",
+          "risk_level": "medium",
+          "notes": "Raises start-stop voltage threshold from ~7.6V to 12.1V so engine stays running. Exact adaptation DID varies by Gateway software version; blocked on 2020+ SFD."
+        }
+      ]
+    },
+    {
+      "platform_id": "bmw_f_g_series",
+      "makes": ["BMW", "MINI"],
+      "protocol": "ISO 15765-4 CAN / ENET UDS",
+      "features": [
+        {
+          "id": "bmw_battery_register",
+          "title": "12V Battery Replacement Registration",
+          "models_years": "BMW E/F/G-series (2006–2023)",
+          "category": "service_routine",
+          "ecu_name": "DME / DDE / BDC",
+          "tx_header": "6F1",
+          "rx_header": "612",
+          "pre_commands": ["ATSP6", "ATSH 6F1", "10 03"],
+          "action_hex": "31 01 [BatteryResetRID]",
+          "expected_positive_prefix": "71 01",
+          "security_gate": "seed_key_27",
+          "verification_status": "experimental_unverified",
+          "risk_level": "medium",
+          "notes": "Resets IBS/power-management battery aging history after installing same-spec battery. BMW extended addressing (6F1 + target ECU byte) required."
+        }
+      ]
+    },
+    {
+      "platform_id": "hyundai_kia_uds",
+      "makes": ["Hyundai", "Kia", "Genesis"],
+      "protocol": "ISO 15765-4 CAN 11/500 (UDS)",
+      "features": [
+        {
+          "id": "hk_epb_service_mode",
+          "title": "Electronic Parking Brake (EPB) Pad Service Mode",
+          "models_years": "Elantra, Sonata, Tucson, Santa Fe, Palisade, K5, Telluride (2017–2025)",
+          "category": "service_routine",
+          "ecu_name": "EPB / ESC Module",
+          "tx_header": "7D1",
+          "rx_header": "7D9",
+          "pre_commands": ["ATSP6", "ATSH 7D1", "10 03"],
+          "action_hex": "31 01 [EPB_Retract_RID]",
+          "release_hex": "31 01 [EPB_Close_RID]",
+          "expected_positive_prefix": "71 01",
+          "security_gate": "seed_key_27",
+          "verification_status": "requires_sniff",
+          "risk_level": "high",
+          "notes": "Retracts rear EPB calipers for pad replacement. Candidate for ICON T10 Y-splitter sniff on 2024 Elantra Hybrid."
+        },
+        {
+          "id": "hk_bms_12v_reset",
+          "title": "12V Battery Sensor / BMS Reset",
+          "models_years": "Hyundai / Kia / Genesis (2018–2025)",
+          "category": "service_routine",
+          "ecu_name": "BCM / IBU / BMS",
+          "tx_header": "7A0",
+          "rx_header": "7A8",
+          "pre_commands": ["ATSP6", "ATSH 7A0", "10 03"],
+          "action_hex": "31 01 [BMS_Reset_RID]",
+          "expected_positive_prefix": "71 01",
+          "security_gate": "none_or_27",
+          "verification_status": "experimental_unverified",
+          "risk_level": "low",
+          "notes": "Clears learned 12V battery age/resistance after battery replacement."
+        }
+      ]
+    },
+    {
+      "platform_id": "honda_acura_uds",
+      "makes": ["Honda", "Acura"],
+      "protocol": "ISO 15765-4 CAN 11/500 (UDS)",
+      "features": [
+        {
+          "id": "honda_epb_maintenance",
+          "title": "EPB Brake Maintenance Mode",
+          "models_years": "CR-V (2017+), Civic (2016+), Accord (2018+), Pilot",
+          "category": "service_routine",
+          "ecu_name": "VSA / EPB Module",
+          "tx_header": "7B0",
+          "rx_header": "7B8",
+          "pre_commands": ["ATSP6", "ATSH 7B0", "10 03"],
+          "action_hex": "31 01 [EPB_RID]",
+          "expected_positive_prefix": "71 01",
+          "security_gate": "none_or_27",
+          "verification_status": "requires_sniff",
+          "risk_level": "high",
+          "notes": "Candidate for ICON T10 sniff on 2017 CR-V."
+        }
+      ]
+    },
+    {
+      "platform_id": "subaru_uds",
+      "makes": ["Subaru"],
+      "protocol": "ISO 15765-4 CAN 11/500 (UDS)",
+      "features": [
+        {
+          "id": "subaru_epb_maintenance",
+          "title": "EPB Pad Replacement Maintenance Mode",
+          "models_years": "Legacy / Outback (2015+), Forester (2019+), Crosstrek (2018+)",
+          "category": "service_routine",
+          "ecu_name": "EPB Module",
+          "tx_header": "7B0",
+          "rx_header": "7B8",
+          "pre_commands": ["ATSP6", "ATSH 7B0", "10 03"],
+          "action_hex": "31 01 [EPB_RID]",
+          "expected_positive_prefix": "71 01",
+          "security_gate": "none_or_27",
+          "verification_status": "requires_sniff",
+          "risk_level": "high",
+          "notes": "Candidate for ICON T10 sniff on 2015 Subaru Legacy."
+        }
+      ]
+    },
+    {
+      "platform_id": "mercedes_uds",
+      "makes": ["Mercedes-Benz"],
+      "protocol": "ISO 15765-4 CAN 11/500 (UDS)",
+      "features": [
+        {
+          "id": "mb_assyst_oil_reset",
+          "title": "ASSYST PLUS Service Reset",
+          "models_years": "W212 E-Class, W204/W205 C-Class, GLE/GLC (2010–2020)",
+          "category": "service_routine",
+          "ecu_name": "IC / ZGW (Instrument Cluster)",
+          "tx_header": "7E0",
+          "rx_header": "7E8",
+          "pre_commands": ["ATSP6", "10 03"],
+          "action_hex": "31 01 [ASSYST_Reset_RID]",
+          "expected_positive_prefix": "71 01",
+          "security_gate": "seed_key_27",
+          "verification_status": "requires_sniff",
+          "risk_level": "medium",
+          "notes": "Candidate for ICON T10 sniff on 2016 E350 4Matic (W212)."
+        }
+      ]
+    },
+    {
+      "platform_id": "stellantis_fca_uds",
+      "makes": ["Chrysler", "Jeep", "Dodge", "Ram"],
+      "protocol": "ISO 15765-4 CAN 11/500 (UDS)",
+      "features": [
+        {
+          "id": "fca_epb_service",
+          "title": "EPB Brake Service Mode (Pre-SGM or with SGM Bypass)",
+          "models_years": "Grand Cherokee, Wrangler, Pacifica, Ram 1500 (2014–2017 direct; 2018+ requires physical SGM bypass cable)",
+          "category": "service_routine",
+          "ecu_name": "ABS / EPB",
+          "tx_header": "744",
+          "rx_header": "764",
+          "pre_commands": ["ATSP6", "ATSH 744", "10 03"],
+          "action_hex": "31 01 [EPB_RID]",
+          "expected_positive_prefix": "71 01",
+          "security_gate": "sgm_blocked_newer",
+          "verification_status": "experimental_unverified",
+          "risk_level": "high",
+          "notes": "2018+ FCA/Stellantis vehicles have a hardware Security Gateway Module (SGM) blocking all OBD2 writes unless a bypass cable is installed."
+        }
+      ]
+    }
+  ]
+}
