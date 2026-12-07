@@ -778,7 +778,7 @@
           <div>
             <div class="flex flex-wrap items-center justify-between gap-2">
             <h2 class="text-base font-bold text-white">Scanner</h2>
-            <span id="appVersionBadge" class="px-2.5 py-0.5 rounded-full text-[11px] font-mono font-semibold bg-cyan-500/15 text-cyan-300 border border-cyan-500/35">UI v5.1.0 • 2026-12-07</span>
+            <span id="appVersionBadge" class="px-2.5 py-0.5 rounded-full text-[11px] font-mono font-semibold bg-cyan-500/15 text-cyan-300 border border-cyan-500/35">UI v5.2.0 • 2026-12-07</span>
           </div>
             <p class="text-xs text-slate-400">Pair or switch your OBD2 adapter.</p>
           </div>
@@ -794,8 +794,8 @@
           </div>
           <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-800/80">
             <label class="inline-flex items-center gap-2 text-xs font-semibold text-slate-200 cursor-pointer">
-              <input id="cloudSyncToggleChk" type="checkbox" checked class="w-4 h-4 accent-emerald-500 rounded" />
-              <span>Cloud Sync to Google Drive <span class="text-slate-400 font-normal">(turn Off for local-only / sharing)</span></span>
+              <input id="cloudSyncToggleChk" type="checkbox" class="w-4 h-4 accent-emerald-500 rounded" />
+              <span>Developer log sync to Google Drive <span class="text-slate-400 font-normal">(owner only; sends drive logs to the developer's Drive)</span></span>
             </label>
           </div>
           <div id="driveSyncStatusLine" class="text-xs font-mono text-slate-400">Status: Ready</div>
@@ -6658,7 +6658,7 @@
     // Clickable Top-Left App Icon -> About Popup (v4.14.1)
     // -------------------------------------------------------------------------
     const APP_BUILD_INFO = {
-      version: 'v5.1.0',
+      version: 'v5.2.0',
       date: '2026-12-05',
       timestamp: '09:20:00 AM ET',
       iso: '2026-12-05T09:20:00-05:00'
@@ -8085,7 +8085,7 @@
       <div class="rounded-xl bg-slate-900/90 border border-slate-800 divide-y divide-slate-800/80 text-xs">
         <div class="flex items-center justify-between px-3.5 py-2.5">
           <span class="text-slate-400">Version</span>
-          <span id="aboutVersionVal" class="font-mono font-semibold text-cyan-300">v5.1.0</span>
+          <span id="aboutVersionVal" class="font-mono font-semibold text-cyan-300">v5.2.0</span>
         </div>
         <div class="flex items-center justify-between px-3.5 py-2.5">
           <span class="text-slate-400">Build Date</span>
@@ -8192,6 +8192,33 @@
       <div class="flex gap-2">
         <button id="uxFaultMore" type="button" class="flex-1 py-3 rounded-xl bg-slate-800 border border-slate-700 text-slate-200 text-sm font-semibold">See all checks</button>
         <button id="uxFaultClose" type="button" class="flex-1 py-3 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white text-sm font-semibold">Got it</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- UX v5.2: Vehicle Controls risk warning (Claude 2026-12-07) -->
+  <div id="uxRisk" class="ux-sheet hidden">
+    <div class="space-y-4">
+      <div class="flex items-center gap-3">
+        <div class="w-11 h-11 rounded-2xl flex items-center justify-center shrink-0 bg-amber-500/15 text-amber-300">
+          <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+        </div>
+        <h3 class="text-lg font-bold text-white">Before you use Vehicle Controls</h3>
+      </div>
+      <ul class="text-sm text-slate-300 space-y-2 list-disc pl-5">
+        <li>These controls send commands to your car's engine computer and change how it runs.</li>
+        <li><strong class="text-white">Use at your own risk.</strong> You are responsible for your vehicle, its warranty, and following the emissions and road laws where you live.</li>
+        <li>High idle and max fan only run while the car is stopped (0 mph).</li>
+        <li>Don't change controls while driving. To stop everything, tap <strong class="text-white">Undo all</strong> or unplug the adapter.</li>
+        <li>OBD2 Pro Link is not made or approved by your car's manufacturer and doesn't replace a mechanic.</li>
+      </ul>
+      <label class="flex items-start gap-3 rounded-xl bg-slate-900/70 border border-slate-800 p-3 cursor-pointer">
+        <input id="uxRiskChk" type="checkbox" class="mt-0.5 w-5 h-5 accent-cyan-500">
+        <span class="text-sm text-slate-200">I understand and accept the risk.</span>
+      </label>
+      <div class="flex gap-2">
+        <button id="uxRiskCancel" type="button" class="flex-1 py-3 rounded-xl bg-slate-800 border border-slate-700 text-slate-200 text-sm font-semibold">Cancel</button>
+        <button id="uxRiskOk" type="button" disabled class="flex-1 py-3 rounded-xl bg-cyan-600 text-white text-sm font-semibold disabled:opacity-40">Turn on</button>
       </div>
     </div>
   </div>
@@ -8662,10 +8689,79 @@
       setInterval(checkNewFaults, 2000);
     }
 
+
+    /* ---------- Vehicle Controls: use-at-your-own-risk step (Claude 2026-12-07) ---------- */
+    const RISK_KEY = 'obd2_controls_risk_accepted_v1';
+    let riskThen = null;
+    function initRisk() {
+      if (typeof toggleVehicleControlFeature !== 'function' || !$('uxRisk')) return;
+      const orig = toggleVehicleControlFeature;
+      toggleVehicleControlFeature = function (feature) {
+        const rt = (typeof vehicleControlsRuntime !== 'undefined') ? vehicleControlsRuntime : null;
+        const isOn = !!(rt && feature && (rt.savedEnabled[feature.id] || rt.activeTimers[feature.id]));
+        if (!isOn && !showcase && LS.get(RISK_KEY, '') === '') {
+          riskThen = () => orig(feature);
+          $('uxRiskChk').checked = false; $('uxRiskOk').disabled = true;
+          $('uxRisk').classList.remove('hidden');
+          return;
+        }
+        return orig(feature);
+      };
+      $('uxRiskChk').addEventListener('change', (e) => { $('uxRiskOk').disabled = !e.target.checked; });
+      $('uxRiskCancel').addEventListener('click', () => { riskThen = null; $('uxRisk').classList.add('hidden'); });
+      $('uxRiskOk').addEventListener('click', () => {
+        if (!$('uxRiskChk').checked) return;
+        LS.set(RISK_KEY, new Date().toISOString());
+        $('uxRisk').classList.add('hidden');
+        const f = riskThen; riskThen = null; if (f) f();
+      });
+    }
+
+    /* ---------- Anonymous data sharing (opt-in) + one install id with the phone ---------- */
+    function nativeObd() { return window.AndroidObd || null; }
+    function syncInstallId() {
+      const n = nativeObd();
+      if (!n || typeof n.getInstallId !== 'function') return;
+      try {
+        const local = LS.get('obd2_install_id', '');
+        if (local && typeof n.adoptInstallId === 'function') n.adoptInstallId(local);
+        const id = n.getInstallId();
+        if (id) LS.set('obd2_install_id', id);
+      } catch (e) {}
+    }
+    function shareOn() { const n = nativeObd(); try { return !!(n && n.hasTelemetryConsent && n.hasTelemetryConsent()); } catch (e) { return false; } }
+    function setShare(yes) { const n = nativeObd(); try { if (n && n.setTelemetryConsent) n.setTelemetryConsent(!!yes); } catch (e) {} syncShareUi(); }
+    function syncShareUi() { ['uxShareChk', 'uxObShareChk'].forEach((id) => { if ($(id)) $(id).checked = shareOn(); }); }
+    function initShare() {
+      syncInstallId();
+      const native = !!(nativeObd() && nativeObd().setTelemetryConsent);
+      const card = $('uxPrefsCard');
+      if (card && native && !$('uxShareChk')) {
+        const row = document.createElement('label');
+        row.className = 'flex items-center justify-between py-2 border-t border-slate-800 cursor-pointer';
+        row.innerHTML = `<span><span class="block text-sm text-slate-200">Share anonymous car data</span><span class="block text-[11px] text-slate-400">One summary per drive: car model, sensor ranges, trouble codes. No location, no name, partial VIN only. Helps us spot common problems. Off unless you turn it on.</span></span><input id="uxShareChk" type="checkbox" class="w-5 h-5 accent-cyan-500 shrink-0 ml-3">`;
+        card.appendChild(row);
+        $('uxShareChk').addEventListener('change', (e) => setShare(e.target.checked));
+      }
+      const ob3 = $('uxOb3');
+      if (ob3 && native && !$('uxObShareChk')) {
+        const l = document.createElement('label');
+        l.className = 'flex items-start gap-3 rounded-xl bg-slate-900/70 border border-slate-800 p-3 cursor-pointer';
+        l.innerHTML = `<input id="uxObShareChk" type="checkbox" class="mt-0.5 w-5 h-5 accent-cyan-500"><span class="text-sm text-slate-200">Share anonymous car data to help improve diagnostics<span class="block text-[11px] text-slate-400">No location or name, partial VIN only. You can turn this off in Settings.</span></span>`;
+        ob3.appendChild(l);
+        $('uxObShareChk').addEventListener('change', (e) => setShare(e.target.checked));
+      }
+      syncShareUi();
+    }
+
     function init() {
       $('uxHeroSvc')?.addEventListener('click', () => switchView('history'));
       $('uxHeroLast')?.addEventListener('click', () => switchView('history'));
-      markPro(); applyPro(); addScanSeg(); moveIntoHistory(); addPrefs(); syncPrefs(); addGaugeButton(); applyGauges(); initOnboard(); initFault(); renderHero();
+      markPro(); applyPro(); addScanSeg(); moveIntoHistory(); addPrefs(); syncPrefs(); addGaugeButton(); applyGauges(); initOnboard(); initFault(); initRisk(); initShare(); renderHero();
+      try {   // Drive checkbox shows the phone's real setting (off by default for new installs)
+        const n = window.AndroidObd;
+        if (n && typeof n.getStateJson === 'function' && $('cloudSyncToggleChk')) $('cloudSyncToggleChk').checked = !!JSON.parse(n.getStateJson()).cloudSync;
+      } catch (e) {}
       setInterval(() => { renderHero(); syncPrefs(); }, 1500);
     }
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();

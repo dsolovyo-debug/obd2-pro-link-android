@@ -94,9 +94,18 @@ object AppConfig {
             .edit().putString("saved_scanner_macs", cur.joinToString(",")).apply()
     }
 
-    fun isCloudSyncEnabled(ctx: Context): Boolean =
-        ctx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            .getBoolean("cloud_sync_enabled", true)
+    /**
+     * Google Drive sync sends drive logs to the owner's personal Drive (the developer's Apps Script),
+     * so it is OFF for new installs. Phones that already synced to Drive before 2026-12-07 (the
+     * owner's own phones) keep it on. Claude 2026-12-07.
+     */
+    fun isCloudSyncEnabled(ctx: Context): Boolean {
+        val p = ctx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        if (p.contains("cloud_sync_enabled")) return p.getBoolean("cloud_sync_enabled", false)
+        val legacy = runCatching { ObdLocalDb(ctx).use { it.hasUsedDriveSync() } }.getOrDefault(false)
+        p.edit().putBoolean("cloud_sync_enabled", legacy).apply()
+        return legacy
+    }
 
     fun setCloudSyncEnabled(ctx: Context, enabled: Boolean) {
         ctx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)

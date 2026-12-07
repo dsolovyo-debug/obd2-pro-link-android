@@ -223,6 +223,10 @@ class MainActivity : AppCompatActivity() {
 
     private fun cachedUiFile(): java.io.File = java.io.File(filesDir, "ui/index.html")
 
+    /** Play (release) builds only ever run the screen code that shipped inside the reviewed app bundle.
+     *  Pulling index.html from GitHub at run time is kept for debug/sideload builds only. Claude 2026-12-07. */
+    private val remoteUiAllowed: Boolean get() = BuildConfig.DEBUG
+
     private fun appVersionCode(): Long = try {
         val info = packageManager.getPackageInfo(packageName, 0)
         if (Build.VERSION.SDK_INT >= 28) info.longVersionCode else @Suppress("DEPRECATION") info.versionCode.toLong()
@@ -235,6 +239,10 @@ class MainActivity : AppCompatActivity() {
     private fun currentUiHtml(): String {
         val f = cachedUiFile()
         val stamp = java.io.File(filesDir, "ui/version.txt")
+        if (!remoteUiAllowed) {
+            runCatching { f.delete(); stamp.delete() }   // drop any copy an older build downloaded
+            return assets.open("index.html").bufferedReader().use { it.readText() }
+        }
         try {
             if (f.exists() && stamp.exists() && stamp.readText().trim() == appVersionCode().toString()) {
                 val html = f.readText()
@@ -252,6 +260,7 @@ class MainActivity : AppCompatActivity() {
         "https://github.com/dsolovyo-debug/obd2-pro-link-android/releases/download/latest/app-debug.apk"
 
     private fun refreshUiInBackground(forceReloadOnUpdate: Boolean = false) {
+        if (!remoteUiAllowed) return
         uiScope.launch {
             val fresh = withContext(Dispatchers.IO) {
                 try {
@@ -534,6 +543,24 @@ class MainActivity : AppCompatActivity() {
         @JavascriptInterface
         fun setCarAutoParamsForCar(carKey: String, csv: String) {
             AppConfig.setCarAutoParams(this@MainActivity, csv, carKey)
+        }
+
+        /** Opt-in anonymous data sharing to Supabase (TelemetryUploader). */
+        @JavascriptInterface
+        fun setTelemetryConsent(yes: Boolean) { TelemetryUploader.setConsent(this@MainActivity, yes) }
+
+        @JavascriptInterface
+        fun hasTelemetryConsent(): Boolean = TelemetryUploader.hasConsent(this@MainActivity)
+
+        /** Same install id the server knows this phone by (reports, purchases, AI limits). */
+        @JavascriptInterface
+        fun getInstallId(): String = TelemetryUploader.installId(this@MainActivity)
+
+        /** Keep the id the page already used (AI limits, purchases) if this phone has none yet. */
+        @JavascriptInterface
+        fun adoptInstallId(id: String) {
+            val p = getSharedPreferences(AppConfig.PREFS_NAME, MODE_PRIVATE)
+            if (!p.contains("install_id") && Regex("^[0-9a-fA-F-]{36}$").matches(id)) p.edit().putString("install_id", id.lowercase()).apply()
         }
 
         @JavascriptInterface

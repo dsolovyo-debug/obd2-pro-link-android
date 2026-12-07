@@ -114,6 +114,14 @@ class ObdLocalDb(context: Context) : SQLiteOpenHelper(context, "obd2_pro_link.db
         )
     }
 
+    /** True if this phone has ever sent drive data to Google Drive (or has some waiting to go). */
+    @Synchronized
+    fun hasUsedDriveSync(): Boolean = runCatching {
+        readableDatabase.rawQuery(
+            "SELECT (SELECT COUNT(*) FROM sessions WHERE synced_rows > 0) + (SELECT COUNT(*) FROM pending_batches)", null
+        ).use { c -> c.moveToFirst() && c.getInt(0) > 0 }
+    }.getOrDefault(false)
+
     @Synchronized
     fun countPendingBatches(): Pair<Int, Int> {
         readableDatabase.rawQuery(

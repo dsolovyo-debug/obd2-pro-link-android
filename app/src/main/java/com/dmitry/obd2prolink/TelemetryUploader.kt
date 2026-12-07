@@ -1,0 +1,140 @@
+package com.dmitry.obd2prolink
+
+import android.content.Context
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.File
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import java.util.TimeZone
+import java.util.UUID
+
+/**
+ * Sends a one-per-drive summary to the Supabase "ingest" function, only after the user has said yes
+ * ("Share anonymous car data"). The server keeps 11 VIN characters, rounds the odometer to thousands
+ * and stores min/max/average per signal; no location, no raw rows. Failed sends wait in a small
+ * folder and go out with the next drive. Claude 2026-12-07.
+ */
+object TelemetryUploader {
+    private const val KEY_INSTALL = "install_id"
+    private const val KEY_CONSENT_VER = "telemetry_consent_version"
+    private const val KEY_CONSENT_AT = "telemetry_consented_at"
+    private const val MAX_QUEUE = 50
+
+    private fun prefs(ctx: Context) = ctx.getSharedPreferences(AppConfig.PREFS_NAME, Context.MODE_PRIVATE)
+
+    fun installId(ctx: Context): String {
+        val p = prefs(ctx)
+        p.getString(KEY_INSTALL, null)?.let { return it }
+        val id = UUID.randomUUID().toString()
+        p.edit().putString(KEY_INSTALL, id).apply()
+        return id
+    }
+
+    fun hasConsent(ctx: Context): Boolean = prefs(ctx).getString(KEY_CONSENT_VER, null) != null
+
+    fun setConsent(ctx: Context, yes: Boolean) {
+        val e = prefs(ctx).edit()
+        if (yes) e.putString(KEY_CONSENT_VER, AppConfig.TELEMETRY_CONSENT_VERSION).putString(KEY_CONSENT_AT, isoNow())
+        else e.remove(KEY_CONSENT_VER).remove(KEY_CONSENT_AT)
+        e.apply()
+        if (!yes) runCatching { queueDir(ctx).listFiles()?.forEach { it.delete() } }
+    }
+
+    /** Running min / max / sum / count per numeric signal for one drive. */
+    class SessionStats {
+        private val s = HashMap<String, DoubleArray>()   // n, min, max, sum
+        fun add(row: JSONObject) {
+            val it = row.keys()
+            while (it.hasNext()) {
+                val k = it.next()
+                if (k == "ts" || k == "type") continue
+                val v = row.optDouble(k, Double.NaN)
+                if (v.isNaN() || v.isInfinite()) continue
+                val a = s.getOrPut(k) { doubleArrayOf(0.0, v, v, 0.0) }
+                a[0] += 1; if (v < a[1]) a[1] = v; if (v > a[2]) a[2] = v; a[3] += v
+            }
+        }
+        fun max(k: String): Double? = s[k]?.get(2)
+        fun toJson(): JSONObject = JSONObject().apply {
+            for ((k, a) in s) if (a[0] > 0) put(k, JSONObject().put("n", a[0].toInt()).put("min", a[1]).put("max", a[2]).put("avg", a[3] / a[0]))
+        }
+    }
+
+    fun buildPayload(
+        ctx: Context, sessionId: String, startedAtMs: Long, durationS: Long, vin: String, vehicleName: String,
+        stats: SessionStats, sampleCount: Int, dtcs: List<String>, watchMode: Boolean, faultMode: Boolean, appVersion: String
+    ): JSONObject {
+        val p = prefs(ctx)
+        val parts = vehicleName.trim().split(Regex("\\s+"))
+        val year = parts.firstOrNull()?.toIntOrNull()?.takeIf { it in 1980..2100 }
+        val make = if (year != null) parts.getOrNull(1) else parts.getOrNull(0)
+        val model = parts.drop(if (year != null) 2 else 1).joinToString(" ").take(64).ifBlank { null }
+        return JSONObject().apply {
+            put("install_id", installId(ctx))
+            put("consent_version", p.getString(KEY_CONSENT_VER, ""))
+            put("consented_at", p.getString(KEY_CONSENT_AT, ""))
+            put("app_version", appVersion)
+            put("vehicle", JSONObject().apply {
+                if (vin.length >= 11) put("vin", vin.uppercase())
+                if (year != null) put("model_year", year)
+                if (make != null) put("make", make)
+                if (model != null) put("model", model)
+            })
+            put("session", JSONObject().apply {
+                put("client_session", sessionId)
+                put("started_at", iso(startedAtMs))
+                put("duration_s", durationS)
+                stats.max("odometerMi")?.let { put("odometer_mi", it) }
+                put("sample_count", sampleCount)
+                put("watch_mode", watchMode)
+                put("fault_mode", faultMode)
+            })
+            put("signal_stats", stats.toJson())
+            put("dtcs", JSONArray().apply { dtcs.distinct().forEach { put(JSONObject().put("code", it).put("kind", "stored")) } })
+        }
+    }
+
+    /** Queue this drive's summary and try to send everything waiting. Never throws. */
+    suspend fun submit(ctx: Context, payload: JSONObject) = withContext(Dispatchers.IO) {
+        if (!hasConsent(ctx)) return@withContext
+        runCatching {
+            val dir = queueDir(ctx)
+            File(dir, "s_${System.currentTimeMillis()}.json").writeText(payload.toString())
+            dir.listFiles()?.sortedBy { it.name }?.let { files -> files.dropLast(MAX_QUEUE).forEach { it.delete() } }
+        }
+        flush(ctx)
+    }
+
+    suspend fun flush(ctx: Context) = withContext(Dispatchers.IO) {
+        if (!hasConsent(ctx)) return@withContext
+        val files = queueDir(ctx).listFiles()?.sortedBy { it.name } ?: return@withContext
+        for (f in files) {
+            val code = runCatching { post(f.readText()) }.getOrDefault(-1)
+            if (code in 200..299 || code == 400 || code == 403) f.delete()   // sent, or never acceptable
+            else break                                                       // offline / server busy: retry next drive
+        }
+    }
+
+    private fun post(body: String): Int {
+        val conn = java.net.URL("${AppConfig.TELEMETRY_BASE_URL}/ingest").openConnection() as java.net.HttpURLConnection
+        return try {
+            conn.requestMethod = "POST"
+            conn.connectTimeout = 10000
+            conn.readTimeout = 20000
+            conn.doOutput = true
+            conn.setRequestProperty("Content-Type", "application/json")
+            conn.setRequestProperty("apikey", AppConfig.TELEMETRY_PUBLISHABLE_KEY)
+            conn.setRequestProperty("Authorization", "Bearer ${AppConfig.TELEMETRY_PUBLISHABLE_KEY}")
+            conn.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
+            conn.responseCode
+        } finally { conn.disconnect() }
+    }
+
+    private fun queueDir(ctx: Context) = File(ctx.filesDir, "telemetry_queue").apply { mkdirs() }
+    private fun isoNow() = iso(System.currentTimeMillis())
+    private fun iso(ms: Long): String = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", Locale.US).apply { timeZone = TimeZone.getTimeZone("UTC") }.format(Date(ms))
+}

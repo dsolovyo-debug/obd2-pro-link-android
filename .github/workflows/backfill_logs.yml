@@ -1,0 +1,22 @@
+name: Backfill Drive logs to Supabase (one-time)
+
+# Manual only. Copies the owner's existing drive logs from Google Drive into Supabase.
+# Re-running is safe (the server upserts per drive). Claude 2026-12-07.
+on:
+  workflow_dispatch:
+
+jobs:
+  backfill:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install Google client
+        run: pip install --quiet google-api-python-client google-auth
+      - name: Backfill
+        env:
+          GDRIVE_SERVICE_ACCOUNT_JSON: ${{ secrets.GDRIVE_SERVICE_ACCOUNT_JSON }}
+        run: python .github/scripts/backfill_drive_logs.py

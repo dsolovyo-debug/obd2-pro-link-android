@@ -312,6 +312,7 @@ class ObdCaptureService : Service() {
                     continue
                 }
                 updateTripStats(st, row)
+                st.stats.add(row)
                 pendingRows.add(row)
                 totalRows++
                 currentTotalRows = totalRows
@@ -364,6 +365,7 @@ class ObdCaptureService : Service() {
                     db.wipeSyncedLocalLogs()
                 }
             }
+            if (totalRows >= 5) submitTelemetry(sessionId, st, detectedVin, vehicleName, totalRows, dtcList)
             updateStatus("Completed $vehicleName ($totalRows rows) — auto-disconnected")
             if (totalRows >= 5) {
                 postTripSummaryNotification(
@@ -398,7 +400,21 @@ class ObdCaptureService : Service() {
     }
 
     /** Values carried between polling cycles of one capture session. */
+    /** Opt-in only: one summary per drive to Supabase (see TelemetryUploader). Claude 2026-12-07. */
+    private suspend fun submitTelemetry(sessionId: String, st: CaptureState, vin: String, vehicleName: String, rows: Int, dtcs: List<String>) {
+        runCatching {
+            if (!TelemetryUploader.hasConsent(this)) return
+            val payload = TelemetryUploader.buildPayload(
+                this, sessionId, st.startedMs, (System.currentTimeMillis() - st.startedMs) / 1000, vin, vehicleName,
+                st.stats, rows, dtcs, st.watchMode, st.faultMode, BuildConfig.VERSION_NAME
+            )
+            TelemetryUploader.submit(this, payload)
+        }
+    }
+
     private class CaptureState {
+        val stats = TelemetryUploader.SessionStats()   // per-drive summary for the opt-in Supabase upload
+        val startedMs = System.currentTimeMillis()
         var lastCoolant: Double? = null
         var lastIntake: Double? = null
         var lastStft: Double? = null
