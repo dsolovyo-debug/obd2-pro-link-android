@@ -25,7 +25,11 @@ Deno.serve(async (req) => {
   if (!UUID_RE.test(installId)) {
     return new Response(JSON.stringify({ error: "install_id" }), { status: 400, headers: CORS });
   }
-  const { error } = await supabase.from("installs").delete().eq("install_id", installId);
+  const [{ error: e1 }, { error: e2 }] = await Promise.all([
+    supabase.from("installs").delete().eq("install_id", installId),
+    supabase.from("email_report_prefs").delete().eq("install_id", installId),
+  ]);
+  const error = e1 || e2;
   return new Response(JSON.stringify(error ? { error: "delete failed" } : { ok: true, deleted: true }), {
     status: error ? 500 : 200,
     headers: { ...CORS, "Content-Type": "application/json" },

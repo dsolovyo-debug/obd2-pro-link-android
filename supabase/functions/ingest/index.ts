@@ -196,8 +196,66 @@ Deno.serve(async (req) => {
     }
   }
 
+  // Optional post-drive alert / 5,000-mile report email via Resend (never fails ingest).
+  let emailSent = false;
+  try {
+    const resendKey = Deno.env.get("RESEND_API_KEY") ?? "";
+    const sigSecret = Deno.env.get("EMAIL_SIGNING_SECRET") ?? "";
+    const hrKind = hr && typeof hr === "object" ? str(hr.kind, 16) : null;
+    const hrStatus = hr && typeof hr === "object" ? str(hr.status, 12) : null;
+    const isAlert = dtcRows.length > 0 || hrStatus === "attention" || hrKind === "manifested" || hrKind === "milestone_5k";
+    if (isAlert && resendKey && sigSecret.length >= 16) {
+      const { data: ep } = await supabase
+        .from("email_report_prefs")
+        .select("email, owner_name, enabled, verified_at, last_alert_sig, last_alert_sent_at")
+        .eq("install_id", installId)
+        .maybeSingle();
+      if (ep && ep.enabled && ep.verified_at && ep.email) {
+        const codes = [...new Set(dtcRows.map((d) => d.code))].sort();
+        const sig = `${veh.id}|${hrKind || "dtc"}|${codes.join(",")}`;
+        const lastMs = ep.last_alert_sent_at ? Date.parse(String(ep.last_alert_sent_at)) : 0;
+        const cooled = ep.last_alert_sig !== sig || !lastMs || (Date.now() - lastMs) >= 6 * 3600 * 1000;
+        if (cooled) {
+          const esc = (x: unknown) =>
+            String(x ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+          const enc = new TextEncoder();
+          const key = await crypto.subtle.importKey("raw", enc.encode(sigSecret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+          const rawSig = await crypto.subtle.sign("HMAC", key, enc.encode(`unsubscribe:${installId.toLowerCase()}:${String(ep.email).toLowerCase()}`));
+          const tok = Array.from(new Uint8Array(rawSig)).map((b) => b.toString(16).padStart(2, "0")).join("");
+          const unsub = `${Deno.env.get("SUPABASE_URL")!.replace(/\/$/, "")}/functions/v1/email-reports?action=unsubscribe&i=${encodeURIComponent(installId)}&e=${encodeURIComponent(String(ep.email))}&t=${tok}`;
+          const carTitle = [year ? Math.round(year) : null, str(v.make), str(v.model)].filter(Boolean).join(" ") || `Vehicle (${vinPrefix || "OBD2"})`;
+          const subject = hrKind === "milestone_5k"
+            ? `OBD2 Pro Link — 5,000-Mile Health Report: ${carTitle}`
+            : `OBD2 Pro Link — Post-Drive Alert: ${carTitle}${codes.length ? ` (${codes.join(", ")})` : ""}`;
+          const html = `<div style="font-family:system-ui,-apple-system,sans-serif;max-width:560px;margin:0 auto;color:#0f172a;line-height:1.5">
+            <h2 style="color:${codes.length || hrStatus === "attention" ? "#dc2626" : "#0284c7"}">${esc(subject)}</h2>
+            <p>${ep.owner_name ? `Hi ${esc(ep.owner_name)},` : "Hi,"}</p>
+            <p>Your recent drive for <strong>${esc(carTitle)}</strong> reported ${codes.length ? `fault code(s): <strong>${esc(codes.join(", "))}</strong>` : `status: <strong>${esc(hrStatus || "milestone")}</strong>`}.</p>
+            <p style="font-size:12px;color:#64748b;border-top:1px solid #e2e8f0;padding-top:12px;margin-top:20px">
+              Open OBD2 Pro Link for plain-English explanations and repair tips. <a href="${esc(unsub)}">Unsubscribe</a>.
+            </p>
+          </div>`;
+          const from = Deno.env.get("EMAIL_FROM") || "OBD2 Pro Link <reports@obd2prolink.com>";
+          const res = await fetch("https://api.resend.com/emails", {
+            method: "POST",
+            headers: { "Authorization": `Bearer ${resendKey}`, "Content-Type": "application/json" },
+            body: JSON.stringify({ from, to: [ep.email], subject, html }),
+          });
+          if (res.ok) {
+            emailSent = true;
+            await supabase.from("email_report_prefs").update({
+              last_alert_sig: sig,
+              last_alert_sent_at: new Date().toISOString(),
+              updated_at: new Date().toISOString(),
+            }).eq("install_id", installId);
+          }
+        }
+      }
+    }
+  } catch { /* never break telemetry ingest */ }
+
   return reply(200, {
     ok: true, session_id: sess.id, vehicle_id: veh.id,
-    signals: statRows.length, dtcs: dtcRows.length, health_report: reportStored,
+    signals: statRows.length, dtcs: dtcRows.length, health_report: reportStored, email_sent: emailSent,
   });
 });
