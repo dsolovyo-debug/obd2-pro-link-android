@@ -44,3 +44,4 @@ select
   max(created_at)                                               as last_tested_at
 from public.vehicle_control_outcomes
 group by 1, 2, 3, 4;
+revoke all on public.control_success_rates from anon, authenticated;
