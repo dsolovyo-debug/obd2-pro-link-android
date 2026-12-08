@@ -1120,7 +1120,7 @@
           <span id="controlsStatusPill" class="px-2.5 py-1 rounded-full text-[11px] font-mono font-semibold bg-slate-800 text-slate-300 border border-slate-700">Auto / Stock</span>
         </div>
         <div class="rounded-xl bg-amber-500/10 border border-amber-500/35 px-3 py-2 text-[11px] text-amber-200 leading-relaxed">
-          <strong>Experimental — Not Guaranteed:</strong> Commands vary by year, trim, and ECU firmware, and some newer vehicles lock writes behind a security gateway. <strong>Use strictly at your own risk</strong> (parked, ignition ON unless noted). Please tap <strong>Worked</strong> or <strong>Didn't work</strong> after testing — if you opted into anonymous car data sharing, the ECU's reply code is logged automatically to improve compatibility.
+          <strong>Start with Check my car:</strong> it only reads from your car and changes nothing. <strong>Labs</strong> settings can be undone with Revert. The <strong>Experimental</strong> section is unproven on most cars and is used entirely at your own risk. Commands only run when the car reports 0 mph. If you share anonymous car data, the car's reply is logged so we can learn what works on which models.
         </div>
       </div>
 
@@ -6828,10 +6828,10 @@
     // Clickable Top-Left App Icon -> About Popup (v4.14.1)
     // -------------------------------------------------------------------------
     const APP_BUILD_INFO = {
-      version: 'v5.5.0',
+      version: 'v5.6.0',
       date: '2026-12-07',
-      timestamp: '08:30:00 PM ET',
-      iso: '2026-12-07T20:30:00-05:00'
+      timestamp: '09:40:00 PM ET',
+      iso: '2026-12-07T21:40:00-05:00'
     };
 
     function initAboutAppPopup() {
@@ -7575,9 +7575,131 @@
       const name = (state.vehicle && state.vehicle.name) || '';
       const plat = VEHICLE_CONTROLS_REGISTRY.find(p => p.match(vin, name)) || null;
       if (!plat) return null;
-      // Until a control is confirmed on a real car it is owner-only (developer mode).
+      // Tiers: Check (read-only) + Labs (undoable) + Experimental (own risk) for everyone; 'owner' tier only in owner mode.
       if (controlsOwnerMode()) return plat;
-      return plat.features.some(f => f.verification === 'verified') ? { ...plat, features: plat.features.filter(f => f.verification === 'verified') } : null;
+      const feats = plat.features.filter(f => controlTier(f) !== 'owner');
+      return feats.length ? { ...plat, features: feats } : null;
+    }
+
+    // ---- Controls tiers (Claude v5.6.0) -------------------------------------------------
+    // tier: 'labs' = reversible comfort setting, read-change-one-bit-write with the original saved;
+    //       'experimental' = unproven / service routines / pasted codes, behind an at-your-own-risk unlock;
+    //       'owner' = owner/developer mode only.
+    // probe: a read that changes nothing, used by "Check my car" to see whether this car's module answers.
+    const CONTROL_TIERS = {
+      gm_v8_hold:               { tier: 'experimental', probe: { header: '7E0', read: '1A 90', ok: '5A 90' } },
+      gm_high_idle:             { tier: 'experimental', probe: { header: '7E0', read: '1A 90', ok: '5A 90' } },
+      gm_cooling_fan:           { tier: 'experimental', probe: { header: '7E0', read: '1A 90', ok: '5A 90' } },
+      toy_reverse_beep_single:  { tier: 'labs', probe: { header: '7C0', read: '21 AC', ok: '61 AC' },
+                                  bit: { header: '7C0', read: '21 AC', readOk: '61AC', write: '3B AC', writeOk: '7BAC', mask: 0x40 } },
+      toy_seatbelt_chime_driver:{ tier: 'owner', probe: { header: '7C0', read: '21 A7', ok: '61 A7' } },
+      ford_auto_start_stop_off: { tier: 'experimental', probe: { header: '726', read: '22 F1 88', ok: '62 F1 88' } },
+      ford_double_honk_off:     { tier: 'experimental', probe: { header: '726', read: '22 F1 88', ok: '62 F1 88' } },
+      ford_bambi_mode:          { tier: 'experimental', probe: { header: '726', read: '22 F1 88', ok: '62 F1 88' } },
+      vag_needle_sweep:         { tier: 'experimental', probe: { header: '714', read: '22 06 00', ok: '62 06 00' } },
+      vag_start_stop_voltage:   { tier: 'experimental', probe: { header: '710', read: '22 F1 87', ok: '62 F1 87' } },
+      bmw_battery_register:     { tier: 'experimental' },
+      hk_epb_service_mode:      { tier: 'experimental', probe: { header: '7D1', read: '22 F1 90', ok: '62 F1 90' } },
+      hk_bms_12v_reset:         { tier: 'experimental', probe: { header: '7A0', read: '22 F1 90', ok: '62 F1 90' } },
+      honda_epb_maintenance:    { tier: 'experimental', probe: { header: '7B0', read: '22 F1 90', ok: '62 F1 90' } },
+      subaru_epb_maintenance:   { tier: 'experimental', probe: { header: '7B0', read: '22 F1 90', ok: '62 F1 90' } },
+      mb_assyst_oil_reset:      { tier: 'experimental', probe: { header: '7E0', read: '22 F1 90', ok: '62 F1 90' } },
+      fca_epb_service:          { tier: 'experimental', probe: { header: '744', read: '22 F1 90', ok: '62 F1 90' } }
+    };
+    const LABS_KEY = 'obd2_controls_labs_on_v1';
+    const EXP_KEY = 'obd2_controls_experimental_accepted_v1';
+    const ORIG_KEY = 'obd2_controls_original_values_v1';
+    function controlTier(f) { return (f && CONTROL_TIERS[f.id] && CONTROL_TIERS[f.id].tier) || 'experimental'; }
+    function controlsLabsOn() { try { return localStorage.getItem(LABS_KEY) === '1'; } catch (e) { return false; } }
+    function controlsExpAccepted() { try { return !!localStorage.getItem(EXP_KEY); } catch (e) { return false; } }
+    function controlsVehKey() { return String(state.detectedVin || (state.vehicle && (state.vehicle.vin || state.vehicle.name)) || 'car').toUpperCase(); }
+    function loadOrigValues() { try { return JSON.parse(localStorage.getItem(ORIG_KEY) || '{}'); } catch (e) { return {}; } }
+    function saveOrigValues(m) { try { localStorage.setItem(ORIG_KEY, JSON.stringify(m)); } catch (e) {} }
+    function origKey(f) { return controlsVehKey() + '|' + f.id; }
+    function readBitByte(reply, okPrefix) {
+      const hex = String(reply || '').replace(/[^0-9A-Fa-f]/g, '').toUpperCase();
+      const i = hex.indexOf(okPrefix);
+      if (i < 0 || hex.length < i + okPrefix.length + 2) return null;
+      return parseInt(hex.substr(i + okPrefix.length, 2), 16);
+    }
+    const hex2 = (n) => n.toString(16).toUpperCase().padStart(2, '0');
+
+    // Labs: read the current byte, save it once, set only this feature's bit, write, read back to verify.
+    async function runLabsBitFeature(feature, revert) {
+      const b = CONTROL_TIERS[feature.id].bit;
+      const finish = (parsed) => {
+        vehicleControlsRuntime.lastOutcome[feature.id] = parsed;
+        logControlOutcomeToCloud(feature, parsed.outcome, parsed.nrcHex, null);
+        renderVehicleControlsCards();
+        if (typeof showToast === 'function') showToast(parsed.label);
+      };
+      const curReply = await sendControlCanFrame(b.header, b.read, null, true);
+      const cur = readBitByte(curReply, b.readOk);
+      if (cur === null) { const parsed = classifyControlReply(curReply, b.readOk); appendControlLog(`${feature.title} [Read ${b.read}] -> ${parsed.label}`); return finish(parsed.outcome === 'positive' ? { outcome: 'unknown', nrcHex: null, label: 'Unexpected reply — nothing was changed' } : parsed); }
+      const origs = loadOrigValues(); const k = origKey(feature);
+      let target;
+      if (revert) {
+        if (!(k in origs)) { if (typeof showToast === 'function') showToast('No saved original for this car — nothing to revert.'); return; }
+        target = origs[k];
+      } else {
+        if (!(k in origs)) { origs[k] = cur; saveOrigValues(origs); }
+        target = cur | b.mask;
+      }
+      if (target === cur) {
+        if (revert) { delete origs[k]; saveOrigValues(origs); }
+        appendControlLog(`${feature.title}: already ${revert ? 'at original' : 'set'} (${hex2(cur)})`);
+        return finish({ outcome: 'positive', nrcHex: null, label: revert ? 'Already at the original setting' : 'Already set on this car' });
+      }
+      const wReply = await sendControlCanFrame(b.header, `${b.write} ${hex2(target)}`, null, true);
+      const parsed = classifyControlReply(wReply, b.writeOk);
+      appendControlLog(`${feature.title} [${revert ? 'Revert' : 'Apply'} ${hex2(cur)} -> ${hex2(target)}] -> ${parsed.label}`);
+      if (parsed.outcome !== 'positive') return finish(parsed);
+      const after = readBitByte(await sendControlCanFrame(b.header, b.read, null, true), b.readOk);
+      if (after !== target) return finish({ outcome: 'unknown', nrcHex: null, label: `Car accepted but read back ${after === null ? 'nothing' : hex2(after)} — tap Revert` });
+      if (revert) { delete origs[k]; saveOrigValues(origs); }
+      finish({ outcome: 'positive', nrcHex: null, label: revert ? 'Restored the original setting (verified)' : 'Applied and verified — tap Revert to undo' });
+    }
+
+    // Check my car: read-only probes, one per distinct module/read, results shown on each card.
+    async function runControlsProbes() {
+      const plat = vehicleControlsRuntime.activePlatform; if (!plat) return;
+      const btn = document.getElementById('ctrlProbeBtn'); if (btn) { btn.disabled = true; btn.textContent = 'Checking…'; }
+      vehicleControlsRuntime.probe = vehicleControlsRuntime.probe || {};
+      const seen = {};
+      const isShowcase = (typeof IS_PUBLIC_SHOWCASE !== 'undefined' && IS_PUBLIC_SHOWCASE);
+      for (const f of plat.features) {
+        const pr = CONTROL_TIERS[f.id] && CONTROL_TIERS[f.id].probe;
+        if (!pr) { vehicleControlsRuntime.probe[f.id] = { outcome: 'none', label: 'No safe check for this one' }; continue; }
+        const key = pr.header + '|' + pr.read;
+        let parsed;
+        if (isShowcase) parsed = { outcome: 'positive', nrcHex: null, label: 'Preview (no car)' };
+        else if (seen[key]) parsed = seen[key];
+        else {
+          const r = await sendControlCanFrame(pr.header, pr.read, null, true);
+          if (/NOT CONNECTED/i.test(String(r))) { if (typeof showToast === 'function') showToast('Connect to your car first.'); break; }
+          parsed = classifyControlReply(r, pr.ok);
+          seen[key] = parsed;
+          logControlOutcomeToCloud({ id: 'probe:' + f.id, header: pr.header }, parsed.outcome, parsed.nrcHex, null);
+          appendControlLog(`Check ${pr.header} ${pr.read} -> ${parsed.label}`);
+        }
+        vehicleControlsRuntime.probe[f.id] = parsed;
+      }
+      renderVehicleControlsCards();
+    }
+
+    function openExperimentalSheet(then) {
+      const sh = document.getElementById('ctrlExpSheet'); if (!sh) return;
+      const a = document.getElementById('ctrlExpChk1'), b = document.getElementById('ctrlExpChk2'), ok = document.getElementById('ctrlExpOk');
+      a.checked = false; b.checked = false; ok.disabled = true;
+      const sync = () => { ok.disabled = !(a.checked && b.checked); };
+      a.onchange = sync; b.onchange = sync;
+      document.getElementById('ctrlExpCancel').onclick = () => sh.classList.add('hidden');
+      ok.onclick = () => {
+        if (!(a.checked && b.checked)) return;
+        try { localStorage.setItem(EXP_KEY, new Date().toISOString()); localStorage.setItem('obd2_controls_risk_accepted_v1', new Date().toISOString()); } catch (e) {}
+        sh.classList.add('hidden'); renderVehicleControlsCards(); if (then) then();
+      };
+      sh.classList.remove('hidden');
     }
 
     function controlsOwnerMode() {
@@ -7686,9 +7808,10 @@
     }
 
     async function runOneShotControlFeature(feature, useRevert = false) {
-      const payloadHex = useRevert
+      const labsBit = !!(CONTROL_TIERS[feature.id] && CONTROL_TIERS[feature.id].bit);
+      const payloadHex = labsBit ? 'LABS' : (useRevert
         ? (feature.releaseHex || '').trim()
-        : (vehicleControlsRuntime.customPayloads[feature.id] || feature.defaultHoldHex || '').trim();
+        : (vehicleControlsRuntime.customPayloads[feature.id] || feature.defaultHoldHex || '').trim());
       const isShowcase = (typeof IS_PUBLIC_SHOWCASE !== 'undefined' && IS_PUBLIC_SHOWCASE);
       if (!payloadHex && !isShowcase) {
         if (typeof showToast === 'function') showToast('Enter and save a hex frame for this feature first.');
@@ -7703,6 +7826,10 @@
       if (!(await confirmCarReportsParked())) {
         appendControlLog(`${feature.title}: blocked — car did not report 0 mph`);
         if (typeof showToast === 'function') showToast('Only when parked: the car must report 0 mph (engine on or ignition ON, in Park).');
+        return;
+      }
+      if (CONTROL_TIERS[feature.id] && CONTROL_TIERS[feature.id].bit) {
+        await runLabsBitFeature(feature, useRevert);
         return;
       }
       if (!useRevert && feature.readHex) {
@@ -7735,6 +7862,11 @@
     }
 
     async function toggleVehicleControlFeature(feature) {
+      const tier = controlTier(feature);
+      const turningOn = !(vehicleControlsRuntime.savedEnabled[feature.id] || vehicleControlsRuntime.activeTimers[feature.id]);
+      if (turningOn && tier === 'owner' && !controlsOwnerMode()) return;
+      if (turningOn && tier === 'labs' && !controlsLabsOn()) { if (typeof showToast === 'function') showToast('Turn on Labs first.'); return; }
+      if (turningOn && tier === 'experimental' && !controlsExpAccepted()) { openExperimentalSheet(); return; }
       if (feature.mode === 'oneshot') {
         await runOneShotControlFeature(feature, false);
         return;
@@ -7805,7 +7937,16 @@
       const plat = vehicleControlsRuntime.activePlatform;
       if (!box || !plat) return;
       box.innerHTML = '';
-      plat.features.forEach(feat => {
+      const buildCard = (feat, target) => {
+        const tier = controlTier(feat);
+        const labsBit = !!(CONTROL_TIERS[feat.id] && CONTROL_TIERS[feat.id].bit);
+        const locked = (tier === 'labs' && !controlsLabsOn()) || (tier === 'experimental' && !controlsExpAccepted());
+        const pr = (vehicleControlsRuntime.probe || {})[feat.id];
+        const probeLabel = !pr ? 'Not checked yet' : pr.outcome === 'positive' ? 'Module answered — likely supported'
+          : pr.outcome === 'nrc_security' ? 'Module answered but is security-locked' : pr.outcome === 'nrc_unsupported' ? 'Module answered: not supported'
+          : pr.outcome === 'none' ? 'No safe check for this one' : 'No answer from this module';
+        const probeCls = pr && pr.outcome === 'positive' ? 'text-emerald-300' : (pr ? 'text-amber-300' : 'text-slate-500');
+        const hasOrig = labsBit && (origKey(feat) in loadOrigValues());
         const isOneShot = feat.mode === 'oneshot';
         const isActive = !isOneShot && Boolean(vehicleControlsRuntime.savedEnabled[feat.id] || vehicleControlsRuntime.activeTimers[feat.id]);
         const savedHex = vehicleControlsRuntime.customPayloads[feat.id] || feat.defaultHoldHex || '';
@@ -7823,7 +7964,7 @@
                </div>
              </div>`
           : '';
-        const revertBtnHtml = (isOneShot && feat.releaseHex)
+        const revertBtnHtml = (labsBit ? (origKey(feat) in loadOrigValues()) : (isOneShot && feat.releaseHex))
           ? `<button type="button" data-ctrl-revert="${escHtmlSafe(feat.id)}" class="shrink-0 px-2.5 py-2 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700">Revert</button>`
           : '';
         const card = document.createElement('div');
@@ -7841,17 +7982,19 @@
             <div class="flex items-center gap-1.5 shrink-0">
               ${revertBtnHtml}
               <button type="button" data-ctrl-toggle="${escHtmlSafe(feat.id)}" class="shrink-0 px-3.5 py-2 rounded-xl text-xs font-bold transition ${isActive ? 'bg-emerald-600 hover:bg-emerald-500 text-white' : 'bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700'}">
-                ${isOneShot ? 'Run (Risk)' : (isActive ? 'ON • Hold' : 'OFF • Auto')}
+                ${labsBit ? 'Apply' : (isOneShot ? 'Run (Risk)' : (isActive ? 'ON • Hold' : 'OFF • Auto'))}
               </button>
             </div>
           </div>
+          <div class="text-[11px] ${probeCls}">Check: ${escHtmlSafe(probeLabel)}</div>
           ${outcomeHtml}
-          <div class="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-800/80">
+          <div class="${labsBit ? 'hidden' : 'flex'} flex-wrap items-center gap-2 pt-2 border-t border-slate-800/80">
             <span class="text-[11px] font-mono ${savedHex ? 'text-emerald-300' : 'text-amber-300'}">${escHtmlSafe(readyLabel)}</span>
             <input type="text" data-ctrl-hex="${escHtmlSafe(feat.id)}" value="${escHtmlSafe(savedHex)}" placeholder="CAN/UDS hex (e.g. 3B AC 40 or AE 10 ...)" class="flex-1 min-w-[160px] rounded-lg bg-slate-900 border border-slate-700 px-2.5 py-1 text-[11px] font-mono text-white" />
             <button type="button" data-ctrl-save="${escHtmlSafe(feat.id)}" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-cyan-600/25 hover:bg-cyan-600/40 text-cyan-200 border border-cyan-500/40">Save Frame</button>
           </div>
         `;
+        if (locked) { const tb = card.querySelector(`[data-ctrl-toggle="${feat.id}"]`); if (tb) { tb.classList.add('opacity-50'); } }
         card.querySelector(`[data-ctrl-toggle="${feat.id}"]`)?.addEventListener('click', () => toggleVehicleControlFeature(feat));
         card.querySelector(`[data-ctrl-revert="${feat.id}"]`)?.addEventListener('click', () => runOneShotControlFeature(feat, true));
         card.querySelectorAll('[data-ctrl-fb]').forEach(fbBtn => {
@@ -7868,8 +8011,55 @@
           saveCustomControlPayload(feat.id, inp ? inp.value : '');
           renderVehicleControlsCards();
         });
-        box.appendChild(card);
-      });
+        target.appendChild(card);
+      };
+
+      const sec = (html) => { const d = document.createElement('div'); d.className = 'space-y-3'; d.innerHTML = html; box.appendChild(d); return d; };
+      const byTier = (t) => plat.features.filter(f => controlTier(f) === t);
+
+      // 1. Check my car (read-only)
+      sec(`<div class="rounded-2xl bg-[#111827] border border-emerald-500/35 p-4 space-y-2">
+          <div class="flex items-center justify-between gap-3">
+            <div><h3 class="text-sm font-bold text-white">Check my car</h3>
+              <p class="text-xs text-slate-400">Reads from your car's modules to see which of these it supports. Changes nothing.</p></div>
+            <button id="ctrlProbeBtn" type="button" class="shrink-0 px-3.5 py-2 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white">Check</button>
+          </div></div>`);
+      document.getElementById('ctrlProbeBtn')?.addEventListener('click', runControlsProbes);
+
+      // 2. Labs (undoable)
+      const labs = byTier('labs');
+      if (labs.length) {
+        const d = sec(`<div class="flex items-center justify-between gap-3 px-1 pt-1">
+            <div><h3 class="text-sm font-bold text-white">Labs</h3><p class="text-xs text-slate-400">Comfort settings. The app saves your car's original value first, so Revert puts it back.</p></div>
+            <label class="flex items-center gap-2 text-xs text-slate-300 shrink-0"><input id="ctrlLabsChk" type="checkbox" class="w-5 h-5 accent-cyan-500" ${controlsLabsOn() ? 'checked' : ''}>On</label>
+          </div>`);
+        labs.forEach(f => buildCard(f, d));
+        document.getElementById('ctrlLabsChk')?.addEventListener('change', (e) => { try { localStorage.setItem(LABS_KEY, e.target.checked ? '1' : '0'); } catch (err) {} renderVehicleControlsCards(); });
+      }
+
+      // 3. Experimental (own risk)
+      const exp = byTier('experimental');
+      if (exp.length) {
+        const accepted = controlsExpAccepted();
+        const d = sec(`<details id="ctrlExpDetails" class="rounded-2xl border border-rose-500/45 bg-rose-500/5 p-4" ${vehicleControlsRuntime.expOpen ? 'open' : ''}>
+            <summary class="cursor-pointer select-none text-sm font-bold text-rose-200">Experimental — use at your own risk (${exp.length})</summary>
+            <div class="mt-2 space-y-3">
+              <p class="text-xs text-rose-200/90 leading-relaxed">Unproven on most cars. These can change or disable features, put brakes into service mode, or set warning lights, and some changes may need a dealer to undo. Only for owners who want to experiment, parked, with a healthy 12V battery.</p>
+              ${accepted ? '' : '<button id="ctrlExpUnlock" type="button" class="px-3.5 py-2 rounded-xl text-xs font-bold bg-rose-600/80 hover:bg-rose-600 text-white">I understand — unlock</button>'}
+              <div id="ctrlExpList" class="space-y-3"></div>
+            </div></details>`);
+        const list = d.querySelector('#ctrlExpList');
+        exp.forEach(f => buildCard(f, list));
+        d.querySelector('#ctrlExpDetails')?.addEventListener('toggle', (e) => { vehicleControlsRuntime.expOpen = e.target.open; });
+        d.querySelector('#ctrlExpUnlock')?.addEventListener('click', () => openExperimentalSheet());
+      }
+
+      // 4. Owner-only
+      const own = byTier('owner');
+      if (own.length) {
+        const d = sec(`<div class="px-1 pt-1"><h3 class="text-sm font-bold text-slate-300">Owner only</h3><p class="text-xs text-slate-500">Visible in developer mode only.</p></div>`);
+        own.forEach(f => buildCard(f, d));
+      }
     }
 
     function syncVehicleControlsVisibility() {
@@ -8735,7 +8925,7 @@
       <div class="rounded-xl bg-slate-900/90 border border-slate-800 divide-y divide-slate-800/80 text-xs">
         <div class="flex items-center justify-between px-3.5 py-2.5">
           <span class="text-slate-400">Version</span>
-          <span id="aboutVersionVal" class="font-mono font-semibold text-cyan-300">v5.5.0</span>
+          <span id="aboutVersionVal" class="font-mono font-semibold text-cyan-300">v5.6.0</span>
         </div>
         <div class="flex items-center justify-between px-3.5 py-2.5">
           <span class="text-slate-400">Build Date</span>
@@ -8743,7 +8933,7 @@
         </div>
         <div class="flex items-center justify-between px-3.5 py-2.5">
           <span class="text-slate-400">Build Timestamp</span>
-          <span id="aboutTimestampVal" class="font-mono text-slate-200">08:30:00 PM ET</span>
+          <span id="aboutTimestampVal" class="font-mono text-slate-200">09:40:00 PM ET</span>
         </div>
         <div id="aboutNativeRow" class="hidden flex items-center justify-between px-3.5 py-2.5">
           <span class="text-slate-400">Dashboard UI</span>
@@ -8847,6 +9037,18 @@
   </div>
 
   <!-- UX v5.2: Vehicle Controls risk warning (Claude 2026-12-07) -->
+  <div id="ctrlExpSheet" class="ux-sheet hidden">
+    <div class="space-y-3">
+      <h3 class="text-base font-bold text-rose-200">Experimental controls</h3>
+      <p class="text-sm text-slate-300 leading-relaxed">These commands are not proven on most cars. They can turn off features, put the parking brake into service mode, set warning lights, or leave a setting that needs a dealer tool to undo. OBD2 Pro Link gives no guarantee and accepts no responsibility for results.</p>
+      <label class="flex items-start gap-3 text-sm text-slate-200"><input id="ctrlExpChk1" type="checkbox" class="mt-0.5 w-5 h-5 accent-rose-500"><span>I own this car and will only use these parked, with the engine or ignition on as noted.</span></label>
+      <label class="flex items-start gap-3 text-sm text-slate-200"><input id="ctrlExpChk2" type="checkbox" class="mt-0.5 w-5 h-5 accent-rose-500"><span>I'm using them entirely at my own risk.</span></label>
+      <div class="flex gap-2 pt-1">
+        <button id="ctrlExpCancel" type="button" class="flex-1 py-3 rounded-xl bg-slate-800 border border-slate-700 text-slate-200 text-sm font-semibold">Cancel</button>
+        <button id="ctrlExpOk" type="button" disabled class="flex-1 py-3 rounded-xl bg-rose-600 text-white text-sm font-semibold disabled:opacity-40">Unlock</button>
+      </div>
+    </div>
+  </div>
   <div id="uxRisk" class="ux-sheet hidden">
     <div class="space-y-4">
       <div class="flex items-center gap-3">
@@ -9350,7 +9552,7 @@
       toggleVehicleControlFeature = function (feature) {
         const rt = (typeof vehicleControlsRuntime !== 'undefined') ? vehicleControlsRuntime : null;
         const isOn = !!(rt && feature && (rt.savedEnabled[feature.id] || rt.activeTimers[feature.id]));
-        if (!isOn && !showcase && LS.get(RISK_KEY, '') === '') {
+        if (!isOn && !showcase && LS.get(RISK_KEY, '') === '' && !(typeof controlTier === 'function' && controlTier(feature) === 'experimental')) {
           riskThen = () => orig(feature);
           $('uxRiskChk').checked = false; $('uxRiskOk').disabled = true;
           $('uxRisk').classList.remove('hidden');

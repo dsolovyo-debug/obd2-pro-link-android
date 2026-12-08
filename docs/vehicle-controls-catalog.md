@@ -50,3 +50,17 @@ When a user has opted into **Share anonymous car data**, the app POSTs one anony
 1. **Tier 1 (Zero seed-key, works over standard BLE ELM327 today):** Toyota/Lexus `7C0` (`21/3B` reverse beep & seatbelt chime) + Ford/Mazda AsBuilt read-modify-checksum-write engine (`726` BCM).
 2. **Tier 2 (Sniffed with Dmitry's ICON T10 + Y-splitter):** Hyundai Elantra Hybrid EPB/BMS, 2017 Honda CR-V EPB, 2015 Subaru Legacy EPB, 2016 Mercedes E350 ASSYST, and GM Gen IV/V AFM keep-alive.
 3. **Tier 3 (Crowdsourced via `control-outcome`):** Expose experimental controls behind the risk acknowledgment + auto-outcome logging + Worked / Didn't work buttons so real users validate trims we don't own.
+
+## In-app tiers (v5.6.0, Claude 2026-12-07)
+
+The app's `CONTROL_TIERS` map decides who sees each feature:
+
+| Tier | Who sees it | How it runs |
+|---|---|---|
+| Check my car | Everyone with a matching car | Read-only probe per module (e.g. `21 AC` on 7C0, `22 F1 88` on Ford BCM 726, GMLAN `1A 90`). Changes nothing. Result logged to `vehicle_control_outcomes` as `probe:<feature_id>` when the user shares anonymous data. |
+| Labs | Everyone, after turning on the Labs switch | Reversible comfort settings only. Reads the byte, saves the original per car on the phone, sets only the feature's bit, writes, reads back to verify. Revert writes the saved original. Today: Toyota reverse single beep (7C0 byte AC, bit 0x40). |
+| Experimental | Everyone, after a two-checkbox at-your-own-risk unlock | Service routines, keep-alives and anything that needs a pasted frame (EPB, start-stop, AFM, battery registration, Ford AsBuilt, VW coding). |
+| Owner only | Developer mode | Safety-warning changes (Toyota seatbelt chime). |
+
+Every write (Labs or Experimental) first reads speed (`01 0D`) and runs only at exactly 0 mph.
+Promote a feature (e.g. Experimental -> Labs) once `control_success_rates` shows real cars succeeding.
