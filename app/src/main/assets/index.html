@@ -779,7 +779,7 @@
           <div>
             <div class="flex flex-wrap items-center justify-between gap-2">
             <h2 class="text-base font-bold text-white">Scanner</h2>
-            <span id="appVersionBadge" class="px-2.5 py-0.5 rounded-full text-[11px] font-mono font-semibold bg-cyan-500/15 text-cyan-300 border border-cyan-500/35">UI v5.6.0 • 2026-12-07</span>
+            <span id="appVersionBadge" class="px-2.5 py-0.5 rounded-full text-[11px] font-mono font-semibold bg-cyan-500/15 text-cyan-300 border border-cyan-500/35">UI v5.7.0 • 2026-12-08</span>
           </div>
             <p class="text-xs text-slate-400">Pair or switch your OBD2 adapter.</p>
           </div>
@@ -1006,6 +1006,13 @@
           </div>
           <input id="cloudFleetSearchInput" type="text" placeholder="Search Subaru, CRV, Elantra, E350, or VIN..." class="hidden w-full rounded-lg bg-slate-900 border border-slate-700 px-3 py-1.5 text-xs text-white" />
           <div id="cloudFleetResultsList" class="space-y-1.5 text-xs"></div>
+        </div>
+        <div id="selectedCarLastDriveBanner" class="hidden rounded-xl bg-slate-900/80 border border-slate-800 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div class="min-w-0">
+            <div class="text-[10px] font-bold uppercase tracking-wider text-cyan-400">Selected Car • Last Recorded Drive</div>
+            <div id="selectedCarLastDriveText" class="text-slate-200 font-medium mt-0.5">Checking last drive...</div>
+          </div>
+          <span id="selectedCarLastDriveSource" class="px-2 py-0.5 rounded-full text-[10px] font-mono bg-slate-800 text-slate-300 border border-slate-700">--</span>
         </div>
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5" id="presetCardsContainer"></div>
         <!-- 1-Tap Service & Wear Tracker (v4.12.0) -->
@@ -2121,31 +2128,37 @@
       const isDemo = Boolean(state.demoActive);
       const model = buildPdfSensorReportModel();
       const meta = model.replay?.meta || {};
-      const vehicleTitle = meta.vehicleName || (state.vehicleIdentified ? state.vehicle.name : (state.vehicle?.name || 'Fleet Vehicle'));
-      const vinStr = meta.vin || state.detectedVin || 'Not Read';
+      const rawTitle = meta.vehicleName || (state.vehicleIdentified ? state.vehicle.name : (state.vehicle?.name || 'Fleet Vehicle'));
+      const vinStr = meta.vin || state.detectedVin || (state.vehicle && state.vehicle.vin) || 'Not Read';
+      const vehicleTitle = cleanVehicleName(rawTitle, vinStr);
       const nowStr = new Date().toLocaleString();
       const dtcCount = model.dtcArr.length;
       const onlineEcus = (state.topology || []).filter(e => e.status === 'ok' || e.status === 'fault');
-      const totalRowsStr = model.replay ? `${model.replay.totalRecordedRows || model.replay.frames.length} recorded rows (${meta.recordedAt || 'Last Drive'})` : (isDemo ? 'Live Demo Snapshot' : 'Live Session Snapshot');
+      const timing = extractDriveTiming(model.replay, getCachedLastDrive(state.vehicle));
+      const totalRowsStr = model.replay ? `${model.replay.totalRecordedRows || model.replay.frames.length} recorded rows` : (isDemo ? 'Live Demo Snapshot' : 'Live Session Snapshot');
+      const driveTimingLine = timing
+        ? `Last Drive: ${timing.dateStr}   |   Start Time: ${timing.startTimeStr}   |   Elapsed: ${timing.elapsedStr}`
+        : `Last Drive: ${isDemo ? 'Demo Mode' : 'Not recorded yet'}   |   Start Time: --   |   Elapsed: --`;
 
       const verdict = model.alerts.length > 0 ? 'ATTENTION' : (model.watches.length > 0 ? 'WATCH' : 'HEALTHY');
 
       const { base64, blob } = buildOfflinePdfBase64((p) => {
         // ===== PAGE 1: EXECUTIVE SUMMARY =====
-        p.fillRect(0, 0, p.W, 92, 11, 18, 32);
-        p.fillRect(0, 92, p.W, 3, 6, 182, 212);
-        p.text('OBD2 PRO LINK  |  COMPREHENSIVE VEHICLE HEALTH REPORT', M, 26, 8.5, true, 6, 182, 212);
-        p.text(vehicleTitle, M, 50, 15.5, true, 255, 255, 255);
-        p.text(`VIN: ${vinStr}   |   Data: ${totalRowsStr}`, M, 68, 8.5, false, 148, 163, 184);
-        p.text(`Generated: ${nowStr}   |   Sensors Evaluated: ${model.totalSensorsRecorded}`, M, 81, 8, false, 148, 163, 184);
+        p.fillRect(0, 0, p.W, 106, 11, 18, 32);
+        p.fillRect(0, 106, p.W, 3, 6, 182, 212);
+        p.text('OBD2 PRO LINK  |  COMPREHENSIVE VEHICLE HEALTH REPORT', M, 24, 8.5, true, 6, 182, 212);
+        p.text(vehicleTitle, M, 47, 15.5, true, 255, 255, 255);
+        p.text(driveTimingLine, M, 65, 8.5, true, 125, 211, 252);
+        p.text(`VIN: ${vinStr}   |   Data: ${totalRowsStr}`, M, 80, 8.2, false, 148, 163, 184);
+        p.text(`Generated: ${nowStr}   |   Sensors Evaluated: ${model.totalSensorsRecorded}`, M, 94, 8, false, 148, 163, 184);
 
         // Verdict Badge
         const vCol = verdict === 'HEALTHY' ? [16, 185, 129] : (verdict === 'WATCH' ? [217, 119, 6] : [220, 38, 38]);
         const vLbl = verdict === 'HEALTHY' ? 'HEALTHY - ALL OK' : (verdict === 'WATCH' ? `WATCH (${model.watches.length} ITEM${model.watches.length > 1 ? 'S' : ''})` : `ATTENTION (${model.alerts.length})`);
-        p.fillRect(p.W - M - 134, 28, 134, 26, vCol[0], vCol[1], vCol[2]);
-        p.text(vLbl, p.W - M - 124, 45, 9, true, 255, 255, 255);
+        p.fillRect(p.W - M - 134, 24, 134, 26, vCol[0], vCol[1], vCol[2]);
+        p.text(vLbl, p.W - M - 124, 41, 9, true, 255, 255, 255);
 
-        let y = 114;
+        let y = 126;
         const ensureSpace = (needH) => {
           if (y + needH > p.H - 48) {
             p.newPage();
@@ -3093,13 +3106,22 @@
       document.querySelectorAll('.fleet-sub-panel').forEach(p => p.classList.add('hidden'));
       document.getElementById(`fleet-sub-${sub}`)?.classList.remove('hidden');
       document.querySelectorAll('[data-fleet-sub]').forEach(b => b.classList.toggle('active', b.dataset.fleetSub === sub));
+      if (sub === 'specs' && state.vehicle && typeof refreshSelectedCarLastDrive === 'function') {
+        refreshSelectedCarLastDrive(state.vehicle);
+      }
     }
 
     function saveSpecsToStorage() { try { localStorage.setItem('obd2_pro_vehicle', JSON.stringify(state.vehicle)); } catch (e) {} }
     function loadSpecsFromStorage() {
       try {
         const raw = localStorage.getItem('obd2_pro_vehicle');
-        if (raw) { const p = JSON.parse(raw); if (p && p.name) state.vehicle = p; }
+        if (raw) {
+          const p = JSON.parse(raw);
+          if (p && p.name) {
+            p.name = cleanVehicleName(p.name, p.vin || '');
+            state.vehicle = p;
+          }
+        }
       } catch (e) {}
     }
 
@@ -3797,6 +3819,198 @@
     const IS_PUBLIC_SHOWCASE = false;
     const escHtmlSafe = s => String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 
+    function cleanVehicleName(name, vin) {
+      let s = String(name || '').trim();
+      const v = String(vin || '').toUpperCase().trim();
+      if (v.length >= 11) {
+        const escV = v.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        s = s.replace(new RegExp('^' + escV + '[\\s_\\-:]+', 'i'), '');
+        s = s.replace(new RegExp('^' + escV.slice(0, 11) + '[A-HJ-NPR-Z0-9]{0,6}[\\s_\\-:]+', 'i'), '');
+      }
+      s = s.replace(/^(?:[A-HJ-NPR-Z0-9]{11,17}[\s_\-:]+)+/i, '').replace(/\s+/g, ' ').trim();
+      return s || (v ? `Vehicle (${v.slice(0, 8)})` : 'Fleet Vehicle');
+    }
+
+    const vehicleLastDriveCache = {};
+    function lastDriveCacheKey(v) {
+      if (!v) return '';
+      const vin = String(v.vin || '').toUpperCase().trim();
+      return vin.length >= 11 ? vin.slice(0, 11) : String(v.id || v.name || '');
+    }
+    function getCachedLastDrive(v) {
+      const k = lastDriveCacheKey(v);
+      return k ? (vehicleLastDriveCache[k] || null) : null;
+    }
+    function formatElapsedSeconds(sec) {
+      const s = Number(sec);
+      if (!Number.isFinite(s) || s < 0) return '--';
+      const total = Math.round(s);
+      const h = Math.floor(total / 3600);
+      const m = Math.floor((total % 3600) / 60);
+      const r = total % 60;
+      if (h > 0) return `${h}h ${String(m).padStart(2, '0')}m`;
+      if (m > 0) return `${m}m ${String(r).padStart(2, '0')}s`;
+      return `${r}s`;
+    }
+    function parseTsMs(v) {
+      if (v == null || v === '') return null;
+      if (typeof v === 'number' && Number.isFinite(v)) return v > 1e12 ? v : (v > 1e9 ? v * 1000 : null);
+      const ms = Date.parse(String(v));
+      return Number.isFinite(ms) ? ms : null;
+    }
+    function formatDriveTimingObj(startMs, durationS, sourceLabel, rows) {
+      if (!startMs) return null;
+      const d = new Date(startMs);
+      if (isNaN(d.getTime())) return null;
+      const dateStr = d.toLocaleDateString([], { year: 'numeric', month: 'short', day: 'numeric' });
+      const startTimeStr = d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+      return {
+        startMs,
+        durationS: Number.isFinite(Number(durationS)) ? Number(durationS) : null,
+        dateStr,
+        startTimeStr,
+        elapsedStr: formatElapsedSeconds(durationS),
+        sourceLabel: sourceLabel || 'Local phone',
+        rows: rows || null
+      };
+    }
+    function extractDriveTiming(replay, fallbackInfo) {
+      if (replay && Array.isArray(replay.frames) && replay.frames.length) {
+        const t0 = parseTsMs(replay.frames[0].ts);
+        const t1 = parseTsMs(replay.frames[replay.frames.length - 1].ts);
+        const meta = replay.meta || {};
+        const startMs = t0 || parseTsMs(meta.startedAt) || parseTsMs(meta.recordedAt);
+        const durS = (t0 && t1 && t1 >= t0) ? (t1 - t0) / 1000 : (Number.isFinite(Number(meta.durationS)) ? Number(meta.durationS) : null);
+        const res = formatDriveTimingObj(startMs, durS, 'Local phone', replay.totalRecordedRows || replay.frames.length);
+        if (res) return res;
+      }
+      if (Array.isArray(state.logs) && state.logs.length >= 2) {
+        const t0 = parseTsMs(state.logs[0].ts);
+        const t1 = parseTsMs(state.logs[state.logs.length - 1].ts);
+        if (t0 && t1 && t1 >= t0) {
+          return formatDriveTimingObj(t0, (t1 - t0) / 1000, 'Live session', state.logs.length);
+        }
+      }
+      return fallbackInfo || null;
+    }
+
+    function getLocalLastDriveForCar(car) {
+      if (!car) return null;
+      const carKey = car.id || 'default';
+      try {
+        if (window.AndroidObd && typeof window.AndroidObd.getLastReplayJson === 'function') {
+          const parsed = JSON.parse(window.AndroidObd.getLastReplayJson(carKey) || '{}');
+          if (parsed && Array.isArray(parsed.frames) && parsed.frames.length) {
+            const metaVin = String(parsed.meta?.vin || '').toUpperCase();
+            const carVin = String(car.vin || '').toUpperCase();
+            if (!carVin || !metaVin || metaVin.slice(0, 11) === carVin.slice(0, 11)) {
+              const t = extractDriveTiming(parsed, null);
+              if (t) return t;
+            }
+          }
+        }
+      } catch (e) {}
+      try {
+        const all = JSON.parse(localStorage.getItem('obd2_smart_health_history_v2') || '{}');
+        const entry = (car.vin && all[car.vin]) || all[carKey] || null;
+        if (entry) {
+          const list = [...(entry.rolling || []), ...(entry.permanent || [])];
+          const newest = list.map(x => parseTsMs(x.ts || x.date)).filter(Boolean).sort((a, b) => b - a)[0];
+          if (newest) return formatDriveTimingObj(newest, null, 'Local history', null);
+        }
+      } catch (e) {}
+      return null;
+    }
+
+    async function refreshSelectedCarLastDrive(car) {
+      const banner = document.getElementById('selectedCarLastDriveBanner');
+      const txtEl = document.getElementById('selectedCarLastDriveText');
+      const srcEl = document.getElementById('selectedCarLastDriveSource');
+      if (!banner || !txtEl || !car) return;
+      banner.classList.remove('hidden');
+      const cleanName = cleanVehicleName(car.name, car.vin);
+      const localInfo = getLocalLastDriveForCar(car);
+      const cacheKey = lastDriveCacheKey(car);
+      const showInfo = (info) => {
+        if (cacheKey && info) vehicleLastDriveCache[cacheKey] = info;
+        if (info) {
+          txtEl.textContent = `${cleanName} — ${info.dateStr} at ${info.startTimeStr} (Elapsed: ${info.elapsedStr})`;
+          if (srcEl) srcEl.textContent = info.sourceLabel;
+        } else {
+          txtEl.textContent = `${cleanName} — No recorded drive found yet.`;
+          if (srcEl) srcEl.textContent = 'No data';
+        }
+      };
+      if (localInfo) showInfo(localInfo);
+      else {
+        txtEl.textContent = `${cleanName} — Checking cloud for last drive...`;
+        if (srcEl) srcEl.textContent = 'Checking...';
+      }
+      if (IS_PUBLIC_SHOWCASE || !navigator.onLine) {
+        if (!localInfo) showInfo(null);
+        return;
+      }
+
+      // Privacy-safe cloud lookup:
+      //  - Master Admin Mode (owner-only, ADMIN_KEY unlocked): can look up any fleet car via Supabase admin-lookup.
+      //  - Standard users: ONLY query my-reports for this phone's own install_id (never another person's car).
+      const adminKey = localStorage.getItem(MASTER_ADMIN_KEY_STORE) || '';
+      const vin11 = String(car.vin || '').toUpperCase().trim().slice(0, 11);
+      try {
+        let cloudInfo = null;
+        if (adminKey) {
+          const listRes = await fetch('https://clckvuwcxfotwgmcvxfh.supabase.co/functions/v1/admin-lookup', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', apikey: ASK_AI_KEY, Authorization: 'Bearer ' + ASK_AI_KEY, 'x-admin-key': adminKey },
+            body: '{}'
+          });
+          if (listRes.ok) {
+            const lj = await listRes.json();
+            const match = (lj.vehicles || []).find(v =>
+              (vin11 && v.vin_prefix && String(v.vin_prefix).toUpperCase() === vin11) ||
+              (!vin11 && cleanName.toLowerCase().includes(String(v.model || '').toLowerCase()) && String(v.model || '').length > 2)
+            );
+            if (match && match.id) {
+              const detRes = await fetch('https://clckvuwcxfotwgmcvxfh.supabase.co/functions/v1/admin-lookup', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', apikey: ASK_AI_KEY, Authorization: 'Bearer ' + ASK_AI_KEY, 'x-admin-key': adminKey },
+                body: JSON.stringify({ vehicle_id: match.id })
+              });
+              if (detRes.ok) {
+                const dj = await detRes.json();
+                const latestSess = (dj.sessions || [])[0];
+                if (latestSess && latestSess.started_at) {
+                  cloudInfo = formatDriveTimingObj(parseTsMs(latestSess.started_at), latestSess.duration_s, 'Cloud Fleet', latestSess.sample_count);
+                }
+              }
+            }
+          }
+        } else {
+          const mrRes = await fetch('https://clckvuwcxfotwgmcvxfh.supabase.co/functions/v1/my-reports', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', apikey: ASK_AI_KEY, Authorization: 'Bearer ' + ASK_AI_KEY },
+            body: JSON.stringify({ install_id: getInstallId() })
+          });
+          if (mrRes.ok) {
+            const mj = await mrRes.json();
+            const match = (mj.vehicles || []).find(v => vin11 && v.vin_prefix && String(v.vin_prefix).toUpperCase() === vin11);
+            const latestRep = match && (match.reports || [])[0];
+            if (latestRep && latestRep.created_at) {
+              cloudInfo = formatDriveTimingObj(parseTsMs(latestRep.created_at), null, 'My Cloud', null);
+            }
+          }
+        }
+        // Pick whichever drive is newer (local phone vs cloud)
+        if (cloudInfo && (!localInfo || cloudInfo.startMs > localInfo.startMs)) {
+          showInfo(cloudInfo);
+        } else if (!localInfo) {
+          showInfo(null);
+        }
+      } catch (e) {
+        if (!localInfo) showInfo(null);
+      }
+    }
+
     function loadMyFleet() {
       if (IS_PUBLIC_SHOWCASE) {
         return FLEET_PRESETS.filter(p => p.id !== 'custom').map(p => ({ ...p, vin: '', source: 'showcase' }));
@@ -3805,7 +4019,17 @@
         const raw = localStorage.getItem(MY_FLEET_KEY);
         if (raw) {
           const arr = JSON.parse(raw);
-          if (Array.isArray(arr)) return arr;
+          if (Array.isArray(arr)) {
+            let changed = false;
+            const cleaned = arr.map(c => {
+              if (!c || typeof c !== 'object') return c;
+              const nextName = cleanVehicleName(c.name, c.vin);
+              if (nextName !== c.name) { changed = true; return { ...c, name: nextName }; }
+              return c;
+            });
+            if (changed) { try { localStorage.setItem(MY_FLEET_KEY, JSON.stringify(cleaned)); } catch (e) {} }
+            return cleaned;
+          }
         }
         // One-time seamless migration: only add vehicles that ALREADY have real local drive data on this phone
         const migrated = [];
@@ -3853,7 +4077,7 @@
       const idx = fleet.findIndex(x => (x.vin && x.vin === v) || (!x.vin && x.id === preset.id));
       const entry = {
         id: (vehicleObj && vehicleObj.id) || preset.id || 'custom',
-        name: (vehicleObj && vehicleObj.name) || preset.name || `Vehicle (${v.slice(0, 8)})`,
+        name: cleanVehicleName((vehicleObj && vehicleObj.name) || preset.name || `Vehicle (${v.slice(0, 8)})`, v),
         weight: (vehicleObj && vehicleObj.weight) || preset.weight || 3500,
         loss: (vehicleObj && vehicleObj.loss) || preset.loss || 15,
         redline: (vehicleObj && vehicleObj.redline) || preset.redline || 6500,
@@ -3905,7 +4129,8 @@
             renderDiagHealthSummary(null);
             if (typeof window.__renderServiceTracker === 'function') window.__renderServiceTracker();
             if (typeof window.__refreshAndroidAutoCustomizer === 'function') window.__refreshAndroidAutoCustomizer();
-            showToast(`Selected: ${found.name}`);
+            refreshSelectedCarLastDrive(found);
+            showToast(`Selected: ${cleanVehicleName(found.name, found.vin)}`);
           }
         });
       });
@@ -3940,6 +4165,14 @@
         document.getElementById('homeVehicleName').textContent = 'No Vehicle Connected';
       }
       renderModulesTab();
+      const activeCar = myFleet.find(p =>
+        (state.detectedVin && p.vin && state.detectedVin === p.vin) ||
+        (state.vehicle.vin && p.vin && state.vehicle.vin === p.vin) ||
+        (!p.vin && state.vehicle.id === p.id)
+      );
+      if (activeCar && !document.getElementById('fleet-sub-specs')?.classList.contains('hidden')) {
+        refreshSelectedCarLastDrive(activeCar);
+      }
     }
 
     
@@ -5905,14 +6138,16 @@
       const perm = (data && Array.isArray(data.permanent)) ? data.permanent : [];
       const roll = (data && Array.isArray(data.rolling)) ? data.rolling : [];
       const vinStr = (data && data.vin) || (state.vehicle && state.vehicle.id === carKey ? state.detectedVin : '') || 'Not recorded yet';
-      const titleName = (data && data.vehicleName) || vehicleName || 'Fleet Vehicle';
+      const titleName = cleanVehicleName((data && data.vehicleName) || vehicleName || 'Fleet Vehicle', vinStr);
+      const cachedDrive = getCachedLastDrive({ id: carKey, vin: vinStr, name: titleName });
+      const lastDriveMeta = cachedDrive ? `   |   Last Drive: ${cachedDrive.dateStr} ${cachedDrive.startTimeStr} (${cachedDrive.elapsedStr})` : '';
 
       const escPdf = s => String(s || '').replace(/[^\x20-\x7E]/g, ' ').replace(/\\/g, '\\\\').replace(/\(/g, '\\(').replace(/\)/g, '\\)');
       const ops = [];
       ops.push('0.06 0.10 0.18 rg 0 715 612 77 re f');
       ops.push('1 1 1 rg BT /F2 16 Tf 36 758 Td (OBD2 Pro Link - Lifetime Vehicle Health Log) Tj ET');
       ops.push('0.70 0.85 0.95 rg BT /F1 10 Tf 36 740 Td (' + escPdf(`${titleName}   |   VIN: ${vinStr}`) + ') Tj ET');
-      ops.push('0.65 0.72 0.80 rg BT /F1 9 Tf 36 725 Td (' + escPdf(`Generated: ${new Date().toLocaleString()}   |   Source: ${sourceLabel}`) + ') Tj ET');
+      ops.push('0.65 0.72 0.80 rg BT /F1 8.5 Tf 36 725 Td (' + escPdf(`Generated: ${new Date().toLocaleString()}   |   Source: ${sourceLabel}${lastDriveMeta}`) + ') Tj ET');
 
       let y = 690;
       const drawHeader = (txt) => {
@@ -6043,20 +6278,21 @@
         const myFleet = loadMyFleet();
         resultsEl.innerHTML = filtered.map(v => {
           const already = myFleet.some(x => x.vin && x.vin === v.vin);
+          const cleanName = cleanVehicleName(v.vehicleName || v.vin, v.vin);
           const odoTxt = v.latestOdo != null ? ` • ${Number(v.latestOdo).toLocaleString()} mi` : '';
           const dtTxt = v.updatedAt ? ` • ${String(v.updatedAt).slice(0, 10)}` : '';
           return `<div class="rounded-lg bg-slate-900/90 border border-slate-800 p-2.5 flex flex-wrap items-center justify-between gap-2">
             <div class="min-w-0">
-              <div class="font-semibold text-white truncate">${escHtmlSafe(v.vehicleName || v.vin)}</div>
+              <div class="font-semibold text-white truncate">${escHtmlSafe(cleanName)}</div>
               <div class="text-[10px] font-mono text-slate-400">${escHtmlSafe(v.vin)}${odoTxt}${dtTxt}</div>
             </div>
-            <button type="button" data-import-vin="${escHtmlSafe(v.vin)}" data-import-name="${escHtmlSafe(v.vehicleName || v.vin)}" class="cloud-import-car-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold ${already ? 'bg-slate-800 text-slate-400 border border-slate-700' : 'bg-cyan-600/25 hover:bg-cyan-600/40 text-cyan-200 border border-cyan-500/40'}">${already ? 'In My Fleet' : '+ Import'}</button>
+            <button type="button" data-import-vin="${escHtmlSafe(v.vin)}" data-import-name="${escHtmlSafe(cleanName)}" class="cloud-import-car-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold ${already ? 'bg-slate-800 text-slate-400 border border-slate-700' : 'bg-cyan-600/25 hover:bg-cyan-600/40 text-cyan-200 border border-cyan-500/40'}">${already ? 'In My Fleet' : '+ Import'}</button>
           </div>`;
         }).join('');
         resultsEl.querySelectorAll('.cloud-import-car-btn').forEach(btn => {
           btn.addEventListener('click', () => {
             const vin = btn.dataset.importVin;
-            const name = btn.dataset.importName;
+            const name = cleanVehicleName(btn.dataset.importName, vin);
             const matched = matchFleetPresetByVin(vin) || { id: 'custom', name, weight: 3500, loss: 15, redline: 6500, disp: 2.0, fuel: 'Gasoline' };
             registerScannedVehicle(vin, { ...matched, name }, 'imported');
             renderVehicleSpecs();
@@ -6747,10 +6983,10 @@
     // Clickable Top-Left App Icon -> About Popup (v4.14.1)
     // -------------------------------------------------------------------------
     const APP_BUILD_INFO = {
-      version: 'v5.6.0',
-      date: '2026-12-07',
-      timestamp: '09:40:00 PM ET',
-      iso: '2026-12-07T21:40:00-05:00'
+      version: 'v5.7.0',
+      date: '2026-12-08',
+      timestamp: '01:30:00 PM ET',
+      iso: '2026-12-08T13:30:00-05:00'
     };
 
     function initAboutAppPopup() {
@@ -8844,15 +9080,15 @@
       <div class="rounded-xl bg-slate-900/90 border border-slate-800 divide-y divide-slate-800/80 text-xs">
         <div class="flex items-center justify-between px-3.5 py-2.5">
           <span class="text-slate-400">Version</span>
-          <span id="aboutVersionVal" class="font-mono font-semibold text-cyan-300">v5.6.0</span>
+          <span id="aboutVersionVal" class="font-mono font-semibold text-cyan-300">v5.7.0</span>
         </div>
         <div class="flex items-center justify-between px-3.5 py-2.5">
           <span class="text-slate-400">Build Date</span>
-          <span id="aboutDateVal" class="font-mono text-slate-200">2026-12-07</span>
+          <span id="aboutDateVal" class="font-mono text-slate-200">2026-12-08</span>
         </div>
         <div class="flex items-center justify-between px-3.5 py-2.5">
           <span class="text-slate-400">Build Timestamp</span>
-          <span id="aboutTimestampVal" class="font-mono text-slate-200">09:40:00 PM ET</span>
+          <span id="aboutTimestampVal" class="font-mono text-slate-200">01:30:00 PM ET</span>
         </div>
         <div id="aboutNativeRow" class="hidden flex items-center justify-between px-3.5 py-2.5">
           <span class="text-slate-400">Dashboard UI</span>
