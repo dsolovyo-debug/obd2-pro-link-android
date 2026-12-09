@@ -63,7 +63,7 @@ Deno.serve(async (req) => {
       .select("kind, bucket_tag, odometer_mi, status, dtcs, reasons, metrics, created_at")
       .eq("vehicle_id", vehicleId).order("created_at", { ascending: false }).limit(500),
     supabase.from("drive_sessions")
-      .select("id, started_at, duration_s, odometer_band_k, watch_mode, fault_mode, session_signal_stats(signal, n, min_val, max_val, avg_val), dtc_events(code, kind)")
+      .select("id, started_at, duration_s, sample_count, odometer_band_k, watch_mode, fault_mode, session_signal_stats(signal, n, min_val, max_val, avg_val), dtc_events(code, kind)")
       .eq("vehicle_id", vehicleId).order("started_at", { ascending: false }).limit(50),
   ]);
   if (!veh.data) return reply(404, { error: "not found" });

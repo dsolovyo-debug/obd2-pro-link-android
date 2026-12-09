@@ -45,10 +45,20 @@ Deno.serve(async (req) => {
     .limit(500);
   if (rErr) return reply(500, { error: "reports" });
 
+  // The caller's own recent drives (timing + fault codes only), newest first.
+  const { data: sessions, error: sErr } = await supabase.from("drive_sessions")
+    .select("id, vehicle_id, started_at, duration_s, sample_count, odometer_band_k, dtc_events(code)")
+    .in("vehicle_id", ids)
+    .eq("install_id", installId)
+    .order("started_at", { ascending: false })
+    .limit(200);
+  if (sErr) return reply(500, { error: "sessions" });
+
   return reply(200, {
     vehicles: vehicles.map((v) => ({
       ...v,
       reports: (reports ?? []).filter((r) => r.vehicle_id === v.id),
+      sessions: (sessions ?? []).filter((x) => x.vehicle_id === v.id).slice(0, 20),
     })),
   });
 });

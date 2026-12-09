@@ -779,7 +779,7 @@
           <div>
             <div class="flex flex-wrap items-center justify-between gap-2">
             <h2 class="text-base font-bold text-white">Scanner</h2>
-            <span id="appVersionBadge" class="px-2.5 py-0.5 rounded-full text-[11px] font-mono font-semibold bg-cyan-500/15 text-cyan-300 border border-cyan-500/35">UI v5.7.0 • 2026-12-08</span>
+            <span id="appVersionBadge" class="px-2.5 py-0.5 rounded-full text-[11px] font-mono font-semibold bg-cyan-500/15 text-cyan-300 border border-cyan-500/35">UI v5.7.1 • 2026-12-08</span>
           </div>
             <p class="text-xs text-slate-400">Pair or switch your OBD2 adapter.</p>
           </div>
@@ -1013,6 +1013,8 @@
             <div id="selectedCarLastDriveText" class="text-slate-200 font-medium mt-0.5">Checking last drive...</div>
           </div>
           <span id="selectedCarLastDriveSource" class="px-2 py-0.5 rounded-full text-[10px] font-mono bg-slate-800 text-slate-300 border border-slate-700">--</span>
+          <button id="selectedCarCloudPullBtn" type="button" onclick="window.__lastDriveCar && refreshSelectedCarLastDrive(window.__lastDriveCar, true)" class="px-3 py-1.5 rounded-lg text-[11px] font-semibold bg-cyan-600/25 hover:bg-cyan-600/40 text-cyan-200 border border-cyan-500/40">Pull from cloud</button>
+          <div id="selectedCarCloudList" class="hidden w-full text-[11px] text-slate-300"></div>
         </div>
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5" id="presetCardsContainer"></div>
         <!-- 1-Tap Service & Wear Tracker (v4.12.0) -->
@@ -3923,100 +3925,106 @@
       return null;
     }
 
-    async function refreshSelectedCarLastDrive(car) {
+    // Cloud drives for one car. Owner phone (master admin key saved): admin-lookup across every upload,
+    // including the Drive-log backfill. Everyone else: my-reports for this phone's own install_id only.
+    async function fetchCloudDrives(car) {
+      const base = 'https://clckvuwcxfotwgmcvxfh.supabase.co/functions/v1/';
+      const H = { 'Content-Type': 'application/json', apikey: ASK_AI_KEY, Authorization: 'Bearer ' + ASK_AI_KEY };
+      const adminKey = localStorage.getItem(MASTER_ADMIN_KEY_STORE) || '';
+      const vin11 = String(car.vin || '').toUpperCase().trim().slice(0, 11);
+      const nameLc = cleanVehicleName(car.name, car.vin).toLowerCase();
+      const matches = (list) => list.filter(v => vin11
+        ? (v.vin_prefix && String(v.vin_prefix).toUpperCase() === vin11)
+        : (v.model && String(v.model).length > 2 && nameLc.includes(String(v.model).toLowerCase())));
+      const toDrive = (x) => ({ startMs: parseTsMs(x.started_at), durationS: x.duration_s, rows: x.sample_count || null, codes: (x.dtc_events || []).map(d => d.code) });
+      let drives = [];
+      const path = adminKey ? 'owner' : 'mine';
+      if (adminKey) {
+        const r = await fetch(base + 'admin-lookup', { method: 'POST', headers: { ...H, 'x-admin-key': adminKey }, body: '{}' });
+        if (r.status === 401) return { path, status: 'bad_key', drives };
+        if (!r.ok) return { path, status: 'error', drives };
+        for (const m of matches((await r.json()).vehicles || []).slice(0, 4)) {
+          const d = await fetch(base + 'admin-lookup', { method: 'POST', headers: { ...H, 'x-admin-key': adminKey }, body: JSON.stringify({ vehicle_id: m.id }) });
+          if (d.ok) drives.push(...((await d.json()).sessions || []).map(toDrive));
+        }
+      } else {
+        const r = await fetch(base + 'my-reports', { method: 'POST', headers: H, body: JSON.stringify({ install_id: getInstallId() }) });
+        if (!r.ok) return { path, status: 'error', drives };
+        for (const m of matches((await r.json()).vehicles || [])) {
+          drives.push(...(m.sessions || []).map(toDrive));
+          if (!(m.sessions || []).length && (m.reports || [])[0]) drives.push({ startMs: parseTsMs(m.reports[0].created_at), durationS: null, rows: null, codes: [] });
+        }
+      }
+      drives = drives.filter(d => d.startMs).sort((a, b) => b.startMs - a.startMs);
+      return { path, status: 'ok', drives };
+    }
+
+    async function refreshSelectedCarLastDrive(car, force) {
       const banner = document.getElementById('selectedCarLastDriveBanner');
       const txtEl = document.getElementById('selectedCarLastDriveText');
       const srcEl = document.getElementById('selectedCarLastDriveSource');
+      const listEl = document.getElementById('selectedCarCloudList');
+      const pullBtn = document.getElementById('selectedCarCloudPullBtn');
       if (!banner || !txtEl || !car) return;
+      window.__lastDriveCar = car;
       banner.classList.remove('hidden');
       const cleanName = cleanVehicleName(car.name, car.vin);
       const localInfo = getLocalLastDriveForCar(car);
       const cacheKey = lastDriveCacheKey(car);
-      const showInfo = (info) => {
+      const showInfo = (info, note) => {
         if (cacheKey && info) vehicleLastDriveCache[cacheKey] = info;
         if (info) {
-          txtEl.textContent = `${cleanName} — ${info.dateStr} at ${info.startTimeStr} (Elapsed: ${info.elapsedStr})`;
+          txtEl.textContent = `${cleanName} — ${info.dateStr} at ${info.startTimeStr}${info.elapsedStr && info.elapsedStr !== '--' ? ` (${info.elapsedStr})` : ''}`;
           if (srcEl) srcEl.textContent = info.sourceLabel;
         } else {
-          txtEl.textContent = `${cleanName} — No recorded drive found yet.`;
+          txtEl.textContent = `${cleanName} — ${note || 'No recorded drive found yet.'}`;
           if (srcEl) srcEl.textContent = 'No data';
         }
       };
-      if (localInfo) showInfo(localInfo);
-      else {
-        txtEl.textContent = `${cleanName} — Checking cloud for last drive...`;
-        if (srcEl) srcEl.textContent = 'Checking...';
-      }
-      if (IS_PUBLIC_SHOWCASE || !navigator.onLine) {
-        if (!localInfo) showInfo(null);
-        return;
-      }
-      // At most one cloud lookup per car per minute.
+      const showList = (drives) => {
+        if (!listEl) return;
+        if (!drives || !drives.length) { listEl.classList.add('hidden'); listEl.innerHTML = ''; return; }
+        listEl.innerHTML = '<div class="text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">Cloud drives</div>' + drives.slice(0, 5).map(d => {
+          const t = formatDriveTimingObj(d.startMs, d.durationS, '', d.rows);
+          const codes = (d.codes || []).length ? ` · <span class="text-amber-300">${escHtmlSafe([...new Set(d.codes)].join(', '))}</span>` : '';
+          return `<div class="flex justify-between gap-2 py-1 border-t border-slate-800/70"><span>${escHtmlSafe(t.dateStr)} · ${escHtmlSafe(t.startTimeStr)}${codes}</span><span class="font-mono text-slate-400">${escHtmlSafe(t.elapsedStr)}</span></div>`;
+        }).join('');
+        listEl.classList.remove('hidden');
+      };
+
+      window.__cloudDrives = window.__cloudDrives || {};
+      const prior = cacheKey ? window.__cloudDrives[cacheKey] : null;
+      const cloudNewest = prior && prior.drives && prior.drives[0] ? formatDriveTimingObj(prior.drives[0].startMs, prior.drives[0].durationS, 'Cloud', prior.drives[0].rows) : null;
+      const best = (cloudNewest && (!localInfo || cloudNewest.startMs > localInfo.startMs)) ? cloudNewest : localInfo;
+      if (best) showInfo(best); else txtEl.textContent = `${cleanName} — Checking the cloud…`;
+      showList(prior && prior.drives);
+
+      if (IS_PUBLIC_SHOWCASE) { if (!best) showInfo(null); return; }
+      if (!navigator.onLine) { if (!best) showInfo(null, "You're offline — can't check the cloud."); return; }
       window.__lastDriveCloudAt = window.__lastDriveCloudAt || {};
       const nowMs = Date.now();
-      if (cacheKey && window.__lastDriveCloudAt[cacheKey] && nowMs - window.__lastDriveCloudAt[cacheKey] < 60000) {
-        if (!localInfo) showInfo(getCachedLastDrive(car));
-        return;
-      }
+      if (!force && cacheKey && window.__lastDriveCloudAt[cacheKey] && nowMs - window.__lastDriveCloudAt[cacheKey] < 60000) { if (!best) showInfo(null); return; }
       if (cacheKey) window.__lastDriveCloudAt[cacheKey] = nowMs;
 
-      // Privacy-safe cloud lookup:
-      //  - Master Admin Mode (owner-only, ADMIN_KEY unlocked): can look up any fleet car via Supabase admin-lookup.
-      //  - Standard users: ONLY query my-reports for this phone's own install_id (never another person's car).
-      const adminKey = localStorage.getItem(MASTER_ADMIN_KEY_STORE) || '';
-      const vin11 = String(car.vin || '').toUpperCase().trim().slice(0, 11);
+      if (pullBtn) { pullBtn.disabled = true; pullBtn.textContent = 'Pulling…'; }
       try {
-        let cloudInfo = null;
-        if (adminKey) {
-          const listRes = await fetch('https://clckvuwcxfotwgmcvxfh.supabase.co/functions/v1/admin-lookup', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json', apikey: ASK_AI_KEY, Authorization: 'Bearer ' + ASK_AI_KEY, 'x-admin-key': adminKey },
-            body: '{}'
-          });
-          if (listRes.ok) {
-            const lj = await listRes.json();
-            const match = (lj.vehicles || []).find(v =>
-              (vin11 && v.vin_prefix && String(v.vin_prefix).toUpperCase() === vin11) ||
-              (!vin11 && cleanName.toLowerCase().includes(String(v.model || '').toLowerCase()) && String(v.model || '').length > 2)
-            );
-            if (match && match.id) {
-              const detRes = await fetch('https://clckvuwcxfotwgmcvxfh.supabase.co/functions/v1/admin-lookup', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json', apikey: ASK_AI_KEY, Authorization: 'Bearer ' + ASK_AI_KEY, 'x-admin-key': adminKey },
-                body: JSON.stringify({ vehicle_id: match.id })
-              });
-              if (detRes.ok) {
-                const dj = await detRes.json();
-                const latestSess = (dj.sessions || [])[0];
-                if (latestSess && latestSess.started_at) {
-                  cloudInfo = formatDriveTimingObj(parseTsMs(latestSess.started_at), latestSess.duration_s, 'Cloud Fleet', latestSess.sample_count);
-                }
-              }
-            }
-          }
-        } else {
-          const mrRes = await fetch('https://clckvuwcxfotwgmcvxfh.supabase.co/functions/v1/my-reports', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json', apikey: ASK_AI_KEY, Authorization: 'Bearer ' + ASK_AI_KEY },
-            body: JSON.stringify({ install_id: getInstallId() })
-          });
-          if (mrRes.ok) {
-            const mj = await mrRes.json();
-            const match = (mj.vehicles || []).find(v => vin11 && v.vin_prefix && String(v.vin_prefix).toUpperCase() === vin11);
-            const latestRep = match && (match.reports || [])[0];
-            if (latestRep && latestRep.created_at) {
-              cloudInfo = formatDriveTimingObj(parseTsMs(latestRep.created_at), null, 'My Cloud', null);
-            }
-          }
+        const res = await fetchCloudDrives(car);
+        if (cacheKey) window.__cloudDrives[cacheKey] = res;
+        const newest = res.drives[0] ? formatDriveTimingObj(res.drives[0].startMs, res.drives[0].durationS, res.path === 'owner' ? 'Cloud (all uploads)' : 'Cloud', res.drives[0].rows) : null;
+        if (newest && (!localInfo || newest.startMs > localInfo.startMs)) showInfo(newest);
+        else if (!localInfo) {
+          const devHint = localStorage.getItem('obd2_dev_mode') === '1'
+            ? ' Drives uploaded from your Drive logs show once the master admin key is saved in Developer tools.' : '';
+          showInfo(null, res.status === 'bad_key' ? 'The cloud rejected the master admin key — re-enter it in Developer tools.'
+            : res.status === 'error' ? "Couldn't reach the cloud. Tap Pull from cloud to retry."
+            : (res.path === 'owner' ? 'No drives in the cloud for this car yet.' : 'No cloud drives from this phone for this car yet.' + devHint));
         }
-        // Pick whichever drive is newer (local phone vs cloud)
-        if (cloudInfo && (!localInfo || cloudInfo.startMs > localInfo.startMs)) {
-          showInfo(cloudInfo);
-        } else if (!localInfo) {
-          showInfo(null);
-        }
+        showList(res.drives);
+        if (force && typeof showToast === 'function') showToast(res.drives.length ? `Pulled ${res.drives.length} cloud drive${res.drives.length === 1 ? '' : 's'}` : 'No cloud drives found for this car');
       } catch (e) {
-        if (!localInfo) showInfo(null);
+        if (!localInfo) showInfo(null, "Couldn't reach the cloud. Tap Pull from cloud to retry.");
+      } finally {
+        if (pullBtn) { pullBtn.disabled = false; pullBtn.textContent = 'Pull from cloud'; }
       }
     }
 
@@ -6992,10 +7000,10 @@
     // Clickable Top-Left App Icon -> About Popup (v4.14.1)
     // -------------------------------------------------------------------------
     const APP_BUILD_INFO = {
-      version: 'v5.7.0',
+      version: 'v5.7.1',
       date: '2026-12-08',
-      timestamp: '08:20:00 PM ET',
-      iso: '2026-12-08T20:20:00-05:00'
+      timestamp: '08:45:00 PM ET',
+      iso: '2026-12-08T20:45:00-05:00'
     };
 
     function initAboutAppPopup() {
@@ -9089,7 +9097,7 @@
       <div class="rounded-xl bg-slate-900/90 border border-slate-800 divide-y divide-slate-800/80 text-xs">
         <div class="flex items-center justify-between px-3.5 py-2.5">
           <span class="text-slate-400">Version</span>
-          <span id="aboutVersionVal" class="font-mono font-semibold text-cyan-300">v5.7.0</span>
+          <span id="aboutVersionVal" class="font-mono font-semibold text-cyan-300">v5.7.1</span>
         </div>
         <div class="flex items-center justify-between px-3.5 py-2.5">
           <span class="text-slate-400">Build Date</span>
@@ -9097,7 +9105,7 @@
         </div>
         <div class="flex items-center justify-between px-3.5 py-2.5">
           <span class="text-slate-400">Build Timestamp</span>
-          <span id="aboutTimestampVal" class="font-mono text-slate-200">08:20:00 PM ET</span>
+          <span id="aboutTimestampVal" class="font-mono text-slate-200">08:45:00 PM ET</span>
         </div>
         <div id="aboutNativeRow" class="hidden flex items-center justify-between px-3.5 py-2.5">
           <span class="text-slate-400">Dashboard UI</span>
