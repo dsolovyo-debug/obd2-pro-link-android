@@ -3908,7 +3908,8 @@
         s = s.replace(new RegExp('^' + escV + '[\\s_\\-:]+', 'i'), '');
         s = s.replace(new RegExp('^' + escV.slice(0, 11) + '[A-HJ-NPR-Z0-9]{0,6}[\\s_\\-:]+', 'i'), '');
       }
-      s = s.replace(/^(?:[A-HJ-NPR-Z0-9]{11,17}[\s_\-:]+)+/i, '').replace(/\s+/g, ' ').trim();
+      // Leading VIN-like tokens only (VINs always contain a digit), so long model words are never stripped.
+      s = s.replace(/^(?:(?=[A-HJ-NPR-Z0-9]*\d)[A-HJ-NPR-Z0-9]{11,17}[\s_\-:]+)+/i, '').replace(/\s+/g, ' ').trim();
       return s || (v ? `Vehicle (${v.slice(0, 8)})` : 'Fleet Vehicle');
     }
 
@@ -4031,6 +4032,14 @@
         if (!localInfo) showInfo(null);
         return;
       }
+      // At most one cloud lookup per car per minute.
+      window.__lastDriveCloudAt = window.__lastDriveCloudAt || {};
+      const nowMs = Date.now();
+      if (cacheKey && window.__lastDriveCloudAt[cacheKey] && nowMs - window.__lastDriveCloudAt[cacheKey] < 60000) {
+        if (!localInfo) showInfo(getCachedLastDrive(car));
+        return;
+      }
+      if (cacheKey) window.__lastDriveCloudAt[cacheKey] = nowMs;
 
       const adminKey = localStorage.getItem(MASTER_ADMIN_KEY_STORE) || '';
       const vin11 = String(car.vin || '').toUpperCase().trim().slice(0, 11);
@@ -7062,8 +7071,8 @@
     const APP_BUILD_INFO = {
       version: 'v5.7.0',
       date: '2026-12-08',
-      timestamp: '01:30:00 PM ET',
-      iso: '2026-12-08T13:30:00-05:00'
+      timestamp: '08:20:00 PM ET',
+      iso: '2026-12-08T20:20:00-05:00'
     };
 
     function initAboutAppPopup() {
@@ -9165,7 +9174,7 @@
         </div>
         <div class="flex items-center justify-between px-3.5 py-2.5">
           <span class="text-slate-400">Build Timestamp</span>
-          <span id="aboutTimestampVal" class="font-mono text-slate-200">01:30:00 PM ET</span>
+          <span id="aboutTimestampVal" class="font-mono text-slate-200">08:20:00 PM ET</span>
         </div>
         <div id="aboutNativeRow" class="hidden flex items-center justify-between px-3.5 py-2.5">
           <span class="text-slate-400">Dashboard UI</span>
