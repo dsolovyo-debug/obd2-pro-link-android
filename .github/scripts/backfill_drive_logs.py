@@ -79,12 +79,26 @@ def summarize(name: str, text: str):
     if len(rows) < 5 or "disconnected" in device.lower() or "demo" in device.lower():
         return None
     stats = {}
+    def put(k, v):
+        a = stats.setdefault(k, [0, v, v, 0.0])
+        a[0] += 1; a[1] = min(a[1], v); a[2] = max(a[2], v); a[3] += v
+    num = lambda v: v if isinstance(v, (int, float)) and not isinstance(v, bool) else None
+    last_rpm = last_mph = None
     for r in rows:
         for k, v in r.items():
-            if k in ("ts", "type") or isinstance(v, bool) or not isinstance(v, (int, float)):
+            if k in ("ts", "type") or num(v) is None:
                 continue
-            a = stats.setdefault(k, [0, v, v, 0.0])
-            a[0] += 1; a[1] = min(a[1], v); a[2] = max(a[2], v); a[3] += v
+            put(k, v)
+        # Derived signals for the Scan root-cause card (same rules as the phone app's SessionStats).
+        if num(r.get("rpm")) is not None: last_rpm = r["rpm"]
+        if num(r.get("mph")) is not None: last_mph = r["mph"]
+        stft, ltft, volts = num(r.get("stft")), num(r.get("ltft")), num(r.get("volts"))
+        if stft is not None and ltft is not None and last_rpm is not None:
+            if 400 < last_rpm < 1050 and (last_mph is None or last_mph < 3): put("trimIdle", stft + ltft)
+            elif last_rpm >= 1600: put("trimLoad", stft + ltft)
+        if volts is not None and 6.0 <= volts <= 18.0 and last_rpm is not None:
+            if last_rpm > 500: put("voltsRun", volts)
+            elif last_rpm < 100: put("voltsRest", volts)
     vin = str(meta.get("vin") or "").upper()
     vname = str(meta.get("vehicleName") or (meta.get("vehicle") or {}).get("name") or "")
     parts = vname.split()

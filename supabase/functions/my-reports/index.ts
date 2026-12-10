@@ -45,9 +45,9 @@ Deno.serve(async (req) => {
     .limit(500);
   if (rErr) return reply(500, { error: "reports" });
 
-  // The caller's own recent drives (timing + fault codes only), newest first.
+  // The caller's own recent drives (timing, fault codes, per-signal min/avg/max), newest first.
   const { data: sessions, error: sErr } = await supabase.from("drive_sessions")
-    .select("id, vehicle_id, started_at, duration_s, sample_count, odometer_band_k, dtc_events(code)")
+    .select("id, vehicle_id, started_at, duration_s, sample_count, odometer_band_k, dtc_events(code), session_signal_stats(signal, n, min_val, max_val, avg_val)")
     .in("vehicle_id", ids)
     .eq("install_id", installId)
     .order("started_at", { ascending: false })
