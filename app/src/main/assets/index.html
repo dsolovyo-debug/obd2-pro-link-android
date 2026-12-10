@@ -779,7 +779,7 @@
           <div>
             <div class="flex flex-wrap items-center justify-between gap-2">
             <h2 class="text-base font-bold text-white">Scanner</h2>
-            <span id="appVersionBadge" class="px-2.5 py-0.5 rounded-full text-[11px] font-mono font-semibold bg-cyan-500/15 text-cyan-300 border border-cyan-500/35">UI v5.8.2 • 2026-12-09</span>
+            <span id="appVersionBadge" class="px-2.5 py-0.5 rounded-full text-[11px] font-mono font-semibold bg-cyan-500/15 text-cyan-300 border border-cyan-500/35">UI v5.8.3 • 2026-12-09</span>
           </div>
             <p class="text-xs text-slate-400">Pair or switch your OBD2 adapter.</p>
           </div>
@@ -1868,7 +1868,7 @@
       return { base64: btoa(bin), blob: new Blob([bytes], { type: 'application/pdf' }) };
     }
 
-    function buildPdfSensorReportModel() {
+    function buildPdfSensorReportModel(cloudDrive = null) {
       const carKey = (state.vehicle && state.vehicle.id) ? state.vehicle.id : 'elantra';
       let replay = null;
       if (window.AndroidObd && typeof window.AndroidObd.getLastReplayJson === 'function') {
@@ -1876,6 +1876,14 @@
           const parsed = JSON.parse(window.AndroidObd.getLastReplayJson(carKey) || '{}');
           if (parsed && Array.isArray(parsed.frames) && parsed.frames.length >= 2) replay = parsed;
         } catch (e) {}
+      }
+      // Only this car's replay, and only if it's newer than the car's latest cloud drive.
+      const selVin11 = String((state.vehicle && state.vehicle.vin) || '').toUpperCase().slice(0, 11);
+      const repVin11 = String((replay && replay.meta && replay.meta.vin) || '').toUpperCase().slice(0, 11);
+      if (replay && selVin11 && repVin11 && selVin11 !== repVin11) replay = null;
+      if (replay && cloudDrive && cloudDrive.startMs) {
+        const rMs = parseTsMs(replay.frames[replay.frames.length - 1].ts) || parseTsMs(replay.frames[0].ts) || 0;
+        if (rMs && rMs < cloudDrive.startMs) replay = null;
       }
 
       // Aggregate full-drive min/avg/max across every recorded sensor key from the last real drive
@@ -1909,11 +1917,19 @@
         }
       }
 
-      // Merge live current telemetry & extraSensors so live sessions also populate every sensor
-      const t = state.telemetry || {};
-      const ex = state.extraSensors || {};
-      const hb = state.hvBms || null;
-      const dg = state.lastDiagSnap || null;
+      // Merge live telemetry only when a car is connected (or in demo mode with no real data),
+      // so a report for a selected car never mixes in another car's or demo readings.
+      const usingLive = state.mode !== 'disconnected' || (!replay && !cloudDrive && Boolean(state.demoActive));
+      const t = usingLive ? (state.telemetry || {}) : {};
+      const ex = usingLive ? (state.extraSensors || {}) : {};
+      const hb = usingLive ? (state.hvBms || null) : null;
+      const dg = usingLive ? (state.lastDiagSnap || null) : null;
+      if (cloudDrive && !replay && cloudDrive.stats) {
+        for (const [k, st] of Object.entries(cloudDrive.stats)) {
+          if (!st || !st.n || st.avg == null) continue;
+          stats[k] = { min: Number(st.min), max: Number(st.max), sum: Number(st.avg) * st.n, n: st.n, last: Number(st.avg) };
+        }
+      }
       if (t.rpm != null) addVal('rpm', Number(t.rpm));
       if (t.speedKmh != null) addVal('mph', Number(t.speedKmh) * 0.621371);
       if (t.load != null) addVal('load', Number(t.load));
@@ -2119,16 +2135,45 @@
         if (rows.length > 0) populatedGroups.push({ title: g.title, rows });
       }
 
-      const dtcArr = (dg && Array.isArray(dg.dtcs) && dg.dtcs.length) ? dg.dtcs.map(c => ({ code: c, type: 'Active', desc: DTC_DICT[c] || '' })) : (state.dtcs || []);
-      if (dtcArr.length > 0) alerts.unshift(`${dtcArr.length} Active Fault Code(s): ${dtcArr.map(d => d.code).join(', ')}`);
+      const dtcArr = !usingLive
+        ? [...new Set((cloudDrive && cloudDrive.codes) || [])].map(c => ({ code: c, type: 'Stored (last drive)', desc: DTC_DICT[c] || '' }))
+        : ((dg && Array.isArray(dg.dtcs) && dg.dtcs.length) ? dg.dtcs.map(c => ({ code: c, type: 'Active', desc: DTC_DICT[c] || '' })) : (state.dtcs || []));
+      // Fuel-trim split (idle vs load) from the drive, same rules as the Scan root-cause card.
+      const tI = stats.trimIdle ? stats.trimIdle.sum / stats.trimIdle.n : null;
+      const tL = stats.trimLoad ? stats.trimLoad.sum / stats.trimLoad.n : null;
+      if (tI != null || tL != null) {
+        const iv = tI ?? 0, lv = tL ?? 0, f = (v) => v == null ? '--' : `${v > 0 ? '+' : ''}${v.toFixed(1)}%`;
+        if (iv >= 15 && (lv <= iv - 6 || lv < 10)) alerts.unshift(`Lean mostly at idle (${f(tI)} idle, ${f(tL)} load): likely vacuum leak - check PCV valve and vacuum hoses.`);
+        else if (lv >= 15 && lv >= iv - 2) alerts.unshift(`Lean, worse under load (${f(tI)} idle, ${f(tL)} load): check intake boot after the MAF, clean the MAF sensor, check fuel pressure.`);
+        else if (Math.abs(iv) > 10 || Math.abs(lv) > 10) watches.unshift(`Fuel trims drifting (${f(tI)} idle, ${f(tL)} load).`);
+      }
+      if (dtcArr.length > 0) alerts.unshift(`${dtcArr.length} ${usingLive ? 'Active' : 'Stored'} Fault Code(s): ${dtcArr.map(d => d.code).join(', ')}`);
 
-      return { replay, stats, populatedGroups, alerts, watches, dtcArr, totalSensorsRecorded };
+      return { replay, stats, populatedGroups, alerts, watches, dtcArr, totalSensorsRecorded, usingLive, cloudDrive: (!replay && cloudDrive) ? cloudDrive : null };
     }
 
-    function generateVehicleHealthPdf(mode = 'save') {
+    // Health Report button: connected -> this drive; otherwise the selected car's newest real drive
+    // (this phone's replay or the cloud). Demo numbers only in demo mode when the car has no real data.
+    async function generateVehicleHealthPdf(mode = 'save') {
+      if (state.mode !== 'disconnected' || !state.vehicle) return generateVehicleHealthPdfCore(mode, null);
+      let cd = (typeof cloudDiagFor === 'function') ? cloudDiagFor(getDeepDiagVehKey()) : null;
+      if ((!cd || !cd.drives) && typeof refreshCloudDiag === 'function' && navigator.onLine && !IS_PUBLIC_SHOWCASE) {
+        showToast("Getting this car's last drive from the cloud…");
+        try { await refreshCloudDiag(true); } catch (e) {}
+        cd = cloudDiagFor(getDeepDiagVehKey());
+      }
+      const drive = cd && cd.drives && cd.drives.length ? cd.drives[0] : null;
+      return generateVehicleHealthPdfCore(mode, drive);
+    }
+
+    function generateVehicleHealthPdfCore(mode = 'save', cloudDrive = null) {
       const M = 36;
-      const isDemo = Boolean(state.demoActive);
-      const model = buildPdfSensorReportModel();
+      const model = buildPdfSensorReportModel(cloudDrive);
+      const isDemo = Boolean(state.demoActive) && model.usingLive;
+      if (!model.usingLive && !model.replay && !model.cloudDrive) {
+        showToast('No recorded drive for this car yet. Connect to it, or pull its drives from the cloud in My cars.');
+        return;
+      }
       const meta = model.replay?.meta || {};
       const rawTitle = meta.vehicleName || (state.vehicleIdentified ? state.vehicle.name : (state.vehicle?.name || 'Fleet Vehicle'));
       const vinStr = meta.vin || state.detectedVin || (state.vehicle && state.vehicle.vin) || 'Not Read';
@@ -2136,8 +2181,8 @@
       const nowStr = new Date().toLocaleString();
       const dtcCount = model.dtcArr.length;
       const onlineEcus = (state.topology || []).filter(e => e.status === 'ok' || e.status === 'fault');
-      const timing = extractDriveTiming(model.replay, getCachedLastDrive(state.vehicle));
-      const totalRowsStr = model.replay ? `${model.replay.totalRecordedRows || model.replay.frames.length} recorded rows` : (isDemo ? 'Live Demo Snapshot' : 'Live Session Snapshot');
+      const timing = extractDriveTiming(model.replay, model.cloudDrive ? formatDriveTimingObj(model.cloudDrive.startMs, model.cloudDrive.durationS, 'Cloud', model.cloudDrive.rows) : getCachedLastDrive(state.vehicle));
+      const totalRowsStr = model.replay ? `${model.replay.totalRecordedRows || model.replay.frames.length} recorded rows` : model.cloudDrive ? `Cloud drive${model.cloudDrive.rows ? ' (' + model.cloudDrive.rows + ' readings)' : ''}` : (isDemo ? 'Live Demo Snapshot' : 'Live Session Snapshot');
       const driveTimingLine = timing
         ? `Last Drive: ${timing.dateStr}   |   Start Time: ${timing.startTimeStr}   |   Elapsed: ${timing.elapsedStr}`
         : `Last Drive: ${isDemo ? 'Demo Mode' : 'Not recorded yet'}   |   Start Time: --   |   Elapsed: --`;
@@ -2182,7 +2227,7 @@
         sec('1. Executive Summary & Key Advisories');
         const st = model.stats;
         const kpis = [
-          ['CHECK ENGINE / DTCs', dtcCount === 0 ? '0 FAULTS' : `${dtcCount} ACTIVE`, st.imReady ? `Smog I/M: ${Math.round(st.imReady.last)}/${Math.round((st.imTotal || st.imReady).last)} Ready` : 'MIL OFF'],
+          ['CHECK ENGINE / DTCs', dtcCount === 0 ? '0 FAULTS' : `${dtcCount} ${model.usingLive ? 'ACTIVE' : 'STORED'}`, st.imReady ? `Smog I/M: ${Math.round(st.imReady.last)}/${Math.round((st.imTotal || st.imReady).last)} Ready` : (model.usingLive ? 'MIL OFF' : 'From last drive')],
           ['12V BATTERY & CHARGE', st.volts ? `${st.volts.min.toFixed(1)}-${st.volts.max.toFixed(1)} V` : '--', st.batt12vSohPct ? `IBS SOH ${Math.round(st.batt12vSohPct.last)}% | SOC ${Math.round((st.batt12vSocPct||{last:0}).last)}%` : 'Spec: 12.4-14.8V'],
           ['ENGINE & FUEL TRIMS', st.coolantF ? `Coolant ${st.coolantF.max.toFixed(0)} F` : '--', st.ltft ? `Avg LTFT ${(st.ltft.sum/st.ltft.n >= 0 ? '+' : '')}${(st.ltft.sum/st.ltft.n).toFixed(1)}%` : 'Spec: -8% to +8%'],
           st.hvSoc
@@ -7183,10 +7228,10 @@
     // Clickable Top-Left App Icon -> About Popup (v4.14.1)
     // -------------------------------------------------------------------------
     const APP_BUILD_INFO = {
-      version: 'v5.8.2',
+      version: 'v5.8.3',
       date: '2026-12-09',
-      timestamp: '10:40:00 PM ET',
-      iso: '2026-12-09T22:40:00-05:00'
+      timestamp: '09:45:00 PM ET',
+      iso: '2026-12-09T21:45:00-05:00'
     };
 
     function initAboutAppPopup() {
@@ -9351,7 +9396,7 @@
       <div class="rounded-xl bg-slate-900/90 border border-slate-800 divide-y divide-slate-800/80 text-xs">
         <div class="flex items-center justify-between px-3.5 py-2.5">
           <span class="text-slate-400">Version</span>
-          <span id="aboutVersionVal" class="font-mono font-semibold text-cyan-300">v5.8.2</span>
+          <span id="aboutVersionVal" class="font-mono font-semibold text-cyan-300">v5.8.3</span>
         </div>
         <div class="flex items-center justify-between px-3.5 py-2.5">
           <span class="text-slate-400">Build Date</span>
