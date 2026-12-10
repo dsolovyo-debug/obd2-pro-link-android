@@ -779,7 +779,7 @@
           <div>
             <div class="flex flex-wrap items-center justify-between gap-2">
             <h2 class="text-base font-bold text-white">Scanner</h2>
-            <span id="appVersionBadge" class="px-2.5 py-0.5 rounded-full text-[11px] font-mono font-semibold bg-cyan-500/15 text-cyan-300 border border-cyan-500/35">UI v5.8.1 • 2026-12-09</span>
+            <span id="appVersionBadge" class="px-2.5 py-0.5 rounded-full text-[11px] font-mono font-semibold bg-cyan-500/15 text-cyan-300 border border-cyan-500/35">UI v5.8.2 • 2026-12-09</span>
           </div>
             <p class="text-xs text-slate-400">Pair or switch your OBD2 adapter.</p>
           </div>
@@ -3929,6 +3929,105 @@
 
     // Cloud drives for one car. Owner phone (master admin key saved): admin-lookup across every upload,
     // including the Drive-log backfill. Everyone else: my-reports for this phone's own install_id only.
+    // One-page PDF for a single cloud drive: timing, fault codes, plain-English findings, key readings.
+    function generateCloudDrivePdf(car, d) {
+      const title = cleanVehicleName(car.name, car.vin);
+      const vin = String(car.vin || '').toUpperCase();
+      const t = formatDriveTimingObj(d.startMs, d.durationS, 'Cloud', d.rows);
+      const st = d.stats || {};
+      const g = (k, f) => (st[k] && st[k][f] != null ? Number(st[k][f]) : null);
+      const codes = [...new Set(d.codes || [])];
+      const findings = [];
+      let level = 0;
+      if (codes.length) { level = 2; findings.push(`Fault code${codes.length > 1 ? 's' : ''} stored: ${codes.join(', ')}.`); }
+      const ti = g('trimIdle', 'avg'), tl = g('trimLoad', 'avg');
+      if (ti != null || tl != null) {
+        const iv = ti ?? 0, lv = tl ?? 0, f = (v) => v == null ? '--' : `${v > 0 ? '+' : ''}${v.toFixed(1)}%`;
+        if (iv >= 15 && (lv <= iv - 6 || lv < 10)) { level = 2; findings.push(`Running lean mostly at idle (${f(ti)} idle, ${f(tl)} under load): typical of a vacuum leak. Check PCV valve and vacuum hoses.`); }
+        else if (lv >= 15 && lv >= iv - 2) { level = 2; findings.push(`Running lean, worse under load (${f(ti)} idle, ${f(tl)} load): check the intake boot after the MAF sensor for cracks, clean the MAF sensor, and check fuel pressure.`); }
+        else if (Math.abs(iv) > 10 || Math.abs(lv) > 10) { level = Math.max(level, 1); findings.push(`Fuel trims drifting (${f(ti)} idle, ${f(tl)} load). Keep an eye on it.`); }
+        else findings.push(`Fuel trims balanced (${f(ti)} idle, ${f(tl)} load).`);
+      } else if (g('ltft', 'avg') != null && Math.abs(g('ltft', 'avg')) > 8) {
+        level = Math.max(level, 1); findings.push(`Long-term fuel trim averaged ${g('ltft', 'avg').toFixed(1)}% (normal is within about 8%).`);
+      }
+      const vr = g('voltsRun', 'avg'), vs = g('voltsRest', 'min');
+      if (vr != null && (vr < 13.2 || vr > 15.1)) { level = 2; findings.push(`Charging voltage ${vr.toFixed(2)} V is outside the normal 13.5-14.8 V.`); }
+      if (vs != null && vs < 12.1) { level = Math.max(level, 1); findings.push(`Resting battery dropped to ${vs.toFixed(2)} V: the 12V battery may be weak.`); }
+      if (g('coolantF', 'max') != null && g('coolantF', 'max') >= 230) { level = 2; findings.push(`Coolant reached ${Math.round(g('coolantF', 'max'))} F: overheating risk.`); }
+      if (g('misfireCurTotal', 'max') != null && g('misfireCurTotal', 'max') >= 25) { level = Math.max(level, 1); findings.push(`Misfire counter reached ${Math.round(g('misfireCurTotal', 'max'))}.`); }
+      if (!findings.length) findings.push('No problems found in this drive.');
+      const verdict = level === 2 ? 'ATTENTION' : level === 1 ? 'WATCH' : 'HEALTHY';
+
+      const esc = (x) => String(x ?? '').replace(/[^\x20-\x7E]/g, ' ').replace(/\\/g, '\\\\').replace(/\(/g, '\\(').replace(/\)/g, '\\)');
+      const ops = [];
+      const text = (x, y, size, bold, rgb, str) => ops.push(`${rgb} rg BT /F${bold ? 2 : 1} ${size} Tf ${x} ${y} Td (${esc(str)}) Tj ET`);
+      const wrap = (str, max) => { const out = []; let line = ''; String(str).split(' ').forEach(w => { if ((line + ' ' + w).trim().length > max) { out.push(line.trim()); line = w; } else line += ' ' + w; }); if (line.trim()) out.push(line.trim()); return out; };
+      ops.push('0.06 0.10 0.18 rg 0 715 612 77 re f');
+      text(36, 758, 16, true, '1 1 1', 'OBD2 Pro Link - Drive Report');
+      text(36, 740, 10, false, '0.70 0.85 0.95', `${title}${vin ? '   |   VIN: ' + vin : ''}`);
+      text(36, 725, 8.5, false, '0.65 0.72 0.80', `Drive: ${t.dateStr}   |   Start: ${t.startTimeStr}   |   Length: ${t.elapsedStr}${d.rows ? '   |   ' + d.rows + ' readings' : ''}   |   Source: cloud`);
+      let y = 690;
+      const vc = level === 2 ? '0.80 0.15 0.15' : level === 1 ? '0.80 0.50 0.05' : '0.05 0.55 0.35';
+      text(36, y, 13, true, vc, `Verdict: ${verdict}`); y -= 22;
+      const header = (h) => { text(36, y, 9.5, true, '0.08 0.45 0.58', h); y -= 6; ops.push(`0.82 0.86 0.90 RG 0.7 w 36 ${y} m 576 ${y} l S`); y -= 15; };
+      header('WHAT WE FOUND');
+      findings.forEach(fd => wrap(fd, 105).forEach((ln, i) => { text(i ? 48 : 36, y, 9, false, '0.10 0.12 0.18', (i ? '' : '- ') + ln); y -= 12; }));
+      y -= 6;
+      if (codes.length) {
+        header('FAULT CODES');
+        codes.forEach(c => { const desc = (typeof DTC_DICT !== 'undefined' && DTC_DICT[c]) ? DTC_DICT[c] : 'See the app for details.'; wrap(`${c}: ${desc}`, 105).forEach((ln, i) => { text(i ? 48 : 36, y, 9, !i, '0.10 0.12 0.18', ln); y -= 12; }); });
+        y -= 6;
+      }
+      header('KEY READINGS (min / average / max)');
+      const rowsDef = [['rpm', 'Engine speed', 'rpm', 0], ['mph', 'Speed', 'mph', 0], ['coolantF', 'Coolant', 'F', 0], ['intakeF', 'Intake air', 'F', 0],
+        ['ltft', 'Long-term fuel trim', '%', 1], ['stft', 'Short-term fuel trim', '%', 1], ['trimIdle', 'Total fuel trim at idle', '%', 1], ['trimLoad', 'Total fuel trim under load', '%', 1],
+        ['maf', 'Mass air flow', 'g/s', 1], ['mapKpa', 'Manifold pressure', 'kPa', 0], ['load', 'Engine load', '%', 0], ['throttle', 'Throttle', '%', 0],
+        ['volts', 'Battery / charging', 'V', 2], ['voltsRun', 'Voltage, engine running', 'V', 2], ['voltsRest', 'Voltage, engine off', 'V', 2],
+        ['fuelRailPsi', 'Fuel rail pressure', 'psi', 0], ['catTemp1F', 'Catalyst temperature', 'F', 0], ['misfireCurTotal', 'Misfire counter', '', 0], ['fuelLevelPct', 'Fuel level', '%', 0]];
+      const fmt = (v, dp) => v == null ? '--' : Number(v).toFixed(dp);
+      rowsDef.filter(r => st[r[0]]).forEach(r => {
+        if (y < 50) return;
+        const a = st[r[0]];
+        text(36, y, 9, false, '0.10 0.12 0.18', r[1]);
+        text(300, y, 9, false, '0.25 0.30 0.38', `${fmt(a.min, r[3])} / ${fmt(a.avg, r[3])} / ${fmt(a.max, r[3])} ${r[2]}`);
+        y -= 12;
+      });
+      if (!Object.keys(st).length) { text(36, y, 9, false, '0.40 0.45 0.52', 'Readings for this drive are not in the cloud yet.'); y -= 12; }
+      text(36, 30, 7.5, false, '0.55 0.60 0.66', `Generated ${new Date().toLocaleString()} by OBD2 Pro Link. Estimates from engine data; not a substitute for a professional inspection.`);
+
+      const streamStr = ops.join('\n');
+      const objs = [
+        '1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj',
+        '2 0 obj << /Type /Pages /Kids [3 0 R] /Count 1 >> endobj',
+        '3 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 4 0 R /F2 5 0 R >> >> /Contents 6 0 R >> endobj',
+        '4 0 obj << /Type /Font /Subtype /Type1 /BaseFont /Helvetica >> endobj',
+        '5 0 obj << /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >> endobj',
+        `6 0 obj << /Length ${streamStr.length} >> stream\n${streamStr}\nendstream endobj`
+      ];
+      let pdf = '%PDF-1.4\n';
+      const offsets = [0];
+      objs.forEach(o => { offsets.push(pdf.length); pdf += o + '\n'; });
+      const xrefPos = pdf.length;
+      pdf += `xref\n0 ${objs.length + 1}\n0000000000 65535 f \n`;
+      for (let i = 1; i <= objs.length; i++) pdf += String(offsets[i]).padStart(10, '0') + ' 00000 n \n';
+      pdf += `trailer << /Size ${objs.length + 1} /Root 1 0 R >>\nstartxref\n${xrefPos}\n%%EOF`;
+      const slug = title.replace(/[^a-zA-Z0-9]+/g, '_').replace(/^_|_$/g, '').slice(0, 32);
+      const dt = new Date(d.startMs);
+      const stamp = isNaN(dt) ? 'drive' : `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}_${String(dt.getHours()).padStart(2, '0')}${String(dt.getMinutes()).padStart(2, '0')}`;
+      const fileName = `OBD2_Drive_${slug}_${stamp}.pdf`;
+      const b64 = btoa(unescape(encodeURIComponent(pdf)));
+      window.__lastDrivePdf = { fileName, pdf };
+      if (window.AndroidObd && typeof window.AndroidObd.savePdfBase64 === 'function') {
+        window.AndroidObd.savePdfBase64(fileName, b64);
+        showToast(`Saved ${fileName}`);
+      } else {
+        const blob = new Blob([pdf], { type: 'application/pdf' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a'); a.href = url; a.download = fileName; a.click();
+        setTimeout(() => URL.revokeObjectURL(url), 4000);
+      }
+    }
+
     async function fetchCloudDrives(car) {
       const base = 'https://clckvuwcxfotwgmcvxfh.supabase.co/functions/v1/';
       const H = { 'Content-Type': 'application/json', apikey: ASK_AI_KEY, Authorization: 'Bearer ' + ASK_AI_KEY };
@@ -3938,7 +4037,9 @@
       const matches = (list) => list.filter(v => vin11
         ? (v.vin_prefix && String(v.vin_prefix).toUpperCase() === vin11)
         : (v.model && String(v.model).length > 2 && nameLc.includes(String(v.model).toLowerCase())));
-      const toDrive = (x) => ({ startMs: parseTsMs(x.started_at), durationS: x.duration_s, rows: x.sample_count || null, codes: (x.dtc_events || []).map(d => d.code) });
+      const toDrive = (x) => ({ startMs: parseTsMs(x.started_at), durationS: x.duration_s, rows: x.sample_count || null, codes: (x.dtc_events || []).map(d => d.code),
+        odoK: x.odometer_band_k ?? null,
+        stats: Object.fromEntries((x.session_signal_stats || []).map(st => [st.signal, { n: st.n, min: st.min_val, max: st.max_val, avg: st.avg_val }])) });
       let drives = [];
       const path = adminKey ? 'owner' : 'mine';
       if (adminKey) {
@@ -3989,9 +4090,13 @@
         listEl.innerHTML = '<div class="text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">Cloud drives</div>' + drives.slice(0, 5).map(d => {
           const t = formatDriveTimingObj(d.startMs, d.durationS, '', d.rows);
           const codes = (d.codes || []).length ? ` · <span class="text-amber-300">${escHtmlSafe([...new Set(d.codes)].join(', '))}</span>` : '';
-          return `<div class="flex justify-between gap-2 py-1 border-t border-slate-800/70"><span>${escHtmlSafe(t.dateStr)} · ${escHtmlSafe(t.startTimeStr)}${codes}</span><span class="font-mono text-slate-400">${escHtmlSafe(t.elapsedStr)}</span></div>`;
-        }).join('');
+          return `<button type="button" data-cloud-drive="${drives.indexOf(d)}" class="w-full text-left flex justify-between gap-2 py-1.5 border-t border-slate-800/70 hover:bg-slate-800/40"><span>${escHtmlSafe(t.dateStr)} · ${escHtmlSafe(t.startTimeStr)}${codes}</span><span class="font-mono text-slate-400">${escHtmlSafe(t.elapsedStr)} <span class="text-cyan-300">PDF</span></span></button>`;
+        }).join('') + '<div class="text-[10px] text-slate-500 pt-1">Tap a drive for its PDF report.</div>';
         listEl.classList.remove('hidden');
+        listEl.querySelectorAll('[data-cloud-drive]').forEach(b => b.addEventListener('click', () => {
+          const d = drives[Number(b.dataset.cloudDrive)];
+          if (d) generateCloudDrivePdf(car, d);
+        }));
       };
 
       window.__cloudDrives = window.__cloudDrives || {};
@@ -7078,10 +7183,10 @@
     // Clickable Top-Left App Icon -> About Popup (v4.14.1)
     // -------------------------------------------------------------------------
     const APP_BUILD_INFO = {
-      version: 'v5.8.1',
+      version: 'v5.8.2',
       date: '2026-12-09',
-      timestamp: '09:50:00 PM ET',
-      iso: '2026-12-09T21:50:00-05:00'
+      timestamp: '10:40:00 PM ET',
+      iso: '2026-12-09T22:40:00-05:00'
     };
 
     function initAboutAppPopup() {
@@ -8722,9 +8827,38 @@
       clusterOdoMi: null
     };
 
+    // The car the Scan page is about: the connected car while live, otherwise the car selected in My cars.
     function getDeepDiagVehKey() {
-      const vin = state.detectedVin || (state.vehicle && state.vehicle.vin) || '';
-      return (vin && vin.length >= 8) ? vin.toUpperCase() : ((state.vehicle && state.vehicle.id) || 'default');
+      const live = state.mode !== 'disconnected' && !state.demoActive;
+      const vin = live ? (state.detectedVin || (state.vehicle && state.vehicle.vin) || '') : ((state.vehicle && state.vehicle.vin) || '');
+      return (vin && vin.length >= 8) ? vin.toUpperCase().slice(0, 11) : ((state.vehicle && state.vehicle.id) || 'default');
+    }
+
+    // Cloud fallback: latest drives of the selected car from Supabase (owner phone: every upload; others: own uploads).
+    window.__cloudDiag = window.__cloudDiag || {};
+    function cloudDiagFor(key) { return window.__cloudDiag[key] || null; }
+    async function refreshCloudDiag(force) {
+      const car = state.vehicle; if (!car || IS_PUBLIC_SHOWCASE || !navigator.onLine) return;
+      const key = getDeepDiagVehKey();
+      const cur = window.__cloudDiag[key];
+      if (!force && cur && (cur.loading || Date.now() - cur.at < 5 * 60 * 1000)) return;
+      window.__cloudDiag[key] = { ...(cur || {}), loading: true, at: Date.now() };
+      try {
+        const res = await fetchCloudDrives({ name: car.name, vin: car.vin || '' });
+        const recent = res.drives.filter(d => d.stats && Object.keys(d.stats).length).slice(0, 3);
+        const wavg = (sig) => { let n = 0, sum = 0; recent.forEach(d => { const st = d.stats[sig]; if (st && st.n && st.avg != null) { n += st.n; sum += st.avg * st.n; } }); return n ? sum / n : null; };
+        const mins = recent.map(d => d.stats.voltsRest && d.stats.voltsRest.min).filter(v => v != null);
+        const amb = recent.map(d => d.stats.ambientF && d.stats.ambientF.min).filter(v => v != null);
+        window.__cloudDiag[key] = {
+          at: Date.now(), loading: false, status: res.status, drives: res.drives,
+          lastMs: res.drives[0] ? res.drives[0].startMs : null,
+          codes: res.drives[0] ? [...new Set(res.drives[0].codes || [])] : [],
+          idleTrim: wavg('trimIdle'), loadTrim: wavg('trimLoad'), runV: wavg('voltsRun'),
+          restV: mins.length ? Math.min(...mins) : null, ambF: amb.length ? Math.min(...amb) : null,
+          ltft: wavg('ltft'), maf: wavg('maf')
+        };
+      } catch (e) { window.__cloudDiag[key] = { at: Date.now(), loading: false, status: 'error' }; }
+      renderDeepRootCauseAndBriefing();
     }
 
     function loadDeepDiagSaved() {
@@ -8763,6 +8897,12 @@
     }
 
     function sampleDeepDiagLive() {
+      // Only learn from a real, connected car, and keep each car's numbers separate.
+      if (state.mode === 'disconnected' || state.demoActive) return;
+      const liveKey = getDeepDiagVehKey();
+      if (deepDiagSession.vehKey !== liveKey) {
+        Object.assign(deepDiagSession, { vehKey: liveKey, idleTrimSum: 0, idleTrimN: 0, loadTrimSum: 0, loadTrimN: 0, runVSum: 0, runVN: 0, restVMin: null, ambientMinF: null, ecmOdoMi: null, clusterOdoMi: null });
+      }
       const t = state.telemetry || {};
       const rpm = typeof t.rpm === 'number' ? t.rpm : null;
       const mph = typeof t.mph === 'number' ? t.mph : null;
@@ -8819,12 +8959,39 @@
 
     function renderDeepRootCauseAndBriefing() {
       sampleDeepDiagLive();
+      const key = getDeepDiagVehKey();
+      const live = state.mode !== 'disconnected' && !state.demoActive;
+      const ses = (live && deepDiagSession.vehKey === key) ? deepDiagSession : null;
       const saved = loadDeepDiagSaved();
-      const idleTrim = deepDiagSession.idleTrimN > 0 ? (deepDiagSession.idleTrimSum / deepDiagSession.idleTrimN) : (saved ? saved.idleTrim : null);
-      const loadTrim = deepDiagSession.loadTrimN > 0 ? (deepDiagSession.loadTrimSum / deepDiagSession.loadTrimN) : (saved ? saved.loadTrim : null);
-      const runV = deepDiagSession.runVN > 0 ? (deepDiagSession.runVSum / deepDiagSession.runVN) : (saved ? saved.runV : null);
-      const restV = deepDiagSession.restVMin !== null ? deepDiagSession.restVMin : (saved ? saved.restVMin : null);
-      const ambF = deepDiagSession.ambientMinF !== null ? deepDiagSession.ambientMinF : (saved ? saved.ambientMinF : null);
+      const cloud = cloudDiagFor(key);
+      if (!live && !cloud) refreshCloudDiag(false);
+      // Newest source wins: this drive (live) > this phone's saved numbers > cloud drives.
+      const savedMs = saved && saved.ts ? Date.parse(saved.ts) : 0;
+      const useCloud = !ses && cloud && cloud.lastMs && (!saved || cloud.lastMs > savedMs);
+      const src = useCloud ? cloud : saved;
+      const pick = (sesVal, f) => (sesVal != null ? sesVal : (src && src[f] != null ? src[f] : null));
+      const idleTrim = pick(ses && ses.idleTrimN > 0 ? ses.idleTrimSum / ses.idleTrimN : null, 'idleTrim');
+      const loadTrim = pick(ses && ses.loadTrimN > 0 ? ses.loadTrimSum / ses.loadTrimN : null, 'loadTrim');
+      const runV = pick(ses && ses.runVN > 0 ? ses.runVSum / ses.runVN : null, 'runV');
+      const restV = pick(ses ? ses.restVMin : null, useCloud ? 'restV' : 'restVMin');
+      const ambF = pick(ses ? ses.ambientMinF : null, useCloud ? 'ambF' : 'ambientMinF');
+      const cloudCodes = (!live && cloud && cloud.codes) ? cloud.codes : [];
+      // Where the numbers come from + last-drive fault codes for the selected car.
+      (function () {
+        const card = document.getElementById('deepRootCauseCard'); if (!card) return;
+        let note = document.getElementById('deepDiagSourceNote');
+        if (!note) { note = document.createElement('div'); note.id = 'deepDiagSourceNote'; note.className = 'space-y-2'; const b = document.getElementById('deepDiagStatusBadge'); (b && card.contains(b) ? b : (card.children[1] || card.children[0])).after(note); }
+        const when = (ms) => new Date(ms).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+        const srcTxt = ses ? 'From this drive (live).' : useCloud ? `From the last ${Math.min(3, (cloud.drives || []).length)} cloud drive(s), newest ${when(cloud.lastMs)}.` : saved ? `From this phone's last drive with this car${savedMs ? ', ' + when(savedMs) : ''}.` : '';
+        const codesHtml = cloudCodes.length
+          ? `<div class="flex flex-wrap items-center gap-2 rounded-xl border border-rose-500/40 bg-rose-500/10 px-3 py-2 text-xs text-rose-200"><span><strong>Fault code${cloudCodes.length > 1 ? 's' : ''} on the last drive (${when(cloud.lastMs)}):</strong> ${cloudCodes.map(c => escHtmlSafe(c)).join(', ')}</span><button type="button" data-diag-codes="${escHtmlSafe(cloudCodes.join(','))}" class="ml-auto px-2.5 py-1 rounded-lg bg-rose-500/25 border border-rose-500/50 font-semibold">See diagnosis</button></div>`
+          : '';
+        const html = (srcTxt ? `<div class="text-[11px] text-slate-400">${escHtmlSafe(srcTxt)}</div>` : '') + codesHtml;
+        if (note.innerHTML !== html) {
+          note.innerHTML = html;
+          note.querySelector('[data-diag-codes]')?.addEventListener('click', (e) => { if (typeof window.uxShowFaultCodes === 'function') window.uxShowFaultCodes(e.currentTarget.dataset.diagCodes); });
+        }
+      })();
 
       const fmtPct = v => v == null ? '--' : `${v > 0 ? '+' : ''}${v.toFixed(1)}%`;
       const fmtV = v => v == null ? '--' : `${v.toFixed(2)}V`;
@@ -8835,6 +9002,10 @@
       const trimVerd = document.getElementById('trimSplitVerdict');
       if (idleEl) idleEl.textContent = fmtPct(idleTrim);
       if (loadEl) loadEl.textContent = fmtPct(loadTrim);
+      if (idleTrim === null && loadTrim === null) {
+        if (trimPill) { trimPill.textContent = 'No data'; trimPill.className = 'px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-800 text-slate-400 border border-slate-700'; }
+        if (trimVerd) trimVerd.textContent = 'No fuel-trim data for this car yet.';
+      }
 
       let trimSummaryLine = '';
       let worstLevel = 0; // 0=ok, 1=watch, 2=alert
@@ -8866,6 +9037,10 @@
       const battVerd = document.getElementById('battSagVerdict');
       if (runEl) runEl.textContent = fmtV(runV);
       if (restEl) restEl.textContent = fmtV(restV);
+      if (runV === null && restV === null) {
+        if (battPill) { battPill.textContent = 'No data'; battPill.className = 'px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-800 text-slate-400 border border-slate-700'; }
+        if (battVerd) battVerd.textContent = 'No battery data for this car yet.';
+      }
 
       let battSummaryLine = '';
       if (runV !== null || restV !== null) {
@@ -8881,11 +9056,12 @@
           worstLevel = Math.max(worstLevel, 2);
         } else {
           if (battPill) { battPill.textContent = 'Healthy'; battPill.className = 'px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'; }
-          battSummaryLine = `Charging (${fmtV(runV)}) and resting 12V (${fmtV(restV)}) look healthy.`;
+          battSummaryLine = restV == null ? `Charging (${fmtV(runV)}) looks healthy. No engine-off reading yet.` : runV == null ? `Resting 12V (${fmtV(restV)}) looks healthy.` : `Charging (${fmtV(runV)}) and resting 12V (${fmtV(restV)}) look healthy.`;
         }
         if (battVerd) battVerd.textContent = battSummaryLine;
       }
 
+      if (cloudCodes.length) worstLevel = Math.max(worstLevel, 2);
       const badge = document.getElementById('deepDiagStatusBadge');
       if (badge) {
         if (worstLevel === 2) { badge.textContent = 'Action Needed'; badge.className = 'px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-rose-500/20 text-rose-300 border border-rose-500/40'; }
@@ -8900,7 +9076,7 @@
         const vName = (state.vehicle && state.vehicle.name) || 'Your Vehicle';
         briefTitle.textContent = `Weekly AI Mechanic Briefing — ${vName}`;
         const lines = [];
-        const dtcs = Array.isArray(state.dtcs) ? state.dtcs.filter(Boolean).map((d) => String((d && (d.code || d)) || '').replace(/[^A-Z0-9]/gi, '')).filter(Boolean) : [];
+        const dtcs = !live ? cloudCodes : (Array.isArray(state.dtcs) ? state.dtcs.filter(Boolean).map((d) => String((d && (d.code || d)) || '').replace(/[^A-Z0-9]/gi, '')).filter(Boolean) : []);
         if (dtcs.length) lines.push(`• <strong class="text-rose-300">Active Faults:</strong> ${dtcs.join(', ')} detected — prioritize checking this before long trips.`);
         else lines.push('• <strong class="text-emerald-300">Fault Codes:</strong> Zero active trouble codes detected.');
         if (trimSummaryLine) lines.push(`• <strong>Air-Fuel Analysis:</strong> ${trimSummaryLine}`);
@@ -9175,7 +9351,7 @@
       <div class="rounded-xl bg-slate-900/90 border border-slate-800 divide-y divide-slate-800/80 text-xs">
         <div class="flex items-center justify-between px-3.5 py-2.5">
           <span class="text-slate-400">Version</span>
-          <span id="aboutVersionVal" class="font-mono font-semibold text-cyan-300">v5.8.1</span>
+          <span id="aboutVersionVal" class="font-mono font-semibold text-cyan-300">v5.8.2</span>
         </div>
         <div class="flex items-center justify-between px-3.5 py-2.5">
           <span class="text-slate-400">Build Date</span>
@@ -9898,7 +10074,7 @@
     function applyCarCards() {
       const ctx = carContext();
       const deep = $('deepRootCauseCard');
-      if (deep) deep.classList.toggle('ux-off', !(ctx && ['idleTrimVal', 'loadTrimVal', 'runningVoltVal', 'restingVoltVal'].some(hasText)));
+      if (deep) deep.classList.toggle('ux-off', !(ctx && (['idleTrimVal', 'loadTrimVal', 'runningVoltVal', 'restingVoltVal'].some(hasText) || !!document.querySelector('#deepDiagSourceNote [data-diag-codes]'))));
       $('weeklyAiBriefingCard')?.classList.toggle('ux-off', !ctx);
       $('hvHealthScoreCard')?.classList.toggle('ux-off', !(ctx && hasText('hvScoreHeadline') && !/^--/.test($('hvScoreHeadline').textContent.trim())));
     }

@@ -47,6 +47,13 @@ object TelemetryUploader {
     /** Running min / max / sum / count per numeric signal for one drive. */
     class SessionStats {
         private val s = HashMap<String, DoubleArray>()   // n, min, max, sum
+        private var lastRpm: Double? = null
+        private var lastMph: Double? = null
+        private fun put(k: String, v: Double) {
+            val a = s.getOrPut(k) { doubleArrayOf(0.0, v, v, 0.0) }
+            a[0] += 1; if (v < a[1]) a[1] = v; if (v > a[2]) a[2] = v; a[3] += v
+        }
+        private fun num(row: JSONObject, k: String): Double? = row.optDouble(k, Double.NaN).takeIf { !it.isNaN() && !it.isInfinite() }
         fun add(row: JSONObject) {
             val it = row.keys()
             while (it.hasNext()) {
@@ -54,8 +61,21 @@ object TelemetryUploader {
                 if (k == "ts" || k == "type") continue
                 val v = row.optDouble(k, Double.NaN)
                 if (v.isNaN() || v.isInfinite()) continue
-                val a = s.getOrPut(k) { doubleArrayOf(0.0, v, v, 0.0) }
-                a[0] += 1; if (v < a[1]) a[1] = v; if (v > a[2]) a[2] = v; a[3] += v
+                put(k, v)
+            }
+            // Derived per-drive signals for the Scan root-cause card (rpm/mph carried forward; they're polled less often).
+            num(row, "rpm")?.let { lastRpm = it }
+            num(row, "mph")?.let { lastMph = it }
+            val rpm = lastRpm
+            val stft = num(row, "stft"); val ltft = num(row, "ltft")
+            if (stft != null && ltft != null && rpm != null) {
+                val tot = stft + ltft
+                if (rpm > 400 && rpm < 1050 && (lastMph == null || lastMph!! < 3)) put("trimIdle", tot)
+                else if (rpm >= 1600) put("trimLoad", tot)
+            }
+            val volts = num(row, "volts")
+            if (volts != null && volts >= 6.0 && volts <= 18.0 && rpm != null) {
+                if (rpm > 500) put("voltsRun", volts) else if (rpm < 100) put("voltsRest", volts)
             }
         }
         fun max(k: String): Double? = s[k]?.get(2)
