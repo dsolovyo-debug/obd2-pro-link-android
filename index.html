@@ -5931,6 +5931,24 @@
             const txt = document.getElementById('driveSyncText');
             const line = document.getElementById('driveSyncStatusLine');
             if (line) line.textContent = `Status: ${snap.driveHealth.detail} | SQLite buffer: ${snap.bufferedBatches || 0} (${snap.bufferedRows || 0} rows)`;
+            // Plain "waiting to upload" line with Send now, so a drive stuck on the phone is visible.
+            (function () {
+              const panel = document.getElementById('androidNativePanel');
+              if (!panel) return;
+              let q = document.getElementById('uploadQueueLine');
+              const n = snap.bufferedBatches || 0;
+              if (!n || /Cloud Sync Off/i.test(snap.driveHealth.detail || '')) { if (q) q.remove(); return; }
+              if (!q) {
+                q = document.createElement('div');
+                q.id = 'uploadQueueLine';
+                q.className = 'flex items-center justify-between gap-2 rounded-xl border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs text-amber-200';
+                q.innerHTML = '<span id="uploadQueueText"></span><button type="button" id="uploadQueueBtn" class="shrink-0 px-2.5 py-1 rounded-lg bg-amber-500/25 border border-amber-500/50 font-semibold">Send now</button>';
+                (panel.children[0] || panel).after(q);
+                q.querySelector('#uploadQueueBtn').addEventListener('click', () => { try { window.AndroidObd.flushNow(); } catch (e) {} showToast('Sending waiting drive data…'); });
+              }
+              const t = q.querySelector('#uploadQueueText');
+              if (t) t.textContent = `${(snap.bufferedRows || 0).toLocaleString()} readings from recent drives are waiting to upload (${n} part${n === 1 ? '' : 's'}).`;
+            })();
             if (badge && txt) {
               badge.classList.remove('hidden');
               if (snap.driveHealth.ok) {
@@ -7141,10 +7159,10 @@
     // Clickable Top-Left App Icon -> About Popup (v4.14.1)
     // -------------------------------------------------------------------------
     const APP_BUILD_INFO = {
-      version: 'v5.8.0',
+      version: 'v5.8.1',
       date: '2026-12-09',
-      timestamp: '09:30:00 PM ET',
-      iso: '2026-12-09T21:30:00-05:00'
+      timestamp: '09:50:00 PM ET',
+      iso: '2026-12-09T21:50:00-05:00'
     };
 
     function initAboutAppPopup() {
@@ -9238,7 +9256,7 @@
       <div class="rounded-xl bg-slate-900/90 border border-slate-800 divide-y divide-slate-800/80 text-xs">
         <div class="flex items-center justify-between px-3.5 py-2.5">
           <span class="text-slate-400">Version</span>
-          <span id="aboutVersionVal" class="font-mono font-semibold text-cyan-300">v5.8.0</span>
+          <span id="aboutVersionVal" class="font-mono font-semibold text-cyan-300">v5.8.1</span>
         </div>
         <div class="flex items-center justify-between px-3.5 py-2.5">
           <span class="text-slate-400">Build Date</span>

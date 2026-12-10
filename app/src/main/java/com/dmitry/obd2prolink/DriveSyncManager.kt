@@ -53,7 +53,10 @@ object DriveSyncManager {
         var syncedBatches = 0
         val batches = db.getPendingBatches(50)
         for (batch in batches) {
-            val ok = postJsonFollowingRedirects(endpoint, batch.payloadJson)
+            // Apps Script can take >15 s on a big log; wait longer and retry once before pausing the queue,
+            // so one slow reply no longer leaves every newer drive stuck on the phone (Claude, 2026-12-09).
+            var ok = postJsonFollowingRedirects(endpoint, batch.payloadJson)
+            if (!ok) { kotlinx.coroutines.delay(3000); ok = postJsonFollowingRedirects(endpoint, batch.payloadJson) }
             if (ok) {
                 db.markBatchSynced(batch)
                 syncedBatches++
@@ -70,8 +73,8 @@ object DriveSyncManager {
                 requestMethod = "POST"
                 instanceFollowRedirects = false
                 doOutput = true
-                connectTimeout = 15000
-                readTimeout = 15000
+                connectTimeout = 20000
+                readTimeout = 60000
                 setRequestProperty("Content-Type", "text/plain;charset=utf-8")
             }
             OutputStreamWriter(conn.outputStream, Charsets.UTF_8).use { it.write(bodyJson) }
@@ -82,8 +85,8 @@ object DriveSyncManager {
                 if (loc.isNullOrBlank()) return false
                 val follow = (URL(loc).openConnection() as HttpURLConnection).apply {
                     requestMethod = "GET"
-                    connectTimeout = 15000
-                    readTimeout = 15000
+                    connectTimeout = 20000
+                    readTimeout = 60000
                 }
                 val fCode = follow.responseCode
                 val resp = (if (fCode in 200..299) follow.inputStream else follow.errorStream)

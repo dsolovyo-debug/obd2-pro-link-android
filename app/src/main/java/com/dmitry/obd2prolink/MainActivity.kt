@@ -197,6 +197,8 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun checkDriveHealthAndFlush() {
+        // Supabase queue (opt-in sharing): send anything left over from earlier drives whenever the app opens.
+        uiScope.launch { runCatching { TelemetryUploader.flush(this@MainActivity) } }
         if (!AppConfig.isCloudSyncEnabled(this)) {
             lastDriveHealthOk = true
             lastDriveHealthDetail = "Local Only (Cloud Sync Off)"
