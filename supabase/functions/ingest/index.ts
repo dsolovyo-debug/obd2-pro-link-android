@@ -78,13 +78,20 @@ Deno.serve(async (req) => {
   const rawVin = (str(v.vin, 17) ?? "").toUpperCase();
   const vinPrefix = VIN_RE.test(rawVin) ? rawVin.slice(0, 11) : null;
   const year = num(v.model_year);
+  // Names must never carry a VIN (older apps sent "Honda" + "(5FNRL5H42BB100219)").
+  const noVin = (x: string | null) => {
+    if (!x) return null;
+    const c = x.replace(/\(?\b(?=[A-HJ-NPR-Z0-9]*\d)[A-HJ-NPR-Z0-9]{11,17}\b\)?/gi, " ").replace(/[()]/g, " ").replace(/\s+/g, " ").trim();
+    return c || null;
+  };
   const { data: veh, error: vehErr } = await supabase
     .from("vehicles")
     .upsert({
       install_id: installId,
       vin_prefix: vinPrefix,
-      make: str(v.make),
-      model: str(v.model),
+      // Omit blank names so a later upload never wipes a good make/model.
+      ...(noVin(str(v.make)) ? { make: noVin(str(v.make)) } : {}),
+      ...(noVin(str(v.model)) ? { model: noVin(str(v.model)) } : {}),
       model_year: year && year >= 1980 && year <= 2100 ? Math.round(year) : null,
       engine: str(v.engine),
       fuel_type: str(v.fuel_type, 24),
@@ -223,7 +230,7 @@ Deno.serve(async (req) => {
           const rawSig = await crypto.subtle.sign("HMAC", key, enc.encode(`unsubscribe:${installId.toLowerCase()}:${String(ep.email).toLowerCase()}`));
           const tok = Array.from(new Uint8Array(rawSig)).map((b) => b.toString(16).padStart(2, "0")).join("");
           const unsub = `${Deno.env.get("SUPABASE_URL")!.replace(/\/$/, "")}/functions/v1/email-reports?action=unsubscribe&i=${encodeURIComponent(installId)}&e=${encodeURIComponent(String(ep.email))}&t=${tok}`;
-          const carTitle = [year ? Math.round(year) : null, str(v.make), str(v.model)].filter(Boolean).join(" ") || `Vehicle (${vinPrefix || "OBD2"})`;
+          const carTitle = [year ? Math.round(year) : null, noVin(str(v.make)), noVin(str(v.model))].filter(Boolean).join(" ") || `Vehicle (${vinPrefix || "OBD2"})`;
           const subject = hrKind === "milestone_5k"
             ? `OBD2 Pro Link — 5,000-Mile Health Report: ${carTitle}`
             : `OBD2 Pro Link — Post-Drive Alert: ${carTitle}${codes.length ? ` (${codes.join(", ")})` : ""}`;

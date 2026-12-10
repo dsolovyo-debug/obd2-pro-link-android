@@ -69,7 +69,11 @@ object TelemetryUploader {
         stats: SessionStats, sampleCount: Int, dtcs: List<String>, watchMode: Boolean, faultMode: Boolean, appVersion: String
     ): JSONObject {
         val p = prefs(ctx)
-        val parts = vehicleName.trim().split(Regex("\\s+"))
+        // Never send the full VIN inside the name (names like "2011 Honda Odyssey (5FNRL5H42BB100219)").
+        val safeName = vehicleName
+            .replace(Regex("\\(?\\b(?=[A-HJ-NPR-Z0-9]*\\d)[A-HJ-NPR-Z0-9]{11,17}\\b\\)?", RegexOption.IGNORE_CASE), " ")
+            .replace(Regex("[()]"), " ")
+        val parts = safeName.trim().split(Regex("\\s+")).filter { it.isNotBlank() }
         val year = parts.firstOrNull()?.toIntOrNull()?.takeIf { it in 1980..2100 }
         val make = if (year != null) parts.getOrNull(1) else parts.getOrNull(0)
         val model = parts.drop(if (year != null) 2 else 1).joinToString(" ").take(64).ifBlank { null }

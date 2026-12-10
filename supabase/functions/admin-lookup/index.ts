@@ -42,15 +42,21 @@ Deno.serve(async (req) => {
   if (!vehicleId) {
     const { data, error } = await supabase.from("vehicles")
       .select("id, vin_prefix, make, model, model_year, engine, created_at, " +
-        "vehicle_health_reports(status, odometer_mi, created_at)")
+        "vehicle_health_reports(status, odometer_mi, created_at), drive_sessions(started_at, odometer_band_k)")
       .order("created_at", { ascending: false })
       .limit(500);
     if (error) return reply(500, { error: "vehicles" });
     const list = (data ?? []).map((v: Record<string, unknown>) => {
       const reps = ((v.vehicle_health_reports as Record<string, unknown>[]) ?? [])
         .sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)));
-      const { vehicle_health_reports: _omit, ...rest } = v;
-      return { ...rest, report_count: reps.length, latest: reps[0] ?? null };
+      const drives = ((v.drive_sessions as Record<string, unknown>[]) ?? [])
+        .sort((a, b) => String(b.started_at).localeCompare(String(a.started_at)));
+      const { vehicle_health_reports: _omit, drive_sessions: _omit2, ...rest } = v;
+      return {
+        ...rest, report_count: reps.length, latest: reps[0] ?? null,
+        drive_count: drives.length, last_drive_at: drives[0]?.started_at ?? null,
+        odometer_band_k: drives.find((d) => d.odometer_band_k != null)?.odometer_band_k ?? null,
+      };
     });
     return reply(200, { vehicles: list });
   }

@@ -140,7 +140,16 @@ object AppConfig {
             wmi in setOf("YV1", "YV4") -> "Volvo"
             else -> ""
         }
-        val label = listOf(yr, make).filter { it.isNotEmpty() }.joinToString(" ")
+        // A few common model codes (VIN characters 1-5) so cars outside the family fleet get a real model name.
+        val model = when {
+            v.startsWith("5FNRL") -> "Odyssey"
+            v.startsWith("5FNYF") || v.startsWith("5FNYG") -> "Pilot"
+            v.startsWith("1HGCP") || v.startsWith("1HGCR") || v.startsWith("1HGCV") -> "Accord"
+            v.startsWith("19XFB") || v.startsWith("2HGFB") || v.startsWith("2HGFC") || v.startsWith("19XFC") -> "Civic"
+            v.startsWith("5J6RE") || v.startsWith("2HKRE") -> "CR-V"
+            else -> ""
+        }
+        val label = listOf(yr, make, model).filter { it.isNotEmpty() }.joinToString(" ")
         return if (label.isNotEmpty()) "$label ($v)" else "Vehicle ($v)"
     }
 

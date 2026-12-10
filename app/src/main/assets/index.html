@@ -3830,7 +3830,9 @@
         s = s.replace(new RegExp('^' + escV.slice(0, 11) + '[A-HJ-NPR-Z0-9]{0,6}[\\s_\\-:]+', 'i'), '');
       }
       // Leading VIN-like tokens only (VINs always contain a digit), so long model words are never stripped.
-      s = s.replace(/^(?:(?=[A-HJ-NPR-Z0-9]*\d)[A-HJ-NPR-Z0-9]{11,17}[\s_\-:]+)+/i, '').replace(/\s+/g, ' ').trim();
+      s = s.replace(/^(?:(?=[A-HJ-NPR-Z0-9]*\d)[A-HJ-NPR-Z0-9]{11,17}[\s_\-:]+)+/i, '');
+      // A VIN in brackets anywhere, e.g. "2011 Honda (5FNRL5H42BB100219)".
+      s = s.replace(/\s*\((?=[A-HJ-NPR-Z0-9]*\d)[A-HJ-NPR-Z0-9]{11,17}\)\s*/gi, ' ').replace(/\s+/g, ' ').trim();
       return s || (v ? `Vehicle (${v.slice(0, 8)})` : 'Fleet Vehicle');
     }
 
@@ -6298,7 +6300,7 @@
           const already = myFleet.some(x => x.vin && (vin11 ? String(x.vin).toUpperCase().trim().slice(0, 11) === vin11 : x.vin === v.vin));
           const cleanName = cleanVehicleName(v.vehicleName || v.vin, v.vin);
           const odoTxt = v.latestOdo != null && !isNaN(Number(v.latestOdo)) ? ` • ${Number(v.latestOdo).toLocaleString()} mi` : '';
-          const dtTxt = v.updatedAt ? ` • ${String(v.updatedAt).slice(0, 10)}` : '';
+          const dtTxt = (v.updatedAt ? ` • ${v.source === 'supabase' && v.driveCount != null ? 'last drive ' : ''}${(() => { const d = new Date(v.updatedAt); return isNaN(d) ? String(v.updatedAt).slice(0, 10) : d.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }); })()}` : '') + (v.driveCount ? ` • ${v.driveCount} drive${v.driveCount === 1 ? '' : 's'}` : '');
           const srcTag = v.source === 'supabase' ? '<span class="ml-1.5 px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 text-[9px] font-mono">Supabase</span>' : '';
           return `<div class="rounded-lg bg-slate-900/90 border border-slate-800 p-2.5 flex flex-wrap items-center justify-between gap-2">
             <div class="min-w-0">
@@ -6361,14 +6363,15 @@
               for (const v of (Array.isArray(j.vehicles) ? j.vehicles : [])) {
                 const vin = String(v.vin_prefix || v.vin || '').toUpperCase().trim();
                 const vin11 = vin.slice(0, 11);
-                const label = cleanVehicleName([v.year, v.make, v.model].filter(Boolean).join(' ') || v.vehicle_name || v.vehicleName || vin, vin);
+                const label = cleanVehicleName([v.model_year || v.year, v.make, v.model].filter(Boolean).join(' ') || v.vehicle_name || v.vehicleName || vin, vin);
                 const key = vin11 || label.toLowerCase();
                 byVin11.set(key, {
                   vin,
                   vehicleName: label,
                   carKey: v.car_key || v.carKey || '',
-                  latestOdo: v.latest_odometer ?? v.odometer_band ?? v.latestOdo ?? null,
-                  updatedAt: v.last_seen_at || v.updated_at || v.created_at || null,
+                  latestOdo: (v.latest && v.latest.odometer_mi != null) ? v.latest.odometer_mi : (v.latestOdo ?? null),
+                  updatedAt: v.last_drive_at || v.last_seen_at || v.updated_at || v.created_at || null,
+                  driveCount: v.drive_count ?? null,
                   source: 'supabase'
                 });
               }
@@ -6406,6 +6409,15 @@
           cachedCloudVehicles = Array.from(byVin11.values()).sort((a, b) => String(b.updatedAt || '').localeCompare(String(a.updatedAt || '')));
           if (searchInp) searchInp.classList.remove('hidden');
           renderCloudVehicles(searchInp ? searchInp.value : '');
+          // Say so when Supabase was skipped, so a car that only exists there isn't silently missing.
+          if (!supaOk && resultsEl) {
+            const warn = document.createElement('div');
+            warn.className = 'text-amber-300 py-1 text-[11px]';
+            warn.textContent = supaAuthError
+              ? 'Supabase rejected the master admin key, so only Drive ledger cars are shown. Set Supabase ADMIN_KEY to the same key as on this phone.'
+              : "Couldn't reach Supabase, so only Drive ledger cars are shown.";
+            resultsEl.prepend(warn);
+          }
         });
       }
       refreshMasterUI();
@@ -7050,8 +7062,8 @@
     const APP_BUILD_INFO = {
       version: 'v5.8.0',
       date: '2026-12-09',
-      timestamp: '07:55:00 PM ET',
-      iso: '2026-12-09T19:55:00-05:00'
+      timestamp: '09:30:00 PM ET',
+      iso: '2026-12-09T21:30:00-05:00'
     };
 
     function initAboutAppPopup() {
