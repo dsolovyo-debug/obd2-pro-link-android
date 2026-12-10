@@ -200,6 +200,7 @@ class ObdCaptureService : Service() {
             currentVin = detectedVin
             currentVehicle = vehicleName
             rawReplies.put("0902", vinRaw)
+            rawReplies.put("ATDPN", detectBus(detectedVin))
 
             // Initial DTC sweep
             val d03 = ble.sendCommand("03", 2500)
@@ -227,8 +228,7 @@ class ObdCaptureService : Service() {
                 ble.sendCommand("ATSH7E4", 1000)
                 ble.sendCommand("ATCRA7EC", 1000)
                 val bmsRaw = ble.sendCommand("220101", 2500)
-                ble.sendCommand("ATSH7DF", 1000)
-                ble.sendCommand("ATCRA", 1000)
+                restoreBroadcastHeader()
                 rawReplies.put("7E4_220101", bmsRaw)
                 ObdDecoders.decodeHyundaiHvBms(bmsRaw)?.let { hvBmsJson = it.toString() }
             }
@@ -300,6 +300,7 @@ class ObdCaptureService : Service() {
                     st.ecuSilentCycles = 0
                     updateStatus("$vehicleName stopped answering — reconnecting to the engine computer…")
                     val ok = runCatching { ble.initElm327() }.getOrDefault(false)
+                    if (ok) runCatching { detectBus(detectedVin); restoreBroadcastHeader() }
                     updateStatus(if (ok) "$vehicleName reconnected — recording" else "$vehicleName still not answering — will retry in a minute")
                 }
 
@@ -519,7 +520,7 @@ class ObdCaptureService : Service() {
             }
         }
         if (touchedHeader) {
-            runCatching { ble.sendCommand("ATSH7DF", 500) }
+            runCatching { restoreBroadcastHeader() }
         }
     }
 
@@ -590,10 +591,38 @@ class ObdCaptureService : Service() {
         ObdDecoders.decodeMafGs(ble.sendCommand("0110", 1100))
             ?: ObdDecoders.decodeMaf66Gs(ble.sendCommand("0166", 1100))
 
-    private fun isHonda29Bit(vin: String): Boolean {
-        val v = vin.uppercase()
-        return v.startsWith("2HK") || v.startsWith("5J6") || v.startsWith("7FA") || v.startsWith("1HG") || v.startsWith("JHM") || v.startsWith("JHL")
+    // Which CAN header format this car uses, read from the adapter's negotiated protocol (all makes).
+    // ELM327 ATDPN: 6/8 = ISO 15765-4 11-bit, 7/9 = 29-bit (prefixed "A" when auto-detected).
+    @Volatile private var bus29 = false
+
+    private suspend fun detectBus(vin: String): String {
+        val raw = runCatching { ble.sendCommand("ATDPN", 900) }.getOrDefault("")
+        val p = raw.uppercase().replace(">", "").trim().removePrefix("A").trim().takeLast(1)
+        bus29 = when (p) {
+            "7", "9" -> true
+            "6", "8" -> false
+            else -> isHondaFamily(vin)      // adapter didn't say: Hondas/Acuras are usually 29-bit
+        }
+        return raw
     }
+
+    // Back to the broadcast (functional) OBD-II header in the car's own format. Every module poll that
+    // changes the header ends here, so a 29-bit car is never left on an 11-bit header (Odyssey 2026-12-09).
+    private suspend fun restoreBroadcastHeader() {
+        if (bus29) {
+            ble.sendCommand("ATCP18", 500); ble.sendCommand("ATSHDB33F1", 700); ble.sendCommand("ATCRA", 700)
+        } else {
+            ble.sendCommand("ATSH7DF", 700); ble.sendCommand("ATCRA", 700)
+        }
+    }
+
+    private fun isHondaFamily(vin: String): Boolean {
+        val v = vin.uppercase()
+        return listOf("1HG", "2HG", "3HG", "2HK", "5J6", "5J8", "5FN", "5FP", "7FA", "19X", "19U", "JHM", "JHL", "JH4", "SHH", "SHS").any { v.startsWith(it) }
+    }
+
+    // Any Honda/Acura on a 29-bit bus (was CR-V prefixes only, so a 2011 Odyssey 5FN… never got 29-bit headers).
+    private fun isHonda29Bit(vin: String): Boolean = isHondaFamily(vin) && bus29
 
     private fun hondaEcmByte(vin: String): String {
         val v = vin.uppercase()
@@ -613,18 +642,15 @@ class ObdCaptureService : Service() {
         curDtcs.addAll(ObdDecoders.decodeDtcs(sd07, "47"))
         curDtcs.addAll(ObdDecoders.decodeDtcs(sd0a, "4A"))
 
-        if (isHonda29Bit(vin)) {
-            val ecm = hondaEcmByte(vin)
+        if (bus29) {
+            // 29-bit CAN (most Hondas/Acuras since ~2008, some others): physical ECM address 18DA<ecm>F1
+            val ecm = if (isHondaFamily(vin)) hondaEcmByte(vin) else "10"
             ble.sendCommand("ATCP18", 500); ble.sendCommand("ATSHDA${ecm}F1", 600); ble.sendCommand("ATCRA18DAF1$ecm", 600)
         } else {
             ble.sendCommand("ATSH7E0", 600); ble.sendCommand("ATCRA7E8", 600)
         }
         val imObj = ObdDecoders.decodeImReadiness(ble.sendCommand("0101", 1800))
-        if (isHonda29Bit(vin)) {
-            ble.sendCommand("ATCP18", 500); ble.sendCommand("ATSHDB33F1", 600); ble.sendCommand("ATCRA", 600)
-        } else {
-            ble.sendCommand("ATSH7DF", 600); ble.sendCommand("ATCRA", 600)
-        }
+        restoreBroadcastHeader()
 
         // Auto-capture Freeze Frame (Mode 02) ONLY when a fault code is present
         var ffObj: JSONObject? = null
@@ -897,7 +923,7 @@ class ObdCaptureService : Service() {
         ble.sendCommand("ATSH7D0", 600); ble.sendCommand("ATCRA7D8", 600)
         ObdDecoders.decodeFleetUdsModule("elantra", "220101", ble.sendCommand("220101", 1400))?.let { udsOut.put("adas_220101", it) }
 
-        ble.sendCommand("ATSH7DF", 700); ble.sendCommand("ATCRA", 700)
+        restoreBroadcastHeader()
     }
 
     private suspend fun pollSubaruUds(ble: VgateBleClient, udsOut: JSONObject, res: JSONObject) {
@@ -918,7 +944,7 @@ class ObdCaptureService : Service() {
         ble.sendCommand("ATSH7E1", 700); ble.sendCommand("ATCRA7E9", 700)
         ObdDecoders.decodeFleetUdsModule("legacy", "221107", ble.sendCommand("221107", 1600))?.let { udsOut.put("legacy_221107", it) }
 
-        ble.sendCommand("ATSH7DF", 700); ble.sendCommand("ATCRA", 700)
+        restoreBroadcastHeader()
     }
 
     private suspend fun pollMercedesUds(ble: VgateBleClient, udsOut: JSONObject, res: JSONObject) {
@@ -939,7 +965,7 @@ class ObdCaptureService : Service() {
         ble.sendCommand("ATSH7E5", 700); ble.sendCommand("ATCRA7ED", 700)
         ObdDecoders.decodeFleetUdsModule("e350", "222005", ble.sendCommand("222005", 1600))?.let { udsOut.put("e350_222005", it) }
 
-        ble.sendCommand("ATSH7DF", 700); ble.sendCommand("ATCRA", 700)
+        restoreBroadcastHeader()
     }
 
     private suspend fun pollHondaUds(ble: VgateBleClient, vin: String, udsOut: JSONObject, res: JSONObject) {

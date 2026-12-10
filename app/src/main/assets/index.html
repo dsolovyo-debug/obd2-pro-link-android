@@ -779,7 +779,7 @@
           <div>
             <div class="flex flex-wrap items-center justify-between gap-2">
             <h2 class="text-base font-bold text-white">Scanner</h2>
-            <span id="appVersionBadge" class="px-2.5 py-0.5 rounded-full text-[11px] font-mono font-semibold bg-cyan-500/15 text-cyan-300 border border-cyan-500/35">UI v5.8.5 • 2026-12-10</span>
+            <span id="appVersionBadge" class="px-2.5 py-0.5 rounded-full text-[11px] font-mono font-semibold bg-cyan-500/15 text-cyan-300 border border-cyan-500/35">UI v5.8.6 • 2026-12-10</span>
           </div>
             <p class="text-xs text-slate-400">Pair or switch your OBD2 adapter.</p>
           </div>
@@ -1366,6 +1366,21 @@
       } else {
         await sendAdapterCmd(`ATSH${u}`, timeoutMs);
       }
+    }
+
+    // 29-bit CAN cars (most Hondas/Acuras since ~2008, some others) answer only on 29-bit headers.
+    // Prefer what the adapter negotiated (ATDPN 7/9 = 29-bit); fall back to the VIN maker.
+    const HONDA_FAMILY_WMI = ['1HG','2HG','3HG','2HK','5J6','5J8','5FN','5FP','7FA','19X','19U','JHM','JHL','JH4','SHH','SHS'];
+    function carIs29Bit() {
+      if (state.busIs29 === true || state.busIs29 === false) return state.busIs29;
+      const vin = String(state.detectedVin || state.vehicle?.vin || '').toUpperCase();
+      if (vin && HONDA_FAMILY_WMI.some(w => vin.startsWith(w))) return true;
+      return !!(state.vehicle && /^(crv|crv2017)$/.test(state.vehicle.id || ''));
+    }
+    function noteBusFromDpn(r) {
+      const p = String(r || '').toUpperCase().replace(/[>\s]/g, '').replace(/^A/, '').slice(-1);
+      if (p === '7' || p === '9') state.busIs29 = true;
+      else if (p === '6' || p === '8') state.busIs29 = false;
     }
 
     async function resetAdapterCanHeader(is29Bit = false, timeoutMs = 800) {
@@ -2429,8 +2444,7 @@
             await setAdapterCanHeader(ecu.hdr, 800);
             if (c.x) await sendAdapterCmd(`ATCRA${c.x}`, 800);
           } else {
-            await sendAdapterCmd('ATSH7DF', 800);
-            await sendAdapterCmd('ATCRA', 800);
+            await resetAdapterCanHeader(carIs29Bit(), 800);
           }
           const raw = await sendAdapterCmd(c.r, 2200);
           const hex = reassembleIsoTpHex(raw);
@@ -2452,8 +2466,7 @@
             });
           }
         }
-        await sendAdapterCmd('ATSH7DF', 800);
-        await sendAdapterCmd('ATCRA', 800);
+        await resetAdapterCanHeader(carIs29Bit(), 800);
       } finally {
         state.pollingPaused = false;
       }
@@ -2906,7 +2919,7 @@
           try {
             await setAdapterCanHeader(ecu.hdr, 800);
             const r = await sendAdapterCmd('19020D', 2500);
-            await sendAdapterCmd('ATSH7DF', 800);
+            await resetAdapterCanHeader(carIs29Bit(), 800);
             logTerminal(`[${ecu.hdr} 19020D] ${r}`, 'UDS');
             const parsed = decodeUds1902Dtcs(r);
             if (parsed.error) {
@@ -2936,7 +2949,7 @@
           try {
             await setAdapterCanHeader(ecu.hdr, 800);
             const r = await sendAdapterCmd('14FFFFFF', 2500);
-            await resetAdapterCanHeader(state.vehicle && (state.vehicle.id === 'crv' || state.vehicle.id === 'crv2017'), 800);
+            await resetAdapterCanHeader(carIs29Bit(), 800);
             logTerminal(`[${ecu.hdr} 14FFFFFF] ${r}`, 'UDS');
             if (/54/i.test(r)) {
               showToast(`${ecu.name}: Module fault codes cleared.`);
@@ -4472,8 +4485,7 @@
             replies[p.key] = clean;
           }
         }
-        await sendAdapterCmd('ATSH7DF', 600);
-        await sendAdapterCmd('ATCRA', 600);
+        await resetAdapterCanHeader(carIs29Bit(), 600);
       } finally {
         state.pollingPaused = false;
       }
@@ -5175,6 +5187,7 @@
         const r = await sendAdapterCmd(c, w);
         if (c === 'ATZ') await new Promise(res => setTimeout(res, 1100));
         logTerminal(`${c} -> ${r}`, 'BLE');
+        if (c === 'ATDPN') { state.busIs29 = null; noteBusFromDpn(r); }
       }
       const r0100 = await sendAdapterCmd('0100', proto === 'ATSP0' ? 12000 : 4000);
       logTerminal(`0100 -> ${r0100}`, 'BLE');
@@ -5439,8 +5452,7 @@
       try {
         add('=== FULL ECU TOPOLOGY & PID DISCOVERY SCAN ===', 'text-cyan-300 font-semibold');
         await sendAdapterCmd('ATH1', 1500);
-        await sendAdapterCmd('ATSH7DF', 1500);
-        await sendAdapterCmd('ATCRA', 1500);
+        await resetAdapterCanHeader(carIs29Bit(), 1500);
 
         for (const cmd of ['0100', '0120', '0140', '0160', '0180', '01A0']) {
           const r = await sendAdapterCmd(cmd, 2500);
@@ -5476,7 +5488,7 @@
         saveLearnedTopology(state.detectedVin, state.topology);
         showToast('ECU Topology Scan complete, saved to vehicle profile & synced to Drive!');
       } finally {
-        await resetAdapterCanHeader(state.vehicle && (state.vehicle.id === 'crv' || state.vehicle.id === 'crv2017'), 1000);
+        await resetAdapterCanHeader(carIs29Bit(), 1000);
         await sendAdapterCmd('ATCRA', 1000);
         await sendAdapterCmd('ATH0', 1000);
         state.pollingPaused = false;
@@ -6036,7 +6048,7 @@
       }
 
       openBtn.addEventListener('click', () => {
-        if (state.vehicle && (state.vehicle.id === 'crv' || state.vehicle.id === 'crv2017')) busSel.value = '29bit';
+        if (carIs29Bit()) busSel.value = '29bit';
         else busSel.value = '11bit';
         modal.classList.remove('hidden');
         refreshSniffUi();
@@ -6108,7 +6120,7 @@
             const r = await sendAdapterCmd('14FFFFFF', 1500);
             if (/54/i.test(r)) { cleared++; ecu.dtcCount = 0; ecu.status = 'ok'; }
           }
-          await resetAdapterCanHeader(state.vehicle && (state.vehicle.id === 'crv' || state.vehicle.id === 'crv2017'), 800);
+          await resetAdapterCanHeader(carIs29Bit(), 800);
           renderTopologyView();
           showToast(`All-system clear finished (${cleared} module${cleared === 1 ? '' : 's'} confirmed + Mode 04 sent).`);
         } finally { state.pollingPaused = false; }
@@ -7156,9 +7168,9 @@
     // Clickable Top-Left App Icon -> About Popup (v4.14.1)
     // -------------------------------------------------------------------------
     const APP_BUILD_INFO = {
-      version: 'v5.8.5',
+      version: 'v5.8.6',
       date: '2026-12-10',
-      timestamp: '10:35:00 AM ET',
+      timestamp: '10:37:00 AM ET',
       iso: '2026-12-10T10:35:00-05:00'
     };
 
@@ -8128,7 +8140,7 @@
           }
         }
         const reply = await sendAdapterCmd(hexCmd.replace(/\s+/g, ''), 2500);
-        if (restoreDefaultHeader && header) await sendAdapterCmd('ATSH7DF', 800);
+        if (restoreDefaultHeader && header) await resetAdapterCanHeader(carIs29Bit(), 800);
         return reply;
       } catch (e) {
         return 'ERR: ' + (e && e.message ? e.message : String(e));
@@ -9324,7 +9336,7 @@
       <div class="rounded-xl bg-slate-900/90 border border-slate-800 divide-y divide-slate-800/80 text-xs">
         <div class="flex items-center justify-between px-3.5 py-2.5">
           <span class="text-slate-400">Version</span>
-          <span id="aboutVersionVal" class="font-mono font-semibold text-cyan-300">v5.8.5</span>
+          <span id="aboutVersionVal" class="font-mono font-semibold text-cyan-300">v5.8.6</span>
         </div>
         <div class="flex items-center justify-between px-3.5 py-2.5">
           <span class="text-slate-400">Build Date</span>
