@@ -779,7 +779,7 @@
           <div>
             <div class="flex flex-wrap items-center justify-between gap-2">
             <h2 class="text-base font-bold text-white">Scanner</h2>
-            <span id="appVersionBadge" class="px-2.5 py-0.5 rounded-full text-[11px] font-mono font-semibold bg-cyan-500/15 text-cyan-300 border border-cyan-500/35">UI v5.8.3 • 2026-12-09</span>
+            <span id="appVersionBadge" class="px-2.5 py-0.5 rounded-full text-[11px] font-mono font-semibold bg-cyan-500/15 text-cyan-300 border border-cyan-500/35">UI v5.8.4 • 2026-12-09</span>
           </div>
             <p class="text-xs text-slate-400">Pair or switch your OBD2 adapter.</p>
           </div>
@@ -1919,7 +1919,8 @@
 
       // Merge live telemetry only when a car is connected (or in demo mode with no real data),
       // so a report for a selected car never mixes in another car's or demo readings.
-      const usingLive = state.mode !== 'disconnected' || (!replay && !cloudDrive && Boolean(state.demoActive));
+      const realLive = state.mode !== 'disconnected' && state.mode !== 'demo' && !state.demoActive;
+      const usingLive = realLive || (!replay && !cloudDrive && Boolean(state.demoActive));
       const t = usingLive ? (state.telemetry || {}) : {};
       const ex = usingLive ? (state.extraSensors || {}) : {};
       const hb = usingLive ? (state.hvBms || null) : null;
@@ -2155,7 +2156,9 @@
     // Health Report button: connected -> this drive; otherwise the selected car's newest real drive
     // (this phone's replay or the cloud). Demo numbers only in demo mode when the car has no real data.
     async function generateVehicleHealthPdf(mode = 'save') {
-      if (state.mode !== 'disconnected' || !state.vehicle) return generateVehicleHealthPdfCore(mode, null);
+      // Demo mode counts as not connected: a selected car's real drive always beats demo readings.
+      const realLive = state.mode !== 'disconnected' && state.mode !== 'demo' && !state.demoActive;
+      if (realLive || !state.vehicle) return generateVehicleHealthPdfCore(mode, null);
       let cd = (typeof cloudDiagFor === 'function') ? cloudDiagFor(getDeepDiagVehKey()) : null;
       if ((!cd || !cd.drives) && typeof refreshCloudDiag === 'function' && navigator.onLine && !IS_PUBLIC_SHOWCASE) {
         showToast("Getting this car's last drive from the cloud…");
@@ -7228,10 +7231,10 @@
     // Clickable Top-Left App Icon -> About Popup (v4.14.1)
     // -------------------------------------------------------------------------
     const APP_BUILD_INFO = {
-      version: 'v5.8.3',
+      version: 'v5.8.4',
       date: '2026-12-09',
-      timestamp: '09:45:00 PM ET',
-      iso: '2026-12-09T21:45:00-05:00'
+      timestamp: '10:25:00 PM ET',
+      iso: '2026-12-09T22:25:00-05:00'
     };
 
     function initAboutAppPopup() {
@@ -9396,7 +9399,7 @@
       <div class="rounded-xl bg-slate-900/90 border border-slate-800 divide-y divide-slate-800/80 text-xs">
         <div class="flex items-center justify-between px-3.5 py-2.5">
           <span class="text-slate-400">Version</span>
-          <span id="aboutVersionVal" class="font-mono font-semibold text-cyan-300">v5.8.3</span>
+          <span id="aboutVersionVal" class="font-mono font-semibold text-cyan-300">v5.8.4</span>
         </div>
         <div class="flex items-center justify-between px-3.5 py-2.5">
           <span class="text-slate-400">Build Date</span>
