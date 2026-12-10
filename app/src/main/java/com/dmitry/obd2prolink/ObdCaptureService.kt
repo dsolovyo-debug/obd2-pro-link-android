@@ -292,6 +292,17 @@ class ObdCaptureService : Service() {
                 val pedalD = ObdDecoders.decodePct(ble.sendCommand("0149", 1200), "49")
                 val maf = if ((rpm ?: 0.0) > 400.0) pollFastMaf() else null
 
+                // The engine computer sometimes stops answering mid-drive (seen on Hondas: a 24-min Odyssey drive
+                // recorded only adapter voltage). Re-initialise the adapter instead of logging empty rows.
+                if (rpm == null && spd == null && load == null) st.ecuSilentCycles++ else st.ecuSilentCycles = 0
+                if (st.ecuSilentCycles >= 6 && (st.lastVolt ?: 0.0) >= 12.9 && now - st.lastReinitMs >= 60_000L) {
+                    st.lastReinitMs = now
+                    st.ecuSilentCycles = 0
+                    updateStatus("$vehicleName stopped answering — reconnecting to the engine computer…")
+                    val ok = runCatching { ble.initElm327() }.getOrDefault(false)
+                    updateStatus(if (ok) "$vehicleName reconnected — recording" else "$vehicleName still not answering — will retry in a minute")
+                }
+
                 // 2-minute automatic Diagnostic Monitor Tier (DTCs + auto-Freeze Frame on fault + I/M Readiness + Mode 06 Misfires)
                 if (now - st.lastDiagPollMs >= 120_000L) {
                     st.lastDiagPollMs = now
@@ -415,6 +426,8 @@ class ObdCaptureService : Service() {
     private class CaptureState {
         val stats = TelemetryUploader.SessionStats()   // per-drive summary for the opt-in Supabase upload
         val startedMs = System.currentTimeMillis()
+        var ecuSilentCycles = 0          // consecutive cycles with no engine-computer reply
+        var lastReinitMs = 0L
         var lastCoolant: Double? = null
         var lastIntake: Double? = null
         var lastStft: Double? = null

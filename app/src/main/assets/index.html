@@ -779,7 +779,7 @@
           <div>
             <div class="flex flex-wrap items-center justify-between gap-2">
             <h2 class="text-base font-bold text-white">Scanner</h2>
-            <span id="appVersionBadge" class="px-2.5 py-0.5 rounded-full text-[11px] font-mono font-semibold bg-cyan-500/15 text-cyan-300 border border-cyan-500/35">UI v5.8.4 • 2026-12-09</span>
+            <span id="appVersionBadge" class="px-2.5 py-0.5 rounded-full text-[11px] font-mono font-semibold bg-cyan-500/15 text-cyan-300 border border-cyan-500/35">UI v5.8.5 • 2026-12-10</span>
           </div>
             <p class="text-xs text-slate-400">Pair or switch your OBD2 adapter.</p>
           </div>
@@ -1868,7 +1868,7 @@
       return { base64: btoa(bin), blob: new Blob([bytes], { type: 'application/pdf' }) };
     }
 
-    function buildPdfSensorReportModel(cloudDrive = null) {
+    function buildPdfSensorReportModel(cloudDrive = null, opts = {}) {
       const carKey = (state.vehicle && state.vehicle.id) ? state.vehicle.id : 'elantra';
       let replay = null;
       if (window.AndroidObd && typeof window.AndroidObd.getLastReplayJson === 'function') {
@@ -1881,6 +1881,7 @@
       const selVin11 = String((state.vehicle && state.vehicle.vin) || '').toUpperCase().slice(0, 11);
       const repVin11 = String((replay && replay.meta && replay.meta.vin) || '').toUpperCase().slice(0, 11);
       if (replay && selVin11 && repVin11 && selVin11 !== repVin11) replay = null;
+      if (opts.forceCloud) replay = null;
       if (replay && cloudDrive && cloudDrive.startMs) {
         const rMs = parseTsMs(replay.frames[replay.frames.length - 1].ts) || parseTsMs(replay.frames[0].ts) || 0;
         if (rMs && rMs < cloudDrive.startMs) replay = null;
@@ -1930,6 +1931,21 @@
           if (!st || !st.n || st.avg == null) continue;
           stats[k] = { min: Number(st.min), max: Number(st.max), sum: Number(st.avg) * st.n, n: st.n, last: Number(st.avg) };
         }
+      }
+      // Data quality: how often the engine computer actually answered during the drive.
+      const totalRowsForQ = replay ? replay.frames.length : (cloudDrive && !replay ? Number(cloudDrive.rows || 0) : 0);
+      const engineN = stats.rpm ? stats.rpm.n : 0;
+      const limitedData = !usingLive && totalRowsForQ >= 20 && engineN < 0.2 * totalRowsForQ;
+      // Estimated fuel economy and distance from the drive's averages (fuel rate, else MAF / 14.7).
+      const durS = replay ? ((parseTsMs(replay.frames[replay.frames.length - 1].ts) - parseTsMs(replay.frames[0].ts)) / 1000) : (cloudDrive ? Number(cloudDrive.durationS || 0) : 0);
+      const avgOf = (k) => (stats[k] && stats[k].n ? stats[k].sum / stats[k].n : null);
+      const mphAvg = avgOf('mph');
+      const fuelGs = avgOf('fuelRateGs') ?? (avgOf('maf') != null ? avgOf('maf') / 14.7 : null);
+      if (!limitedData && mphAvg != null && mphAvg > 2 && fuelGs != null && fuelGs > 0.05 && (stats.mph.n >= 20)) {
+        const gph = fuelGs * 3600 / 745 / 3.785;
+        const mpg = mphAvg / gph;
+        if (isFinite(mpg) && mpg > 3 && mpg < 120) stats.estMpg = { min: mpg, max: mpg, sum: mpg, n: 1, last: mpg };
+        if (durS > 60) { const mi = mphAvg * durS / 3600; stats.estMiles = { min: mi, max: mi, sum: mi, n: 1, last: mi }; }
       }
       if (t.rpm != null) addVal('rpm', Number(t.rpm));
       if (t.speedKmh != null) addVal('mph', Number(t.speedKmh) * 0.621371);
@@ -2009,6 +2025,8 @@
         {
           title: 'Fuel, Air & Emissions Monitors',
           specs: [
+            ['estMpg', 'Est. Fuel Economy (drive avg)', ' mpg', 1, 'From fuel/air flow & speed', () => 'INFO'],
+            ['estMiles', 'Est. Distance Driven', ' mi', 1, 'Avg speed x drive time', () => 'INFO'],
             ['ltft', 'Long-Term Fuel Trim (B1)', '%', 1, '-8.0% to +8.0%', (s) => rangeEval(s, -8, 8, 15, -15, true)],
             ['stft', 'Short-Term Fuel Trim (B1)', '%', 1, '-10.0% to +10.0%', (s) => rangeEval(s, -12, 12, 20, -20, true)],
             ['fuelRailPsi', 'Fuel Rail Pressure', ' psi', 0, '50 - 2,600 psi (GDI)', (s) => rangeEval(s, 40, 2900)],
@@ -2150,7 +2168,8 @@
       }
       if (dtcArr.length > 0) alerts.unshift(`${dtcArr.length} ${usingLive ? 'Active' : 'Stored'} Fault Code(s): ${dtcArr.map(d => d.code).join(', ')}`);
 
-      return { replay, stats, populatedGroups, alerts, watches, dtcArr, totalSensorsRecorded, usingLive, cloudDrive: (!replay && cloudDrive) ? cloudDrive : null };
+      if (limitedData) watches.unshift(`Limited data: the engine computer answered on only ${engineN} of ${totalRowsForQ} readings, so most sensors weren't recorded. Check the adapter is fully seated and the engine is running, then drive again.`);
+      return { replay, stats, populatedGroups, alerts, watches, dtcArr, totalSensorsRecorded, usingLive, cloudDrive: (!replay && cloudDrive) ? cloudDrive : null, limitedData };
     }
 
     // Health Report button: connected -> this drive; otherwise the selected car's newest real drive
@@ -2169,9 +2188,9 @@
       return generateVehicleHealthPdfCore(mode, drive);
     }
 
-    function generateVehicleHealthPdfCore(mode = 'save', cloudDrive = null) {
+    function generateVehicleHealthPdfCore(mode = 'save', cloudDrive = null, opts = {}) {
       const M = 36;
-      const model = buildPdfSensorReportModel(cloudDrive);
+      const model = buildPdfSensorReportModel(cloudDrive, opts);
       const isDemo = Boolean(state.demoActive) && model.usingLive;
       if (!model.usingLive && !model.replay && !model.cloudDrive) {
         showToast('No recorded drive for this car yet. Connect to it, or pull its drives from the cloud in My cars.');
@@ -2183,28 +2202,28 @@
       const vehicleTitle = cleanVehicleName(rawTitle, vinStr);
       const nowStr = new Date().toLocaleString();
       const dtcCount = model.dtcArr.length;
-      const onlineEcus = (state.topology || []).filter(e => e.status === 'ok' || e.status === 'fault');
+      const onlineEcus = model.usingLive ? (state.topology || []).filter(e => e.status === 'ok' || e.status === 'fault') : [];
       const timing = extractDriveTiming(model.replay, model.cloudDrive ? formatDriveTimingObj(model.cloudDrive.startMs, model.cloudDrive.durationS, 'Cloud', model.cloudDrive.rows) : getCachedLastDrive(state.vehicle));
       const totalRowsStr = model.replay ? `${model.replay.totalRecordedRows || model.replay.frames.length} recorded rows` : model.cloudDrive ? `Cloud drive${model.cloudDrive.rows ? ' (' + model.cloudDrive.rows + ' readings)' : ''}` : (isDemo ? 'Live Demo Snapshot' : 'Live Session Snapshot');
       const driveTimingLine = timing
-        ? `Last Drive: ${timing.dateStr}   |   Start Time: ${timing.startTimeStr}   |   Elapsed: ${timing.elapsedStr}`
+        ? `${opts.forceCloud ? 'Drive' : 'Last Drive'}: ${timing.dateStr}   |   Start Time: ${timing.startTimeStr}   |   Elapsed: ${timing.elapsedStr}`
         : `Last Drive: ${isDemo ? 'Demo Mode' : 'Not recorded yet'}   |   Start Time: --   |   Elapsed: --`;
 
-      const verdict = model.alerts.length > 0 ? 'ATTENTION' : (model.watches.length > 0 ? 'WATCH' : 'HEALTHY');
+      const verdict = model.alerts.length > 0 ? 'ATTENTION' : (model.limitedData ? 'LIMITED DATA' : (model.watches.length > 0 ? 'WATCH' : 'HEALTHY'));
 
       const { base64, blob } = buildOfflinePdfBase64((p) => {
         // ===== PAGE 1: EXECUTIVE SUMMARY =====
         p.fillRect(0, 0, p.W, 106, 11, 18, 32);
         p.fillRect(0, 106, p.W, 3, 6, 182, 212);
-        p.text('OBD2 PRO LINK  |  COMPREHENSIVE VEHICLE HEALTH REPORT', M, 24, 8.5, true, 6, 182, 212);
+        p.text(opts.forceCloud ? 'OBD2 PRO LINK  |  DRIVE REPORT' : 'OBD2 PRO LINK  |  COMPREHENSIVE VEHICLE HEALTH REPORT', M, 24, 8.5, true, 6, 182, 212);
         p.text(vehicleTitle, M, 47, 15.5, true, 255, 255, 255);
         p.text(driveTimingLine, M, 65, 8.5, true, 125, 211, 252);
         p.text(`VIN: ${vinStr}   |   Data: ${totalRowsStr}`, M, 80, 8.2, false, 148, 163, 184);
         p.text(`Generated: ${nowStr}   |   Sensors Evaluated: ${model.totalSensorsRecorded}`, M, 94, 8, false, 148, 163, 184);
 
         // Verdict Badge
-        const vCol = verdict === 'HEALTHY' ? [16, 185, 129] : (verdict === 'WATCH' ? [217, 119, 6] : [220, 38, 38]);
-        const vLbl = verdict === 'HEALTHY' ? 'HEALTHY - ALL OK' : (verdict === 'WATCH' ? `WATCH (${model.watches.length} ITEM${model.watches.length > 1 ? 'S' : ''})` : `ATTENTION (${model.alerts.length})`);
+        const vCol = verdict === 'HEALTHY' ? [16, 185, 129] : (verdict === 'WATCH' ? [217, 119, 6] : (verdict === 'LIMITED DATA' ? [100, 116, 139] : [220, 38, 38]));
+        const vLbl = verdict === 'HEALTHY' ? 'HEALTHY - ALL OK' : (verdict === 'WATCH' ? `WATCH (${model.watches.length} ITEM${model.watches.length > 1 ? 'S' : ''})` : (verdict === 'LIMITED DATA' ? 'LIMITED DATA' : `ATTENTION (${model.alerts.length})`));
         p.fillRect(p.W - M - 134, 24, 134, 26, vCol[0], vCol[1], vCol[2]);
         p.text(vLbl, p.W - M - 124, 41, 9, true, 255, 255, 255);
 
@@ -2230,7 +2249,7 @@
         sec('1. Executive Summary & Key Advisories');
         const st = model.stats;
         const kpis = [
-          ['CHECK ENGINE / DTCs', dtcCount === 0 ? '0 FAULTS' : `${dtcCount} ${model.usingLive ? 'ACTIVE' : 'STORED'}`, st.imReady ? `Smog I/M: ${Math.round(st.imReady.last)}/${Math.round((st.imTotal || st.imReady).last)} Ready` : (model.usingLive ? 'MIL OFF' : 'From last drive')],
+          ['CHECK ENGINE / DTCs', dtcCount === 0 ? (model.limitedData ? 'NOT READ' : '0 FAULTS') : `${dtcCount} ${model.usingLive ? 'ACTIVE' : 'STORED'}`, st.imReady ? `Smog I/M: ${Math.round(st.imReady.last)}/${Math.round((st.imTotal || st.imReady).last)} Ready` : (model.usingLive ? 'MIL OFF' : 'From last drive')],
           ['12V BATTERY & CHARGE', st.volts ? `${st.volts.min.toFixed(1)}-${st.volts.max.toFixed(1)} V` : '--', st.batt12vSohPct ? `IBS SOH ${Math.round(st.batt12vSohPct.last)}% | SOC ${Math.round((st.batt12vSocPct||{last:0}).last)}%` : 'Spec: 12.4-14.8V'],
           ['ENGINE & FUEL TRIMS', st.coolantF ? `Coolant ${st.coolantF.max.toFixed(0)} F` : '--', st.ltft ? `Avg LTFT ${(st.ltft.sum/st.ltft.n >= 0 ? '+' : '')}${(st.ltft.sum/st.ltft.n).toFixed(1)}%` : 'Spec: -8% to +8%'],
           st.hvSoc
@@ -2255,20 +2274,19 @@
           p.text('ALL SYSTEMS NORMAL - Every evaluated sensor is within its healthy operating range with 0 active fault codes.', M + 10, y + 15, 8.5, true, 21, 128, 61);
           y += 34;
         } else {
-          for (const a of model.alerts.slice(0, 5)) {
-            ensureSpace(22);
-            p.fillRect(M, y, p.W - M * 2, 18, 254, 242, 242);
-            p.strokeRect(M, y, p.W - M * 2, 18, 252, 165, 165);
-            p.text(`ALERT: ${a.slice(0, 88)}`, M + 8, y + 12, 8, true, 185, 28, 28);
-            y += 22;
-          }
-          for (const w of model.watches.slice(0, 6)) {
-            ensureSpace(22);
-            p.fillRect(M, y, p.W - M * 2, 18, 255, 251, 235);
-            p.strokeRect(M, y, p.W - M * 2, 18, 252, 211, 77);
-            p.text(`WATCH: ${w.slice(0, 88)}`, M + 8, y + 12, 8, true, 180, 83, 9);
-            y += 22;
-          }
+          // Advisories wrap onto extra lines instead of being cut off.
+          const wrapTxt = (str, max) => { const out = []; let line = ''; String(str).split(' ').forEach(wd => { if ((line + ' ' + wd).trim().length > max) { out.push(line.trim()); line = wd; } else line += ' ' + wd; }); if (line.trim()) out.push(line.trim()); return out.slice(0, 3); };
+          const box = (label, txt, bg, bd, fg) => {
+            const lines = wrapTxt(`${label}: ${txt}`, 100);
+            const h = 8 + lines.length * 11;
+            ensureSpace(h + 4);
+            p.fillRect(M, y, p.W - M * 2, h, bg[0], bg[1], bg[2]);
+            p.strokeRect(M, y, p.W - M * 2, h, bd[0], bd[1], bd[2]);
+            lines.forEach((ln, i) => p.text(ln, M + 8, y + 12 + i * 11, 8, i === 0, fg[0], fg[1], fg[2]));
+            y += h + 4;
+          };
+          for (const a of model.alerts.slice(0, 5)) box('ALERT', a, [254, 242, 242], [252, 165, 165], [185, 28, 28]);
+          for (const w of model.watches.slice(0, 6)) box(w.startsWith('Limited data') ? 'NOTE' : 'WATCH', w, [255, 251, 235], [252, 211, 77], [180, 83, 9]);
           y += 6;
         }
 
@@ -2324,8 +2342,9 @@
       });
 
       const safeName = vehicleTitle.replace(/[^a-z0-9]+/gi, '_').replace(/^_|_$/g, '');
-      const dateTag = new Date().toISOString().slice(0, 10);
-      const fileName = `OBD2_Health_Report_${safeName}_${dateTag}.pdf`;
+      const drvMs = model.cloudDrive ? model.cloudDrive.startMs : null;
+      const dateTag = drvMs ? (() => { const d = new Date(drvMs); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}_${String(d.getHours()).padStart(2, '0')}${String(d.getMinutes()).padStart(2, '0')}`; })() : new Date().toISOString().slice(0, 10);
+      const fileName = `OBD2_${opts.forceCloud ? 'Drive_Report' : 'Health_Report'}_${safeName}_${dateTag}.pdf`;
       const subject = `OBD2 Health Report — ${vehicleTitle}${vinStr !== 'Not Read' ? ' (' + vinStr + ')' : ''} [${verdict}]`;
       const emailBody = `Attached is the OBD2 Pro Link comprehensive vehicle health report for ${vehicleTitle} (VIN: ${vinStr}), generated ${nowStr}.\nVerdict: ${verdict} | Sensors Evaluated: ${model.totalSensorsRecorded} | Faults: ${dtcCount}.`;
 
@@ -3977,105 +3996,6 @@
 
     // Cloud drives for one car. Owner phone (master admin key saved): admin-lookup across every upload,
     // including the Drive-log backfill. Everyone else: my-reports for this phone's own install_id only.
-    // One-page PDF for a single cloud drive: timing, fault codes, plain-English findings, key readings.
-    function generateCloudDrivePdf(car, d) {
-      const title = cleanVehicleName(car.name, car.vin);
-      const vin = String(car.vin || '').toUpperCase();
-      const t = formatDriveTimingObj(d.startMs, d.durationS, 'Cloud', d.rows);
-      const st = d.stats || {};
-      const g = (k, f) => (st[k] && st[k][f] != null ? Number(st[k][f]) : null);
-      const codes = [...new Set(d.codes || [])];
-      const findings = [];
-      let level = 0;
-      if (codes.length) { level = 2; findings.push(`Fault code${codes.length > 1 ? 's' : ''} stored: ${codes.join(', ')}.`); }
-      const ti = g('trimIdle', 'avg'), tl = g('trimLoad', 'avg');
-      if (ti != null || tl != null) {
-        const iv = ti ?? 0, lv = tl ?? 0, f = (v) => v == null ? '--' : `${v > 0 ? '+' : ''}${v.toFixed(1)}%`;
-        if (iv >= 15 && (lv <= iv - 6 || lv < 10)) { level = 2; findings.push(`Running lean mostly at idle (${f(ti)} idle, ${f(tl)} under load): typical of a vacuum leak. Check PCV valve and vacuum hoses.`); }
-        else if (lv >= 15 && lv >= iv - 2) { level = 2; findings.push(`Running lean, worse under load (${f(ti)} idle, ${f(tl)} load): check the intake boot after the MAF sensor for cracks, clean the MAF sensor, and check fuel pressure.`); }
-        else if (Math.abs(iv) > 10 || Math.abs(lv) > 10) { level = Math.max(level, 1); findings.push(`Fuel trims drifting (${f(ti)} idle, ${f(tl)} load). Keep an eye on it.`); }
-        else findings.push(`Fuel trims balanced (${f(ti)} idle, ${f(tl)} load).`);
-      } else if (g('ltft', 'avg') != null && Math.abs(g('ltft', 'avg')) > 8) {
-        level = Math.max(level, 1); findings.push(`Long-term fuel trim averaged ${g('ltft', 'avg').toFixed(1)}% (normal is within about 8%).`);
-      }
-      const vr = g('voltsRun', 'avg'), vs = g('voltsRest', 'min');
-      if (vr != null && (vr < 13.2 || vr > 15.1)) { level = 2; findings.push(`Charging voltage ${vr.toFixed(2)} V is outside the normal 13.5-14.8 V.`); }
-      if (vs != null && vs < 12.1) { level = Math.max(level, 1); findings.push(`Resting battery dropped to ${vs.toFixed(2)} V: the 12V battery may be weak.`); }
-      if (g('coolantF', 'max') != null && g('coolantF', 'max') >= 230) { level = 2; findings.push(`Coolant reached ${Math.round(g('coolantF', 'max'))} F: overheating risk.`); }
-      if (g('misfireCurTotal', 'max') != null && g('misfireCurTotal', 'max') >= 25) { level = Math.max(level, 1); findings.push(`Misfire counter reached ${Math.round(g('misfireCurTotal', 'max'))}.`); }
-      if (!findings.length) findings.push('No problems found in this drive.');
-      const verdict = level === 2 ? 'ATTENTION' : level === 1 ? 'WATCH' : 'HEALTHY';
-
-      const esc = (x) => String(x ?? '').replace(/[^\x20-\x7E]/g, ' ').replace(/\\/g, '\\\\').replace(/\(/g, '\\(').replace(/\)/g, '\\)');
-      const ops = [];
-      const text = (x, y, size, bold, rgb, str) => ops.push(`${rgb} rg BT /F${bold ? 2 : 1} ${size} Tf ${x} ${y} Td (${esc(str)}) Tj ET`);
-      const wrap = (str, max) => { const out = []; let line = ''; String(str).split(' ').forEach(w => { if ((line + ' ' + w).trim().length > max) { out.push(line.trim()); line = w; } else line += ' ' + w; }); if (line.trim()) out.push(line.trim()); return out; };
-      ops.push('0.06 0.10 0.18 rg 0 715 612 77 re f');
-      text(36, 758, 16, true, '1 1 1', 'OBD2 Pro Link - Drive Report');
-      text(36, 740, 10, false, '0.70 0.85 0.95', `${title}${vin ? '   |   VIN: ' + vin : ''}`);
-      text(36, 725, 8.5, false, '0.65 0.72 0.80', `Drive: ${t.dateStr}   |   Start: ${t.startTimeStr}   |   Length: ${t.elapsedStr}${d.rows ? '   |   ' + d.rows + ' readings' : ''}   |   Source: cloud`);
-      let y = 690;
-      const vc = level === 2 ? '0.80 0.15 0.15' : level === 1 ? '0.80 0.50 0.05' : '0.05 0.55 0.35';
-      text(36, y, 13, true, vc, `Verdict: ${verdict}`); y -= 22;
-      const header = (h) => { text(36, y, 9.5, true, '0.08 0.45 0.58', h); y -= 6; ops.push(`0.82 0.86 0.90 RG 0.7 w 36 ${y} m 576 ${y} l S`); y -= 15; };
-      header('WHAT WE FOUND');
-      findings.forEach(fd => wrap(fd, 105).forEach((ln, i) => { text(i ? 48 : 36, y, 9, false, '0.10 0.12 0.18', (i ? '' : '- ') + ln); y -= 12; }));
-      y -= 6;
-      if (codes.length) {
-        header('FAULT CODES');
-        codes.forEach(c => { const desc = (typeof DTC_DICT !== 'undefined' && DTC_DICT[c]) ? DTC_DICT[c] : 'See the app for details.'; wrap(`${c}: ${desc}`, 105).forEach((ln, i) => { text(i ? 48 : 36, y, 9, !i, '0.10 0.12 0.18', ln); y -= 12; }); });
-        y -= 6;
-      }
-      header('KEY READINGS (min / average / max)');
-      const rowsDef = [['rpm', 'Engine speed', 'rpm', 0], ['mph', 'Speed', 'mph', 0], ['coolantF', 'Coolant', 'F', 0], ['intakeF', 'Intake air', 'F', 0],
-        ['ltft', 'Long-term fuel trim', '%', 1], ['stft', 'Short-term fuel trim', '%', 1], ['trimIdle', 'Total fuel trim at idle', '%', 1], ['trimLoad', 'Total fuel trim under load', '%', 1],
-        ['maf', 'Mass air flow', 'g/s', 1], ['mapKpa', 'Manifold pressure', 'kPa', 0], ['load', 'Engine load', '%', 0], ['throttle', 'Throttle', '%', 0],
-        ['volts', 'Battery / charging', 'V', 2], ['voltsRun', 'Voltage, engine running', 'V', 2], ['voltsRest', 'Voltage, engine off', 'V', 2],
-        ['fuelRailPsi', 'Fuel rail pressure', 'psi', 0], ['catTemp1F', 'Catalyst temperature', 'F', 0], ['misfireCurTotal', 'Misfire counter', '', 0], ['fuelLevelPct', 'Fuel level', '%', 0]];
-      const fmt = (v, dp) => v == null ? '--' : Number(v).toFixed(dp);
-      rowsDef.filter(r => st[r[0]]).forEach(r => {
-        if (y < 50) return;
-        const a = st[r[0]];
-        text(36, y, 9, false, '0.10 0.12 0.18', r[1]);
-        text(300, y, 9, false, '0.25 0.30 0.38', `${fmt(a.min, r[3])} / ${fmt(a.avg, r[3])} / ${fmt(a.max, r[3])} ${r[2]}`);
-        y -= 12;
-      });
-      if (!Object.keys(st).length) { text(36, y, 9, false, '0.40 0.45 0.52', 'Readings for this drive are not in the cloud yet.'); y -= 12; }
-      text(36, 30, 7.5, false, '0.55 0.60 0.66', `Generated ${new Date().toLocaleString()} by OBD2 Pro Link. Estimates from engine data; not a substitute for a professional inspection.`);
-
-      const streamStr = ops.join('\n');
-      const objs = [
-        '1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj',
-        '2 0 obj << /Type /Pages /Kids [3 0 R] /Count 1 >> endobj',
-        '3 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 4 0 R /F2 5 0 R >> >> /Contents 6 0 R >> endobj',
-        '4 0 obj << /Type /Font /Subtype /Type1 /BaseFont /Helvetica >> endobj',
-        '5 0 obj << /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >> endobj',
-        `6 0 obj << /Length ${streamStr.length} >> stream\n${streamStr}\nendstream endobj`
-      ];
-      let pdf = '%PDF-1.4\n';
-      const offsets = [0];
-      objs.forEach(o => { offsets.push(pdf.length); pdf += o + '\n'; });
-      const xrefPos = pdf.length;
-      pdf += `xref\n0 ${objs.length + 1}\n0000000000 65535 f \n`;
-      for (let i = 1; i <= objs.length; i++) pdf += String(offsets[i]).padStart(10, '0') + ' 00000 n \n';
-      pdf += `trailer << /Size ${objs.length + 1} /Root 1 0 R >>\nstartxref\n${xrefPos}\n%%EOF`;
-      const slug = title.replace(/[^a-zA-Z0-9]+/g, '_').replace(/^_|_$/g, '').slice(0, 32);
-      const dt = new Date(d.startMs);
-      const stamp = isNaN(dt) ? 'drive' : `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}_${String(dt.getHours()).padStart(2, '0')}${String(dt.getMinutes()).padStart(2, '0')}`;
-      const fileName = `OBD2_Drive_${slug}_${stamp}.pdf`;
-      const b64 = btoa(unescape(encodeURIComponent(pdf)));
-      window.__lastDrivePdf = { fileName, pdf };
-      if (window.AndroidObd && typeof window.AndroidObd.savePdfBase64 === 'function') {
-        window.AndroidObd.savePdfBase64(fileName, b64);
-        showToast(`Saved ${fileName}`);
-      } else {
-        const blob = new Blob([pdf], { type: 'application/pdf' });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a'); a.href = url; a.download = fileName; a.click();
-        setTimeout(() => URL.revokeObjectURL(url), 4000);
-      }
-    }
-
     async function fetchCloudDrives(car) {
       const base = 'https://clckvuwcxfotwgmcvxfh.supabase.co/functions/v1/';
       const H = { 'Content-Type': 'application/json', apikey: ASK_AI_KEY, Authorization: 'Bearer ' + ASK_AI_KEY };
@@ -4137,13 +4057,18 @@
         if (!drives || !drives.length) { listEl.classList.add('hidden'); listEl.innerHTML = ''; return; }
         listEl.innerHTML = '<div class="text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">Cloud drives</div>' + drives.slice(0, 5).map(d => {
           const t = formatDriveTimingObj(d.startMs, d.durationS, '', d.rows);
-          const codes = (d.codes || []).length ? ` · <span class="text-amber-300">${escHtmlSafe([...new Set(d.codes)].join(', '))}</span>` : '';
+          const codes = ((d.codes || []).length ? ` · <span class="text-amber-300">${escHtmlSafe([...new Set(d.codes)].join(', '))}</span>` : '')
+            + ((d.rows >= 20 && (!d.stats || !d.stats.rpm || d.stats.rpm.n < 0.2 * d.rows)) ? ' · <span class="text-slate-500">limited data</span>' : '');
           return `<button type="button" data-cloud-drive="${drives.indexOf(d)}" class="w-full text-left flex justify-between gap-2 py-1.5 border-t border-slate-800/70 hover:bg-slate-800/40"><span>${escHtmlSafe(t.dateStr)} · ${escHtmlSafe(t.startTimeStr)}${codes}</span><span class="font-mono text-slate-400">${escHtmlSafe(t.elapsedStr)} <span class="text-cyan-300">PDF</span></span></button>`;
         }).join('') + '<div class="text-[10px] text-slate-500 pt-1">Tap a drive for its PDF report.</div>';
         listEl.classList.remove('hidden');
         listEl.querySelectorAll('[data-cloud-drive]').forEach(b => b.addEventListener('click', () => {
           const d = drives[Number(b.dataset.cloudDrive)];
-          if (d) generateCloudDrivePdf(car, d);
+          if (!d) return;
+          // Full formatted report for exactly this drive (temporarily as the selected car).
+          const prevVeh = state.vehicle;
+          state.vehicle = { ...(prevVeh || {}), id: car.id || (prevVeh && prevVeh.id), name: car.name, vin: car.vin };
+          try { generateVehicleHealthPdfCore('save', d, { forceCloud: true }); } finally { state.vehicle = prevVeh; }
         }));
       };
 
@@ -7231,10 +7156,10 @@
     // Clickable Top-Left App Icon -> About Popup (v4.14.1)
     // -------------------------------------------------------------------------
     const APP_BUILD_INFO = {
-      version: 'v5.8.4',
-      date: '2026-12-09',
-      timestamp: '10:25:00 PM ET',
-      iso: '2026-12-09T22:25:00-05:00'
+      version: 'v5.8.5',
+      date: '2026-12-10',
+      timestamp: '10:35:00 AM ET',
+      iso: '2026-12-10T10:35:00-05:00'
     };
 
     function initAboutAppPopup() {
@@ -9399,7 +9324,7 @@
       <div class="rounded-xl bg-slate-900/90 border border-slate-800 divide-y divide-slate-800/80 text-xs">
         <div class="flex items-center justify-between px-3.5 py-2.5">
           <span class="text-slate-400">Version</span>
-          <span id="aboutVersionVal" class="font-mono font-semibold text-cyan-300">v5.8.4</span>
+          <span id="aboutVersionVal" class="font-mono font-semibold text-cyan-300">v5.8.5</span>
         </div>
         <div class="flex items-center justify-between px-3.5 py-2.5">
           <span class="text-slate-400">Build Date</span>
