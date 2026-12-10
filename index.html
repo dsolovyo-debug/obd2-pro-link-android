@@ -1051,9 +1051,9 @@
           <div class="flex flex-wrap items-center justify-between gap-2">
             <div>
               <div class="text-xs font-bold text-cyan-300">Master Cloud Fleet Lookup</div>
-              <div class="text-[11px] text-slate-400">Import any vehicle from your Google Drive backend ledger onto this device</div>
+              <div class="text-[11px] text-slate-400">Import any vehicle from Supabase cloud (or Drive ledger) onto this device</div>
             </div>
-            <button id="fetchCloudFleetBtn" type="button" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-cyan-600 hover:bg-cyan-500 text-white">Load Drive Vehicles</button>
+            <button id="fetchCloudFleetBtn" type="button" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-cyan-600 hover:bg-cyan-500 text-white">Load Cloud Vehicles</button>
           </div>
           <input id="cloudFleetSearchInput" type="text" placeholder="Search Subaru, CRV, Elantra, E350, or VIN..." class="hidden w-full rounded-lg bg-slate-900 border border-slate-700 px-3 py-1.5 text-xs text-white" />
           <div id="cloudFleetResultsList" class="space-y-1.5 text-xs"></div>
@@ -6370,21 +6370,23 @@
           return qTokens.every(tok => hay.includes(tok)) || hay.includes(qNorm);
         });
         if (!filtered.length) {
-          resultsEl.innerHTML = '<div class="text-slate-400 py-1">No matching vehicles found in Google Drive ledger.</div>';
+          resultsEl.innerHTML = '<div class="text-slate-400 py-1">No matching vehicles found in cloud fleet.</div>';
           return;
         }
         const myFleet = loadMyFleet();
         resultsEl.innerHTML = filtered.map(v => {
-          const already = myFleet.some(x => x.vin && x.vin === v.vin);
+          const vin11 = String(v.vin || '').toUpperCase().trim().slice(0, 11);
+          const already = myFleet.some(x => x.vin && (vin11 ? String(x.vin).toUpperCase().trim().slice(0, 11) === vin11 : x.vin === v.vin));
           const cleanName = cleanVehicleName(v.vehicleName || v.vin, v.vin);
-          const odoTxt = v.latestOdo != null ? ` • ${Number(v.latestOdo).toLocaleString()} mi` : '';
+          const odoTxt = v.latestOdo != null && !isNaN(Number(v.latestOdo)) ? ` • ${Number(v.latestOdo).toLocaleString()} mi` : '';
           const dtTxt = v.updatedAt ? ` • ${String(v.updatedAt).slice(0, 10)}` : '';
+          const srcTag = v.source === 'supabase' ? '<span class="ml-1.5 px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 text-[9px] font-mono">Supabase</span>' : '';
           return `<div class="rounded-lg bg-slate-900/90 border border-slate-800 p-2.5 flex flex-wrap items-center justify-between gap-2">
             <div class="min-w-0">
-              <div class="font-semibold text-white truncate">${escHtmlSafe(cleanName)}</div>
-              <div class="text-[10px] font-mono text-slate-400">${escHtmlSafe(v.vin)}${odoTxt}${dtTxt}</div>
+              <div class="font-semibold text-white truncate">${escHtmlSafe(cleanName)}${srcTag}</div>
+              <div class="text-[10px] font-mono text-slate-400">${escHtmlSafe(v.vin || '')}${odoTxt}${dtTxt}</div>
             </div>
-            <button type="button" data-import-vin="${escHtmlSafe(v.vin)}" data-import-name="${escHtmlSafe(cleanName)}" class="cloud-import-car-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold ${already ? 'bg-slate-800 text-slate-400 border border-slate-700' : 'bg-cyan-600/25 hover:bg-cyan-600/40 text-cyan-200 border border-cyan-500/40'}">${already ? 'In My Fleet' : '+ Import'}</button>
+            <button type="button" data-import-vin="${escHtmlSafe(v.vin || '')}" data-import-name="${escHtmlSafe(cleanName)}" class="cloud-import-car-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold ${already ? 'bg-slate-800 text-slate-400 border border-slate-700' : 'bg-cyan-600/25 hover:bg-cyan-600/40 text-cyan-200 border border-cyan-500/40'}">${already ? 'In My Fleet' : '+ Import'}</button>
           </div>`;
         }).join('');
         resultsEl.querySelectorAll('.cloud-import-car-btn').forEach(btn => {
@@ -6423,22 +6425,68 @@
         fetchBtn.addEventListener('click', async () => {
           const driveUrl = (state.driveSync && state.driveSync.url) || (typeof DEFAULT_DRIVE_SYNC_URL !== 'undefined' ? DEFAULT_DRIVE_SYNC_URL : '');
           const adminKey = localStorage.getItem(MASTER_ADMIN_KEY_STORE) || '';
-          if (!driveUrl || driveUrl.includes('DEMO_DISABLED')) { showToast('Cloud endpoint not configured.'); return; }
           if (!adminKey) { showToast('Unlock Master Admin Mode first.'); return; }
-          if (resultsEl) resultsEl.innerHTML = '<div class="text-cyan-300 py-1">Loading vehicles from Google Drive ledger...</div>';
+          if (resultsEl) resultsEl.innerHTML = '<div class="text-cyan-300 py-1">Loading vehicles from Supabase cloud...</div>';
+          const byVin11 = new Map();
+          let supaAuthError = false;
+          let supaOk = false;
           try {
-            const resp = await fetch(`${driveUrl}?action=list_vehicles&adminKey=${encodeURIComponent(adminKey)}`, { cache: 'no-store' });
-            const j = await resp.json();
-            if (j && j.status === 'unauthorized') {
-              if (resultsEl) resultsEl.innerHTML = '<div class="text-rose-300 py-1">Invalid Master Admin Key — check MASTER_ADMIN_KEY in Apps Script v3.1.</div>';
-              return;
+            const base = 'https://clckvuwcxfotwgmcvxfh.supabase.co/functions/v1/';
+            const H = { 'Content-Type': 'application/json', apikey: ASK_AI_KEY, Authorization: 'Bearer ' + ASK_AI_KEY, 'x-admin-key': adminKey };
+            const r = await fetch(base + 'admin-lookup', { method: 'POST', headers: H, body: '{}' });
+            if (r.status === 401) {
+              supaAuthError = true;
+            } else if (r.ok) {
+              supaOk = true;
+              const j = await r.json();
+              for (const v of (Array.isArray(j.vehicles) ? j.vehicles : [])) {
+                const vin = String(v.vin_prefix || v.vin || '').toUpperCase().trim();
+                const vin11 = vin.slice(0, 11);
+                const label = cleanVehicleName([v.year, v.make, v.model].filter(Boolean).join(' ') || v.vehicle_name || v.vehicleName || vin, vin);
+                const key = vin11 || label.toLowerCase();
+                byVin11.set(key, {
+                  vin,
+                  vehicleName: label,
+                  carKey: v.car_key || v.carKey || '',
+                  latestOdo: v.latest_odometer ?? v.odometer_band ?? v.latestOdo ?? null,
+                  updatedAt: v.last_seen_at || v.updated_at || v.created_at || null,
+                  source: 'supabase'
+                });
+              }
             }
-            cachedCloudVehicles = (j && Array.isArray(j.vehicles)) ? j.vehicles : [];
-            if (searchInp) searchInp.classList.remove('hidden');
-            renderCloudVehicles(searchInp ? searchInp.value : '');
-          } catch (e) {
-            if (resultsEl) resultsEl.innerHTML = '<div class="text-rose-300 py-1">Could not reach Drive Logger v3.1 (make sure v3.1 is deployed).</div>';
+          } catch (e) {}
+          if (driveUrl && !driveUrl.includes('DEMO_DISABLED')) {
+            try {
+              const resp = await fetch(`${driveUrl}?action=list_vehicles&adminKey=${encodeURIComponent(adminKey)}`, { cache: 'no-store' });
+              const dj = await resp.json();
+              if (dj && Array.isArray(dj.vehicles)) {
+                for (const dv of dj.vehicles) {
+                  const dVin = String(dv.vin || '').toUpperCase().trim();
+                  const key = dVin.slice(0, 11) || String(dv.vehicleName || '').toLowerCase();
+                  const existing = byVin11.get(key);
+                  if (existing) {
+                    if (dVin.length > (existing.vin || '').length) existing.vin = dVin;
+                    if (dv.latestOdo != null) existing.latestOdo = dv.latestOdo;
+                    if (dv.vehicleName) existing.vehicleName = cleanVehicleName(dv.vehicleName, existing.vin);
+                    if (dv.updatedAt && (!existing.updatedAt || String(dv.updatedAt) > String(existing.updatedAt))) existing.updatedAt = dv.updatedAt;
+                  } else {
+                    byVin11.set(key, { ...dv, source: 'drive' });
+                  }
+                }
+              }
+            } catch (e) {}
           }
+          if (supaAuthError && !byVin11.size) {
+            if (resultsEl) resultsEl.innerHTML = '<div class="text-rose-300 py-1">Invalid Master Admin Key — check ADMIN_KEY in Supabase or re-enter in Developer tools.</div>';
+            return;
+          }
+          if (!supaOk && !byVin11.size) {
+            if (resultsEl) resultsEl.innerHTML = '<div class="text-rose-300 py-1">Could not reach Supabase cloud fleet lookup.</div>';
+            return;
+          }
+          cachedCloudVehicles = Array.from(byVin11.values()).sort((a, b) => String(b.updatedAt || '').localeCompare(String(a.updatedAt || '')));
+          if (searchInp) searchInp.classList.remove('hidden');
+          renderCloudVehicles(searchInp ? searchInp.value : '');
         });
       }
       refreshMasterUI();
@@ -7081,10 +7129,10 @@
     // Clickable Top-Left App Icon -> About Popup (v4.14.1)
     // -------------------------------------------------------------------------
     const APP_BUILD_INFO = {
-      version: 'v5.7.1',
-      date: '2026-12-08',
-      timestamp: '08:45:00 PM ET',
-      iso: '2026-12-08T20:45:00-05:00'
+      version: 'v5.8.0',
+      date: '2026-12-09',
+      timestamp: '07:55:00 PM ET',
+      iso: '2026-12-09T19:55:00-05:00'
     };
 
     function initAboutAppPopup() {
@@ -9178,11 +9226,11 @@
       <div class="rounded-xl bg-slate-900/90 border border-slate-800 divide-y divide-slate-800/80 text-xs">
         <div class="flex items-center justify-between px-3.5 py-2.5">
           <span class="text-slate-400">Version</span>
-          <span id="aboutVersionVal" class="font-mono font-semibold text-cyan-300">v5.7.1</span>
+          <span id="aboutVersionVal" class="font-mono font-semibold text-cyan-300">v5.8.0</span>
         </div>
         <div class="flex items-center justify-between px-3.5 py-2.5">
           <span class="text-slate-400">Build Date</span>
-          <span id="aboutDateVal" class="font-mono text-slate-200">2026-12-08</span>
+          <span id="aboutDateVal" class="font-mono text-slate-200">2026-12-09</span>
         </div>
         <div class="flex items-center justify-between px-3.5 py-2.5">
           <span class="text-slate-400">Build Timestamp</span>
