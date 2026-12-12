@@ -1,0 +1,31 @@
+name: New vehicle review (discovery flags)
+
+# Turns each new make / model / year that reaches Supabase into a GitHub issue labelled `claude`
+# and `new-vehicle`, with what the car answered and a checklist for adding its extra readings.
+# Auth: GitHub's own signed OIDC token, checked by the vehicle-flags function. No stored secret.
+# Claude 2026-12-11 (v5.8.7).
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "17 10 * * *"   # daily, 5:17 AM ET
+
+permissions:
+  contents: read
+  issues: write
+  id-token: write
+
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Open review issues for new vehicles
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          FLAGS_URL: https://clckvuwcxfotwgmcvxfh.supabase.co/functions/v1/vehicle-flags
+        run: python .github/scripts/new_vehicle_review.py

@@ -219,6 +219,8 @@ class ObdCaptureService : Service() {
             ble.sendCommand("ATH1", 1000)
             rawReplies.put("0100_ATH1", ble.sendCommand("0100", 2500))
             rawReplies.put("0120_ATH1", ble.sendCommand("0120", 2500))
+            rawReplies.put("0140_ATH1", ble.sendCommand("0140", 2500))   // v5.8.7: full PID map for discovery flags
+            rawReplies.put("0160_ATH1", ble.sendCommand("0160", 2500))
             ble.sendCommand("ATH0", 1000)
 
             db.upsertSession(sessionId, vehicleName, detectedVin, 0, dtcList.size)
@@ -380,7 +382,7 @@ class ObdCaptureService : Service() {
                     db.wipeSyncedLocalLogs()
                 }
             }
-            if (totalRows >= 5) { telemetrySent = true; submitTelemetry(sessionId, st, detectedVin, vehicleName, totalRows, dtcList) }
+            if (totalRows >= 5) { telemetrySent = true; submitTelemetry(sessionId, st, detectedVin, vehicleName, totalRows, dtcList, rawReplies) }
             updateStatus("Completed $vehicleName ($totalRows rows) — auto-disconnected")
             if (totalRows >= 5) {
                 postTripSummaryNotification(
@@ -408,7 +410,7 @@ class ObdCaptureService : Service() {
             if (!telemetrySent && stEnd != null && totalRows >= 5) {
                 runCatching {
                     withContext(NonCancellable) {
-                        withTimeoutOrNull(30_000L) { submitTelemetry(sessionId, stEnd, detectedVin, vehicleName, totalRows, dtcList) }
+                        withTimeoutOrNull(30_000L) { submitTelemetry(sessionId, stEnd, detectedVin, vehicleName, totalRows, dtcList, rawReplies) }
                     }
                 }
             }
@@ -426,12 +428,13 @@ class ObdCaptureService : Service() {
 
     /** Values carried between polling cycles of one capture session. */
     /** Opt-in only: one summary per drive to Supabase (see TelemetryUploader). Claude 2026-12-07. */
-    private suspend fun submitTelemetry(sessionId: String, st: CaptureState, vin: String, vehicleName: String, rows: Int, dtcs: List<String>) {
+    private suspend fun submitTelemetry(sessionId: String, st: CaptureState, vin: String, vehicleName: String, rows: Int, dtcs: List<String>, rawReplies: JSONObject?) {
         runCatching {
             if (!TelemetryUploader.hasConsent(this)) return
+            val caps = runCatching { TelemetryUploader.buildCapabilities(this, vin, rawReplies, st.mode06Seen) }.getOrNull()
             val payload = TelemetryUploader.buildPayload(
                 this, sessionId, st.startedMs, (System.currentTimeMillis() - st.startedMs) / 1000, vin, vehicleName,
-                st.stats, rows, dtcs, st.watchMode, st.faultMode, BuildConfig.VERSION_NAME
+                st.stats, rows, dtcs, st.watchMode, st.faultMode, BuildConfig.VERSION_NAME, caps
             )
             TelemetryUploader.submit(this, payload)
         }
@@ -439,6 +442,7 @@ class ObdCaptureService : Service() {
 
     private class CaptureState {
         val stats = TelemetryUploader.SessionStats()   // per-drive summary for the opt-in Supabase upload
+        val mode06Seen = JSONObject()                    // Mode 06 tests that answered (v5.8.7, discovery flags)
         val startedMs = System.currentTimeMillis()
         var ecuSilentCycles = 0          // consecutive cycles with no engine-computer reply
         var lastReinitMs = 0L
@@ -680,16 +684,24 @@ class ObdCaptureService : Service() {
             }
         }
 
-        // Mode 06 Per-Cylinder Misfire Counters (Cyl 1-4: 06A2-06A5)
+        // Mode 06 per-cylinder misfire counters: MID A2 = cylinder 1 ... A9 = cylinder 8 (v5.8.7: was 1-4).
+        // Stops after cylinder 4 once a cylinder doesn't answer, so a 4-cylinder car costs no extra time.
         val m06Obj = JSONObject()
-        for ((cyl, mid) in listOf(Pair("cyl1", "A2"), Pair("cyl2", "A3"), Pair("cyl3", "A4"), Pair("cyl4", "A5"))) {
-            ObdDecoders.decodeMode06Misfire(ble.sendCommand("06$mid", 1800), mid)?.let { (curM, ewmaM) ->
-                m06Obj.put(cyl, JSONObject().apply {
-                    put("current", curM)
-                    put("ewma10", ewmaM)
-                })
-            }
+        val m06Row = JSONObject()
+        for (n in 1..8) {
+            val mid = String.format(Locale.US, "%02X", 0xA1 + n)
+            val r = ObdDecoders.decodeMode06Misfire(ble.sendCommand("06$mid", 1800), mid)
+            if (r == null) { if (n > 4) break else continue }
+            val (curM, ewmaM) = r
+            m06Obj.put("cyl$n", JSONObject().apply {
+                put("current", curM)
+                put("ewma10", ewmaM)
+            })
+            m06Row.put("m06MisfireCyl${n}Cur", curM.toDouble())
+            m06Row.put("m06MisfireCyl${n}Avg10", ewmaM.toDouble())
+            st.mode06Seen.put("06$mid", true)
         }
+        if (m06Row.length() > 0) st.stats.add(m06Row)
 
         val diagObj = JSONObject().apply {
             put("ts", SimpleDateFormat("HH:mm:ss", Locale.US).format(Date()))

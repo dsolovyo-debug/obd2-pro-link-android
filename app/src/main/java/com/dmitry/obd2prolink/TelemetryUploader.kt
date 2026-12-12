@@ -97,9 +97,62 @@ object TelemetryUploader {
         }
     }
 
+    /**
+     * What this car answers, for the cloud's new-vehicle discovery flags (v5.8.7).
+     * Protocol, supported-PID bitmaps per computer (from 0100/0120/0140/0160 with headers on),
+     * the last module scan saved by the app screen, and which Mode 06 tests answered. No VIN.
+     */
+    fun buildCapabilities(ctx: Context, vin: String, rawReplies: JSONObject?, mode06: JSONObject?): JSONObject {
+        val caps = JSONObject()
+        val dpn = rawReplies?.optString("ATDPN", "").orEmpty().uppercase().replace(Regex("[^0-9A-F]"), "")
+        if (dpn.isNotEmpty()) {
+            val code = dpn.last()
+            caps.put("protocol", when (code) {
+                '6' -> "ISO 15765-4 CAN 11-bit 500k"; '7' -> "ISO 15765-4 CAN 29-bit 500k"
+                '8' -> "ISO 15765-4 CAN 11-bit 250k"; '9' -> "ISO 15765-4 CAN 29-bit 250k"
+                '1' -> "SAE J1850 PWM"; '2' -> "SAE J1850 VPW"; '3' -> "ISO 9141-2"
+                '4' -> "ISO 14230-4 KWP 5-baud"; '5' -> "ISO 14230-4 KWP fast"
+                else -> "ATDPN $code"
+            })
+            caps.put("bus29", code == '7' || code == '9')
+        }
+        val bitmaps = JSONObject()
+        val lineRe = Regex("^(7E[0-9A-F]|18DAF1[0-9A-F]{2})0?[0-9A-F]41(00|20|40|60)([0-9A-F]{8})")
+        rawReplies?.keys()?.forEach { k ->
+            if (!k.endsWith("_ATH1")) return@forEach
+            rawReplies.optString(k).uppercase().split('\r', '\n').forEach { line ->
+                val m = lineRe.find(line.replace(Regex("[^0-9A-F]"), "")) ?: return@forEach
+                val ecu = m.groupValues[1]
+                val pages = bitmaps.optJSONObject(ecu) ?: JSONObject().also { bitmaps.put(ecu, it) }
+                pages.put(m.groupValues[2], m.groupValues[3])
+            }
+        }
+        if (bitmaps.length() > 0) caps.put("pid_bitmaps", bitmaps)
+        if (mode06 != null && mode06.length() > 0) caps.put("mode06", mode06)
+        // Module scan results saved by the app screen for this car (MainActivity.setModuleScan).
+        if (vin.length >= 11) {
+            prefs(ctx).getString("module_scan_${vin.uppercase()}", null)?.let { raw ->
+                runCatching { JSONObject(raw) }.getOrNull()?.let { ms ->
+                    ms.optJSONArray("modules")?.let { caps.put("modules", it) }
+                    ms.optString("scanned_at").takeIf { it.isNotEmpty() }?.let { caps.put("modules_scanned_at", it) }
+                }
+            }
+        }
+        return caps
+    }
+
     fun buildPayload(
         ctx: Context, sessionId: String, startedAtMs: Long, durationS: Long, vin: String, vehicleName: String,
-        stats: SessionStats, sampleCount: Int, dtcs: List<String>, watchMode: Boolean, faultMode: Boolean, appVersion: String
+        stats: SessionStats, sampleCount: Int, dtcs: List<String>, watchMode: Boolean, faultMode: Boolean, appVersion: String,
+        capabilities: JSONObject? = null
+    ): JSONObject = buildPayloadFromStats(ctx, sessionId, startedAtMs, durationS, vin, vehicleName, stats.toJson(),
+        stats.max("odometerMi"), sampleCount, dtcs, watchMode, faultMode, appVersion, capabilities)
+
+    /** Same payload from ready-made stats ({signal: {n, min, max, avg}}), used by drives recorded on screen. */
+    fun buildPayloadFromStats(
+        ctx: Context, sessionId: String, startedAtMs: Long, durationS: Long, vin: String, vehicleName: String,
+        statsJson: JSONObject, odometerMi: Double?, sampleCount: Int, dtcs: List<String>, watchMode: Boolean,
+        faultMode: Boolean, appVersion: String, capabilities: JSONObject?
     ): JSONObject {
         val p = prefs(ctx)
         // Never send the full VIN inside the name (names like "2011 Honda Odyssey (5FNRL5H42BB100219)").
@@ -125,12 +178,15 @@ object TelemetryUploader {
                 put("client_session", sessionId)
                 put("started_at", iso(startedAtMs))
                 put("duration_s", durationS)
-                stats.max("odometerMi")?.let { put("odometer_mi", it) }
+                odometerMi?.let { put("odometer_mi", it) }
                 put("sample_count", sampleCount)
                 put("watch_mode", watchMode)
                 put("fault_mode", faultMode)
             })
-            put("signal_stats", stats.toJson())
+            put("signal_stats", statsJson)
+            // Which signals this car actually produced (feeds vehicle_supported_signals).
+            put("supported_signals", JSONObject().apply { statsJson.keys().forEach { put(it, true) } })
+            if (capabilities != null && capabilities.length() > 0) put("capabilities", capabilities)
             put("dtcs", JSONArray().apply { dtcs.distinct().forEach { put(JSONObject().put("code", it).put("kind", "stored")) } })
         }
     }

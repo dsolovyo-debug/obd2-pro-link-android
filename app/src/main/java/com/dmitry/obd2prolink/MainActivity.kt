@@ -554,6 +554,44 @@ class MainActivity : AppCompatActivity() {
         @JavascriptInterface
         fun hasTelemetryConsent(): Boolean = TelemetryUploader.hasConsent(this@MainActivity)
 
+        /** Module scan results from the app screen, kept per car for the next drive's capability report (v5.8.7). */
+        @JavascriptInterface
+        fun setModuleScan(vin: String, json: String) {
+            val v = vin.trim().uppercase()
+            if (v.length < 11 || json.length > 60_000) return
+            runCatching { org.json.JSONObject(json) }.getOrNull() ?: return
+            getSharedPreferences(AppConfig.PREFS_NAME, MODE_PRIVATE).edit().putString("module_scan_$v", json).apply()
+        }
+
+        /**
+         * A drive recorded with the app open on screen (not the background service): the page sends its
+         * per-signal summary and the same opt-in uploader sends it (v5.8.7; these drives never uploaded before).
+         */
+        @JavascriptInterface
+        fun submitScreenDrive(json: String) {
+            if (!TelemetryUploader.hasConsent(this@MainActivity) || json.length > 200_000) return
+            val o = runCatching { org.json.JSONObject(json) }.getOrNull() ?: return
+            val rows = o.optInt("sampleCount", 0)
+            if (rows < 5) return
+            val vin = o.optString("vin", "")
+            val dtcs = mutableListOf<String>()
+            o.optJSONArray("dtcs")?.let { a -> for (i in 0 until a.length()) dtcs.add(a.optString(i)) }
+            val stats = o.optJSONObject("stats") ?: org.json.JSONObject()
+            val raw = o.optJSONObject("rawReplies")
+            uiScope.launch {
+                runCatching {
+                    val caps = TelemetryUploader.buildCapabilities(this@MainActivity, vin, raw, o.optJSONObject("mode06"))
+                    val payload = TelemetryUploader.buildPayloadFromStats(
+                        this@MainActivity, "screen_" + o.optString("sessionId", System.currentTimeMillis().toString()).take(60),
+                        o.optLong("startedMs", System.currentTimeMillis()), o.optLong("durationS", 0L), vin,
+                        o.optString("vehicleName", ""), stats, o.optDouble("odometerMi", Double.NaN).takeIf { !it.isNaN() },
+                        rows, dtcs, false, false, BuildConfig.VERSION_NAME, caps
+                    )
+                    TelemetryUploader.submit(this@MainActivity, payload)
+                }
+            }
+        }
+
         @JavascriptInterface
         fun getTelemetryStatus(): String = runCatching { TelemetryUploader.status(this@MainActivity) }.getOrDefault("{}")
 

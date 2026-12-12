@@ -779,7 +779,7 @@
           <div>
             <div class="flex flex-wrap items-center justify-between gap-2">
             <h2 class="text-base font-bold text-white">Scanner</h2>
-            <span id="appVersionBadge" class="px-2.5 py-0.5 rounded-full text-[11px] font-mono font-semibold bg-cyan-500/15 text-cyan-300 border border-cyan-500/35">UI v5.8.7 • 2026-12-11</span>
+            <span id="appVersionBadge" class="px-2.5 py-0.5 rounded-full text-[11px] font-mono font-semibold bg-cyan-500/15 text-cyan-300 border border-cyan-500/35">UI v5.8.8 • 2026-12-11</span>
           </div>
             <p class="text-xs text-slate-400">Pair or switch your OBD2 adapter.</p>
           </div>
@@ -3891,6 +3891,7 @@
         }
       }
 
+      if (!state.demoActive && state.mode !== 'disconnected' && t.rpm !== null) noteScreenDriveSample(t);
       if (state.logging && state.mode !== 'disconnected' && t.rpm !== null) {
         const row = {
           time: new Date().toISOString(),
@@ -5346,7 +5347,41 @@
       }
     }
 
+    // v5.8.7: summary of a drive recorded with the app open on screen, for the opt-in Supabase upload
+    // (these drives never uploaded before; only the background recorder did).
+    function noteScreenDriveSample(t) {
+      const d = state.screenDrive ||= { startedMs: Date.now(), sessionId: (typeof makeSessionId === 'function' ? makeSessionId() : String(Date.now())), n: 0, stats: {} };
+      const put = (k, v) => {
+        if (v === null || v === undefined || !Number.isFinite(v)) return;
+        const a = d.stats[k] ||= { n: 0, min: v, max: v, sum: 0 };
+        a.n++; a.sum += v; if (v < a.min) a.min = v; if (v > a.max) a.max = v;
+      };
+      d.n++;
+      put('rpm', t.rpm);
+      put('mph', t.speedKmh !== null && t.speedKmh !== undefined ? t.speedKmh * 0.621371 : null);
+      put('coolantF', t.coolantC !== null && t.coolantC !== undefined ? t.coolantC * 9 / 5 + 32 : null);
+      put('intakeF', t.intakeC !== null && t.intakeC !== undefined ? t.intakeC * 9 / 5 + 32 : null);
+      put('load', t.load); put('throttle', t.throttle); put('volts', t.voltage);
+      put('stft', t.stft); put('ltft', t.ltft); put('maf', t.mafGs);
+    }
+    function submitScreenDrive() {
+      const d = state.screenDrive; state.screenDrive = null;
+      try {
+        const n = window.AndroidObd || null;
+        if (!d || d.n < 5 || !n || typeof n.submitScreenDrive !== 'function') return;
+        const stats = {};
+        for (const [k, a] of Object.entries(d.stats)) stats[k] = { n: a.n, min: a.min, max: a.max, avg: a.sum / a.n };
+        n.submitScreenDrive(JSON.stringify({
+          sessionId: d.sessionId, startedMs: d.startedMs, durationS: Math.round((Date.now() - d.startedMs) / 1000),
+          vin: state.detectedVin || '', vehicleName: state.vehicle?.name || '', sampleCount: d.n, stats,
+          dtcs: (state.dtcs || []).map(x => (typeof x === 'string' ? x : x?.code)).filter(Boolean).slice(0, 50),
+          rawReplies: state.rawPidReplies || {}
+        }));
+      } catch (e) {}
+    }
+
     function disconnectHardware() {
+      submitScreenDrive();
       try { if (state.ble.device?.gatt?.connected) state.ble.device.gatt.disconnect(); } catch (e) {}
       state.ble = { device: null, server: null, writeChar: null, notifyChar: null, rxBuf: '', pendingResolve: null };
       state.mode = 'disconnected';
@@ -5609,6 +5644,8 @@
             ecu.status = ecu.dtcCount > 0 ? 'fault' : 'ok';
             ecu.part = part.slice(0, 26);
             ecu.sw = sw.slice(0, 26);
+            ecu.uds = !/^7F|NO DATA/i.test(String(sess).replace(/\s/g, '').replace(/^(7[0-9A-F]{2}|18DAF1[0-9A-F]{2})0?[0-9A-F]/i, ''));
+            ecu.probes = await probeModuleData(ecu, add);
             add(`[ONLINE ${ecu.hdr}] ${ecu.name} | 1001=${sess} | F187=${part} | 19020D=${udsDtc} (${ecu.dtcCount} active)`, 'text-emerald-300');
           } else {
             ecu.status = 'offline';
@@ -5618,6 +5655,7 @@
         }
         if (state.driveSync.url) flushDriveSync({ discovery: state.discoveryResults, rawReplies: state.rawPidReplies });
         saveLearnedTopology(state.detectedVin, state.topology);
+        saveModuleScanForCloud();
         showToast('ECU Topology Scan complete, saved to vehicle profile & synced to Drive!');
       } finally {
         await resetAdapterCanHeader(carIs29Bit(), 1000);
@@ -5626,6 +5664,56 @@
         state.pollingPaused = false;
         btn.disabled = false; txt.textContent = 'Scan all modules';
       }
+    }
+
+    // v5.8.7: after a module answers, try a short list of read-only data requests (no writes, no resets,
+    // no security access) and keep the ones that reply. The cloud's new-vehicle review uses these to decide
+    // which extra readings (transmission temp, odometer, tire pressure, battery...) to add for that car.
+    const MODULE_PROBES = {
+      common: ['22F40D', '22F405', '22F42F', '22F189', '22F197', '2101', '2102', '2103', '2104', '220100', '220101', '220102', '220103', '220104', '220105'],
+      nissan: ['2101', '2102', '2103', '2104', '2105', '2106', '2112', '2113', '220201', '221301'],
+      toyota: ['2101', '2102', '2103', '2104', '2105', '2106', '2107', '2121', '2122', '2161', '2181'],
+      hyundai: ['220100', '220101', '220102', '220103', '220104', '220105', '22B002', '22BC03', '22C00B', '2101', '2106'],
+      ford: ['22DD01', '22DD04', '22F40D', '221E1C', '22404C', '224028'],
+      gm: ['22000D', '221940', '22199A', '22F40D', '22001C'],
+      stellantis: ['22F40D', '222002', '222001'],
+      vag: ['22F40D', '22295A', '222203', '221002', '22F1A2'],
+      honda29: ['220100', '220101', '22F40D', '2101'],
+    };
+    function probeListFor(ecu) {
+      const fam = makeFamilyFromVin(state.detectedVin) || state.vehicle?.id || '';
+      const list = [...(MODULE_PROBES[fam] || []), ...MODULE_PROBES.common];
+      return [...new Set(list)].filter(r => !/^22F190$|^2EF|^27|^31|^14|^11|^28|^85|^2E|^3B/i.test(r)).slice(0, 18);
+    }
+    async function probeModuleData(ecu, add) {
+      const found = [];
+      for (const req of probeListFor(ecu)) {
+        const r = await sendAdapterCmd(req, 900);
+        const hex = String(r || '').toUpperCase().split(/[\r\n]+/)
+          .map(l => l.replace(/[^0-9A-F]/g, '').replace(/^(7[0-9A-F]{2}|4[0-9A-F]{2}|6[0-9A-F]{2}|18DAF1[0-9A-F]{2})/, ''))
+          .map(l => l.replace(/^(0[0-9A-F]|1[0-9A-F]{3}|2[0-9A-F])/, '')).join('');
+        const pos = (req.startsWith('22') ? '62' : '61') + req.slice(2);
+        const i = hex.indexOf(pos);
+        if (i < 0) continue;
+        const data = hex.slice(i + pos.length);
+        let ascii = ''; for (let k = 0; k + 1 < data.length; k += 2) { const c = parseInt(data.slice(k, k + 2), 16); ascii += (c >= 32 && c < 127) ? String.fromCharCode(c) : '.'; }
+        if (/[A-HJ-NPR-Z0-9]{17}/.test(ascii)) continue;   // never keep anything that looks like a VIN
+        found.push({ hdr: ecu.hdr, req, len: data.length / 2, hex: data.slice(0, 96) });
+        add(`   [DATA ${ecu.hdr}] ${req} -> ${data.length / 2} bytes`, 'text-sky-300');
+      }
+      return found;
+    }
+    function saveModuleScanForCloud() {
+      try {
+        const n = window.AndroidObd || null;
+        if (!n || typeof n.setModuleScan !== 'function' || !state.detectedVin) return;
+        const modules = (state.topology || []).map(m => ({
+          hdr: m.hdr, rx: moduleReplyId(m) || undefined, name: m.name, group: m.group,
+          online: m.status === 'ok' || m.status === 'fault', uds: !!m.uds, part: (m.part || '').slice(0, 26),
+          dtcCount: m.dtcCount || 0, probes: (m.probes || []).slice(0, 25)
+        }));
+        n.setModuleScan(state.detectedVin, JSON.stringify({ scanned_at: new Date().toISOString(), family: makeFamilyFromVin(state.detectedVin), modules }));
+      } catch (e) {}
     }
 
     async function runImReadinessScan() {
@@ -5694,12 +5782,20 @@
       try {
         for (const [lbl, cmd] of [
           ['Supported MIDs 01-20', '0600'], ['Supported MIDs 21-40', '0620'],
-          ['Supported MIDs 41-60', '0640'], ['Misfire Cyl 1 (A2)', '06A2'],
-          ['Misfire Cyl 2 (A3)', '06A3'], ['Misfire Cyl 3 (A4)', '06A4'], ['Misfire Cyl 4 (A5)', '06A5']
+          ['Supported MIDs 41-60', '0640'], ['Supported MIDs A1-C0', '06A0'],
+          ...[1, 2, 3, 4, 5, 6, 7, 8].map(c => [`Misfire Cyl ${c}`, '06' + (0xA1 + c).toString(16).toUpperCase()])
         ]) {
           const r = await sendAdapterCmd(cmd, 2000);
           const d = document.createElement('div');
-          d.textContent = `[${lbl}] ${cmd} -> ${r}`;
+          const mid = cmd.slice(2);
+          // v5.8.7: decode the misfire counts (TID 0C = this drive, 0B = average of the last 10 drives)
+          const hex = String(r || '').toUpperCase().replace(/[^0-9A-F]/g, '');
+          const pick = (tid) => { const i = hex.indexOf(mid + tid + '24'); return i < 0 ? null : parseInt(hex.slice(i + 6, i + 10), 16); };
+          const cur = /^A[2-9]$/.test(mid) ? pick('0C') : null, avg = /^A[2-9]$/.test(mid) ? pick('0B') : null;
+          if (/^A[6-9]$/.test(mid) && cur === null && avg === null) break;   // no more cylinders
+          d.textContent = (cur !== null || avg !== null)
+            ? `[${lbl}] this drive: ${cur ?? '--'} misfires · 10-drive average: ${avg ?? '--'}`
+            : `[${lbl}] ${cmd} -> ${r}`;
           out.appendChild(d);
         }
         showToast('Mode 06 scan complete.');
@@ -7300,10 +7396,10 @@
     // Clickable Top-Left App Icon -> About Popup (v4.14.1)
     // -------------------------------------------------------------------------
     const APP_BUILD_INFO = {
-      version: 'v5.8.7',
+      version: 'v5.8.8',
       date: '2026-12-11',
-      timestamp: '7:45:00 PM ET',
-      iso: '2026-12-11T19:45:00-05:00'
+      timestamp: '8:05:00 PM ET',
+      iso: '2026-12-11T20:05:00-05:00'
     };
 
     function initAboutAppPopup() {
@@ -9468,7 +9564,7 @@
       <div class="rounded-xl bg-slate-900/90 border border-slate-800 divide-y divide-slate-800/80 text-xs">
         <div class="flex items-center justify-between px-3.5 py-2.5">
           <span class="text-slate-400">Version</span>
-          <span id="aboutVersionVal" class="font-mono font-semibold text-cyan-300">v5.8.7</span>
+          <span id="aboutVersionVal" class="font-mono font-semibold text-cyan-300">v5.8.8</span>
         </div>
         <div class="flex items-center justify-between px-3.5 py-2.5">
           <span class="text-slate-400">Build Date</span>

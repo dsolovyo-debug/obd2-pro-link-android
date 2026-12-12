@@ -143,6 +143,45 @@ Deno.serve(async (req) => {
     await supabase.from("session_signal_stats").upsert(statRows, { onConflict: "session_id,signal" });
   }
 
+  // Capabilities (v5.8.7): what this car answers - protocol, supported-PID bitmaps per computer,
+  // modules found by the module scan, Mode 06 tests. Used by the new-car discovery flags.
+  // Any VIN-looking text is dropped; size is capped.
+  let capsStored = false;
+  try {
+    const capsRaw = p.capabilities;
+    if (capsRaw && typeof capsRaw === "object" && !Array.isArray(capsRaw)) {
+      const scrub = (x: unknown, depth = 0): unknown => {
+        if (depth > 5) return null;
+        if (typeof x === "string") return /[A-HJ-NPR-Z0-9]{17}/i.test(x) ? null : x.slice(0, 200);
+        if (typeof x === "number" || typeof x === "boolean" || x === null) return x;
+        if (Array.isArray(x)) return x.slice(0, 80).map((y) => scrub(y, depth + 1));
+        if (typeof x === "object") {
+          const o: Record<string, unknown> = {};
+          for (const [k, val] of Object.entries(x as Json).slice(0, 80)) {
+            if (/vin|lat|lon|gps|email|owner|address/i.test(k)) continue;
+            o[k.slice(0, 40)] = scrub(val, depth + 1);
+          }
+          return o;
+        }
+        return null;
+      };
+      const caps = scrub(capsRaw) as Json;
+      if (JSON.stringify(caps).length <= 24000) {
+        const now = new Date().toISOString();
+        const { data: cur } = await supabase.from("vehicles").select("capabilities").eq("id", veh.id).maybeSingle();
+        const merged = { ...((cur?.capabilities as Json) ?? {}), ...caps, updated: now };
+        const { error: capErr } = await supabase.from("vehicles").update({
+          capabilities: merged, capabilities_at: now,
+          ...(str(caps.protocol, 48) ? { obd_protocol: str(caps.protocol, 48) } : {}),
+        }).eq("id", veh.id);
+        capsStored = !capErr;
+        // Fill in the discovery flag this car opened, while it is still waiting for review.
+        await supabase.from("vehicle_discovery_flags").update({ capabilities: merged, updated_at: now })
+          .eq("first_vehicle_id", veh.id).in("status", ["new", "queued"]);
+      }
+    }
+  } catch { /* capabilities never break ingest */ }
+
   // Supported signals map: { "01_0C": true, "01_5C": false, ... }
   const supported = (p.supported_signals ?? {}) as Record<string, unknown>;
   const supRows = Object.entries(supported)
@@ -263,6 +302,6 @@ Deno.serve(async (req) => {
 
   return reply(200, {
     ok: true, session_id: sess.id, vehicle_id: veh.id,
-    signals: statRows.length, dtcs: dtcRows.length, health_report: reportStored, email_sent: emailSent,
+    signals: statRows.length, dtcs: dtcRows.length, health_report: reportStored, email_sent: emailSent, capabilities: capsStored,
   });
 });
