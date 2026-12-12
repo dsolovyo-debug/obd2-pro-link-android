@@ -254,7 +254,7 @@ function carKeyFromVin_(vin, vehicleName) {
   if (v.indexOf('KMH') === 0 || n.indexOf('elantra') >= 0) return 'elantra';
   if (v.indexOf('4S3') === 0 || v.indexOf('JF') === 0 || n.indexOf('legacy') >= 0 || n.indexOf('subaru') >= 0) return 'legacy';
   if (v.indexOf('WDD') === 0 || v.indexOf('WDB') === 0 || n.indexOf('e350') >= 0 || n.indexOf('mercedes') >= 0) return 'e350';
-  if (v.indexOf('2HKRW') === 0 || v.indexOf('5J6RW') === 0 || v.indexOf('7FARW') === 0 || v.indexOf('JHLRW') === 0 || n.indexOf('2017') >= 0) return 'crv2017';
+  if (v.indexOf('2HKRW') === 0 || v.indexOf('5J6RW') === 0 || v.indexOf('7FARW') === 0 || v.indexOf('JHLRW') === 0 || (n.indexOf('2017') >= 0 && (n.indexOf('cr-v') >= 0 || n.indexOf('crv') >= 0))) return 'crv2017';
   if (v.indexOf('2HK') === 0 || v.indexOf('5J6') === 0 || v.indexOf('JHL') === 0 || n.indexOf('cr-v') >= 0 || n.indexOf('crv') >= 0) return 'crv';
   return 'other';
 }

@@ -554,6 +554,9 @@ class MainActivity : AppCompatActivity() {
         @JavascriptInterface
         fun hasTelemetryConsent(): Boolean = TelemetryUploader.hasConsent(this@MainActivity)
 
+        @JavascriptInterface
+        fun getTelemetryStatus(): String = runCatching { TelemetryUploader.status(this@MainActivity) }.getOrDefault("{}")
+
         /** Same install id the server knows this phone by (reports, purchases, AI limits). */
         @JavascriptInterface
         fun getInstallId(): String = TelemetryUploader.installId(this@MainActivity)

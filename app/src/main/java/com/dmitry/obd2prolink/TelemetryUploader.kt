@@ -34,6 +34,19 @@ object TelemetryUploader {
         return id
     }
 
+    private const val KEY_LAST_CODE = "telemetry_last_code"
+    private const val KEY_LAST_AT = "telemetry_last_at"
+
+    /** Last upload attempt, for the "Last upload" line under the sharing switch (v5.8.7). */
+    fun status(ctx: Context): String {
+        val p = prefs(ctx)
+        return JSONObject().apply {
+            put("lastCode", p.getInt(KEY_LAST_CODE, 0))
+            put("lastAt", p.getLong(KEY_LAST_AT, 0L))
+            put("queued", queueDir(ctx).listFiles()?.size ?: 0)
+        }.toString()
+    }
+
     fun hasConsent(ctx: Context): Boolean = prefs(ctx).getString(KEY_CONSENT_VER, null) != null
 
     fun setConsent(ctx: Context, yes: Boolean) {
@@ -138,6 +151,7 @@ object TelemetryUploader {
         val files = queueDir(ctx).listFiles()?.sortedBy { it.name } ?: return@withContext
         for (f in files) {
             val code = runCatching { post(f.readText()) }.getOrDefault(-1)
+            prefs(ctx).edit().putInt(KEY_LAST_CODE, code).putLong(KEY_LAST_AT, System.currentTimeMillis()).apply()
             if (code in 200..299 || code == 400 || code == 403) f.delete()   // sent, or never acceptable
             else break                                                       // offline / server busy: retry next drive
         }

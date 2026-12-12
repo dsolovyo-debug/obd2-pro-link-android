@@ -162,6 +162,8 @@ class ObdCaptureService : Service() {
         val dtcList = mutableListOf<String>()
         val rawReplies = JSONObject()
         var metaSent = false
+        var stRef: CaptureState? = null      // kept outside try so a drive that ends in an error still uploads
+        var telemetrySent = false
 
         try {
             updateStatus("Scanning for IOS-Vlink ($triggerName)...")
@@ -238,6 +240,7 @@ class ObdCaptureService : Service() {
             var cycle = 0
             // Per-drive state lives in one object so runCaptureLoop stays under the JVM 64 KB method limit (Claude 2026-12-01)
             val st = CaptureState()
+            stRef = st
             st.baselineDtcs.addAll(dtcList)   // codes already present at start don't trigger watch mode
             val driveCapMs = System.currentTimeMillis() + MAX_DRIVE_MS
 
@@ -377,7 +380,7 @@ class ObdCaptureService : Service() {
                     db.wipeSyncedLocalLogs()
                 }
             }
-            if (totalRows >= 5) submitTelemetry(sessionId, st, detectedVin, vehicleName, totalRows, dtcList)
+            if (totalRows >= 5) { telemetrySent = true; submitTelemetry(sessionId, st, detectedVin, vehicleName, totalRows, dtcList) }
             updateStatus("Completed $vehicleName ($totalRows rows) — auto-disconnected")
             if (totalRows >= 5) {
                 postTripSummaryNotification(
@@ -399,6 +402,16 @@ class ObdCaptureService : Service() {
         } finally {
             getSharedPreferences(AppConfig.PREFS_NAME, Context.MODE_PRIVATE)
                 .edit().putLong("last_capture_end_ms", System.currentTimeMillis()).apply()
+            // v5.8.7: a drive that ended with an error or a dropped adapter (car switched off mid-request)
+            // used to skip the Supabase summary. Send it here instead, even if the job is being cancelled.
+            val stEnd = stRef
+            if (!telemetrySent && stEnd != null && totalRows >= 5) {
+                runCatching {
+                    withContext(NonCancellable) {
+                        withTimeoutOrNull(30_000L) { submitTelemetry(sessionId, stEnd, detectedVin, vehicleName, totalRows, dtcList) }
+                    }
+                }
+            }
             ble.disconnect()
             isBleConnected = false
             currentVin = ""

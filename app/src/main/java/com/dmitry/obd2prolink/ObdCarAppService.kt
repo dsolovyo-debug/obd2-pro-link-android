@@ -243,7 +243,7 @@ class ObdCarDashboardScreen(carContext: CarContext) : Screen(carContext) {
             v.startsWith("KMH") || n.contains("elantra") -> "elantra"
             v.startsWith("4S3") || v.startsWith("JF") || n.contains("legacy") || n.contains("subaru") -> "legacy"
             v.startsWith("WDD") || v.startsWith("WDB") || n.contains("e350") || n.contains("mercedes") -> "e350"
-            v.startsWith("2HKRW") || v.startsWith("5J6RW") || v.startsWith("7FARW") || v.startsWith("JHLRW") || n.contains("2017") -> "crv2017"
+            v.startsWith("2HKRW") || v.startsWith("5J6RW") || v.startsWith("7FARW") || v.startsWith("JHLRW") || (n.contains("2017") && (n.contains("cr-v") || n.contains("crv"))) -> "crv2017"
             v.startsWith("2HK") || v.startsWith("5J6") || v.startsWith("JHL") || n.contains("cr-v") || n.contains("crv") -> "crv"
             else -> "default"
         }

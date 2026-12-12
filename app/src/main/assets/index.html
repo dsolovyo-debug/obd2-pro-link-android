@@ -779,7 +779,7 @@
           <div>
             <div class="flex flex-wrap items-center justify-between gap-2">
             <h2 class="text-base font-bold text-white">Scanner</h2>
-            <span id="appVersionBadge" class="px-2.5 py-0.5 rounded-full text-[11px] font-mono font-semibold bg-cyan-500/15 text-cyan-300 border border-cyan-500/35">UI v5.8.6 • 2026-12-10</span>
+            <span id="appVersionBadge" class="px-2.5 py-0.5 rounded-full text-[11px] font-mono font-semibold bg-cyan-500/15 text-cyan-300 border border-cyan-500/35">UI v5.8.7 • 2026-12-11</span>
           </div>
             <p class="text-xs text-slate-400">Pair or switch your OBD2 adapter.</p>
           </div>
@@ -1357,7 +1357,7 @@
       return best;
     }
 
-    async function setAdapterCanHeader(hdr, timeoutMs = 800) {
+    async function setAdapterCanHeader(hdr, timeoutMs = 800, rx = '') {
       const u = (hdr || '').toUpperCase();
       if (u.startsWith('DA') && u.length === 4) {
         await sendAdapterCmd('ATCP18', 500);
@@ -1365,7 +1365,16 @@
         await sendAdapterCmd(`ATCRA18DAF1${u.slice(2)}`, 600);
       } else {
         await sendAdapterCmd(`ATSH${u}`, timeoutMs);
+        // v5.8.7: listen only to the module we asked, so a late reply from another module isn't mistaken for it
+        if (rx) await sendAdapterCmd(`ATCRA${String(rx).toUpperCase()}`, 600);
       }
+    }
+    // Reply address for an 11-bit request address. Most makers answer at +8; some have their own rule.
+    function moduleReplyId(m) {
+      if (!m || !m.hdr || /^DA/i.test(m.hdr)) return '';
+      if (m.rx) return m.rx;
+      const n = parseInt(m.hdr, 16);
+      return Number.isFinite(n) ? (n + 8).toString(16).toUpperCase() : '';
     }
 
     // 29-bit CAN cars (most Hondas/Acuras since ~2008, some others) answer only on 29-bit headers.
@@ -1445,18 +1454,137 @@
         { hdr: '7C6', name: 'Instrument Cluster', group: 'Body' }
       ]
     };
+    // v5.8.7 (Claude 2026-12-11): module maps for every major maker, not just the family cars.
+    // Each entry is a probe: a module that doesn't answer just shows as offline. rx = reply address
+    // when the maker doesn't use the usual request+8 (Nissan +0x20, GM +0x400, Stellantis 7xx->4Cx, VW +0x6A).
+    const PT = [
+      { hdr: '7E0', name: 'Engine (ECM)', group: 'Powertrain' },
+      { hdr: '7E1', name: 'Transmission (TCM)', group: 'Powertrain' }
+    ];
+    Object.assign(VEHICLE_TOPOLOGY_PROFILES, {
+      nissan: [...PT,
+        { hdr: '740', rx: '760', name: 'ABS / VDC', group: 'Chassis' },
+        { hdr: '742', rx: '762', name: 'Power Steering (EPS)', group: 'Chassis' },
+        { hdr: '743', rx: '763', name: 'Instrument Cluster (Meter)', group: 'Body' },
+        { hdr: '744', rx: '764', name: 'Climate Control', group: 'Body' },
+        { hdr: '745', rx: '765', name: 'Body Control (BCM, TPMS)', group: 'Body' },
+        { hdr: '74D', rx: '76D', name: 'Power Distribution (IPDM)', group: 'Body' },
+        { hdr: '752', rx: '772', name: 'Airbag (SRS)', group: 'Safety' }
+      ],
+      toyota: [...PT,
+        { hdr: '7E2', name: 'Hybrid Control', group: 'Hybrid' },
+        { hdr: '7B0', name: 'ABS / VSC', group: 'Chassis' },
+        { hdr: '7A1', name: 'Power Steering (EPS)', group: 'Chassis' },
+        { hdr: '780', name: 'Airbag (SRS)', group: 'Safety' },
+        { hdr: '7C0', name: 'Instrument Cluster', group: 'Body' },
+        { hdr: '7C4', name: 'Climate Control', group: 'Body' }
+      ],
+      hyundai: [...PT,
+        { hdr: '7E2', name: 'Hybrid Control (HPCM)', group: 'Hybrid' },
+        { hdr: '7E4', name: 'Battery (BMS)', group: 'Battery' },
+        { hdr: '7D1', name: 'ABS / ESC', group: 'Chassis' },
+        { hdr: '7D4', name: 'Power Steering (MDPS)', group: 'Chassis' },
+        { hdr: '7D2', name: 'Airbag (SRS)', group: 'Safety' },
+        { hdr: '770', name: 'Body Control (IBU / BCM)', group: 'Body' },
+        { hdr: '7A0', name: 'TPMS', group: 'Chassis' },
+        { hdr: '7C6', name: 'Instrument Cluster', group: 'Body' },
+        { hdr: '7B3', name: 'Climate Control', group: 'Body' }
+      ],
+      ford: [...PT,
+        { hdr: '7E2', name: 'Hybrid Control', group: 'Hybrid' },
+        { hdr: '760', name: 'ABS', group: 'Chassis' },
+        { hdr: '730', name: 'Power Steering (PSCM)', group: 'Chassis' },
+        { hdr: '737', name: 'Airbag (RCM)', group: 'Safety' },
+        { hdr: '726', name: 'Body Control (BCM, TPMS)', group: 'Body' },
+        { hdr: '720', name: 'Instrument Cluster (IPC)', group: 'Body' },
+        { hdr: '733', name: 'Climate Control', group: 'Body' },
+        { hdr: '716', name: 'Gateway (GWM)', group: 'Body' }
+      ],
+      gm: [
+        { hdr: '7E0', name: 'Engine (ECM)', group: 'Powertrain' },
+        { hdr: '7E2', name: 'Transmission (TCM)', group: 'Powertrain' },
+        { hdr: '243', rx: '643', name: 'Brakes (EBCM)', group: 'Chassis' },
+        { hdr: '242', rx: '642', name: 'Power Steering (PSCM)', group: 'Chassis' },
+        { hdr: '247', rx: '647', name: 'Airbag (SDM)', group: 'Safety' },
+        { hdr: '241', rx: '641', name: 'Body Control (BCM, TPMS)', group: 'Body' },
+        { hdr: '24C', rx: '64C', name: 'Instrument Cluster (IPC)', group: 'Body' },
+        { hdr: '251', rx: '651', name: 'Climate Control', group: 'Body' }
+      ],
+      stellantis: [...PT,
+        { hdr: '747', rx: '4C7', name: 'ABS / ESC', group: 'Chassis' },
+        { hdr: '744', rx: '4C4', name: 'Airbag (ORC)', group: 'Safety' },
+        { hdr: '740', rx: '4C0', name: 'Body Control (BCM)', group: 'Body' },
+        { hdr: '742', rx: '4C2', name: 'Instrument Cluster (IPC)', group: 'Body' }
+      ],
+      vag: [...PT,
+        { hdr: '713', rx: '77D', name: 'Brakes (ABS)', group: 'Chassis' },
+        { hdr: '712', rx: '77C', name: 'Power Steering', group: 'Chassis' },
+        { hdr: '715', rx: '77F', name: 'Airbag', group: 'Safety' },
+        { hdr: '70E', rx: '778', name: 'Central Electrics (BCM)', group: 'Body' },
+        { hdr: '714', rx: '77E', name: 'Instrument Cluster', group: 'Body' },
+        { hdr: '746', rx: '7B0', name: 'Climate Control', group: 'Body' },
+        { hdr: '710', rx: '77A', name: 'Gateway', group: 'Body' }
+      ],
+      honda29: [
+        { hdr: 'DA10', name: 'Engine (ECM)', group: 'Powertrain' },
+        { hdr: 'DA0E', name: 'Engine (ECM, alt address)', group: 'Powertrain' },
+        { hdr: 'DA1E', name: 'Transmission (TCM)', group: 'Powertrain' },
+        { hdr: 'DA28', name: 'VSA / ABS Brake', group: 'Chassis' },
+        { hdr: 'DA26', name: 'TPMS', group: 'Chassis' },
+        { hdr: 'DA60', name: 'Instrument Cluster', group: 'Body' }
+      ],
+      powertrain: [
+        { hdr: '7E0', name: 'Engine (ECM)', group: 'Powertrain' },
+        { hdr: '7E1', name: 'Transmission (TCM)', group: 'Powertrain' },
+        { hdr: '7E2', name: 'Powertrain module 3', group: 'Powertrain' },
+        { hdr: '7E3', name: 'Powertrain module 4', group: 'Powertrain' },
+        { hdr: '7E4', name: 'Battery / HV Module', group: 'Battery' },
+        { hdr: '7E5', name: 'Powertrain module 6', group: 'Powertrain' },
+        { hdr: '7E6', name: 'Powertrain module 7', group: 'Powertrain' },
+        { hdr: '7E7', name: 'Powertrain module 8', group: 'Powertrain' }
+      ]
+    });
+    // Unknown makers: every standard OBD-II powertrain address instead of one maker's body addresses.
+    VEHICLE_TOPOLOGY_PROFILES.generic = VEHICLE_TOPOLOGY_PROFILES.powertrain;
+    const MAKE_FAMILY_RULES = [
+      ['nissan', /^(1N4|1N6|3N1|3N6|3PC|5N1|5N3|5N6|JN1|JN3|JN6|JN8|JNK|JNR|KNM)/],
+      ['toyota', /^(JT|4T|5T|2T|58A|6T1)/],
+      ['hyundai', /^(KM|KN|5NP|5NM|5XX|5XY|3KP|3H)/],
+      ['ford', /^(1F|2F|3F|1L|2L|3L|5L|MAJ|NM0|WF0|JM1|JM3|3MZ|3MV|4F2|4F4)/],
+      ['gm', /^(1G|2G|3G|KL|5GA|5GZ|6G)/],
+      ['stellantis', /^(1C|2C|3C|1J|1B|2B|3B|ZAC|ZFA|ZFB)/],
+      ['vag', /^(WVW|WV1|WV2|1VW|3VW|WAU|WA1|TRU|WUA|TMB|VSS)/],
+      ['legacy', /^(JF1|JF2|4S3|4S4)/],
+      ['e350', /^(WDD|WDB|WDC|W1K|W1N|W1V|4JG|55S)/]
+    ];
+    function makeFamilyFromVin(vin) {
+      const v = String(vin || '').toUpperCase();
+      if (v.length < 3) return '';
+      if (HONDA_FAMILY_WMI.some(w => v.startsWith(w)) || /^(1HG|2HG|3HG|2HK|5J6|5J8|5FN|5FP|7FA|19X|19U|JHM|JHL|JH4|SHH|SHS)/.test(v)) {
+        return carIs29Bit() ? 'honda29' : 'powertrain';
+      }
+      const hit = MAKE_FAMILY_RULES.find(([, re]) => re.test(v));
+      return hit ? hit[0] : '';
+    }
     const ECU_TOPOLOGY_TARGETS = VEHICLE_TOPOLOGY_PROFILES.generic;
     const LEARNED_TOPO_KEY = 'obd2_learned_topology_v1';
 
     function getTopologyForVehicle(vehicleId, vin) {
+      const v = vin || state.detectedVin || '';
+      const list = VEHICLE_TOPOLOGY_PROFILES[vehicleId] || VEHICLE_TOPOLOGY_PROFILES[makeFamilyFromVin(v)] || VEHICLE_TOPOLOGY_PROFILES.generic;
+      const out = list.map(m => ({ ...m, status: 'pending', part: '', dtcCount: 0 }));
+      // Modules this car answered before keep their results; new map entries still get probed (v5.8.7).
       try {
         const saved = JSON.parse(localStorage.getItem(LEARNED_TOPO_KEY) || '{}');
-        if (vin && Array.isArray(saved[vin]) && saved[vin].length) {
-          return saved[vin].map(m => ({ ...m }));
+        if (v && Array.isArray(saved[v])) {
+          saved[v].forEach(lm => {
+            const i = out.findIndex(m => m.hdr === lm.hdr);
+            if (i >= 0) out[i] = { ...out[i], ...lm, name: out[i].name, rx: out[i].rx };
+            else out.push({ ...lm });
+          });
         }
       } catch (e) {}
-      const list = VEHICLE_TOPOLOGY_PROFILES[vehicleId] || VEHICLE_TOPOLOGY_PROFILES.generic;
-      return list.map(m => ({ ...m, status: 'pending', part: '', dtcCount: 0 }));
+      return out;
     }
 
     function saveLearnedTopology(vin, modules) {
@@ -5464,9 +5592,13 @@
         }
 
         for (const ecu of state.topology) {
-          await setAdapterCanHeader(ecu.hdr, 1000);
-          const sess = await sendAdapterCmd('1001', 1200);
-          if (!/NO DATA|TIMEOUT|ERROR/i.test(sess)) {
+          await setAdapterCanHeader(ecu.hdr, 1000, moduleReplyId(ecu));
+          const dead = (r) => !r || /NO DATA|TIMEOUT|ERROR|CAN ERROR|\?/i.test(r);
+          let sess = await sendAdapterCmd('1001', 1200);
+          // Not every module speaks UDS (Nissan uses its own session 10C0); TesterPresent works on most.
+          if (dead(sess)) sess = await sendAdapterCmd('3E00', 800);
+          if (dead(sess)) sess = await sendAdapterCmd('10C0', 800);
+          if (!dead(sess)) {
             const partRaw = await sendAdapterCmd('22F187', 1200);
             const part = decodeF187Ascii(partRaw) || partRaw;
             const sw = await sendAdapterCmd('22F195', 1200);
@@ -7168,10 +7300,10 @@
     // Clickable Top-Left App Icon -> About Popup (v4.14.1)
     // -------------------------------------------------------------------------
     const APP_BUILD_INFO = {
-      version: 'v5.8.6',
-      date: '2026-12-10',
-      timestamp: '10:37:00 AM ET',
-      iso: '2026-12-10T10:35:00-05:00'
+      version: 'v5.8.7',
+      date: '2026-12-11',
+      timestamp: '7:45:00 PM ET',
+      iso: '2026-12-11T19:45:00-05:00'
     };
 
     function initAboutAppPopup() {
@@ -9336,7 +9468,7 @@
       <div class="rounded-xl bg-slate-900/90 border border-slate-800 divide-y divide-slate-800/80 text-xs">
         <div class="flex items-center justify-between px-3.5 py-2.5">
           <span class="text-slate-400">Version</span>
-          <span id="aboutVersionVal" class="font-mono font-semibold text-cyan-300">v5.8.6</span>
+          <span id="aboutVersionVal" class="font-mono font-semibold text-cyan-300">v5.8.7</span>
         </div>
         <div class="flex items-center justify-between px-3.5 py-2.5">
           <span class="text-slate-400">Build Date</span>
@@ -9995,6 +10127,22 @@
     }
     function shareOn() { const n = nativeObd(); try { return !!(n && n.hasTelemetryConsent && n.hasTelemetryConsent()); } catch (e) { return false; } }
     function setShare(yes) { const n = nativeObd(); try { if (n && n.setTelemetryConsent) n.setTelemetryConsent(!!yes); } catch (e) {} syncShareUi(); }
+    // v5.8.7: show whether drive summaries actually reach the server, so a silent failure is visible.
+    function renderShareStatus() {
+      const el = $('uxShareStatus'); if (!el) return;
+      const n = nativeObd();
+      if (!shareOn() || !n || typeof n.getTelemetryStatus !== 'function') { el.textContent = ''; return; }
+      let st = {}; try { st = JSON.parse(n.getTelemetryStatus() || '{}'); } catch (e) {}
+      const when = st.lastAt ? new Date(st.lastAt).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '';
+      const waiting = st.queued ? ` · ${st.queued} drive${st.queued === 1 ? '' : 's'} waiting to send` : '';
+      let msg;
+      if (!st.lastAt) msg = 'Last upload: none yet (sends after each drive)';
+      else if (st.lastCode >= 200 && st.lastCode < 300) msg = `Last upload: OK · ${when}`;
+      else if (st.lastCode === -1) msg = `Last upload failed: no connection · ${when} (will retry)`;
+      else msg = `Last upload failed: server said ${st.lastCode} · ${when}`;
+      el.textContent = msg + waiting;
+      el.className = 'text-[11px] pb-2 -mt-1 ' + (st.lastAt && !(st.lastCode >= 200 && st.lastCode < 300) ? 'text-amber-300' : 'text-slate-400');
+    }
     function syncShareUi() { ['uxShareChk', 'uxObShareChk'].forEach((id) => { if ($(id)) $(id).checked = shareOn(); }); }
     function initShare() {
       syncInstallId();
@@ -10005,7 +10153,13 @@
         row.className = 'flex items-center justify-between py-2 border-t border-slate-800 cursor-pointer';
         row.innerHTML = `<span><span class="block text-sm text-slate-200">Share anonymous car data</span><span class="block text-[11px] text-slate-400">One summary per drive: car model, sensor ranges, trouble codes. No location, no name, partial VIN only. Helps us spot common problems. Off unless you turn it on.</span></span><input id="uxShareChk" type="checkbox" class="w-5 h-5 accent-cyan-500 shrink-0 ml-3">`;
         card.appendChild(row);
-        $('uxShareChk').addEventListener('change', (e) => setShare(e.target.checked));
+        $('uxShareChk').addEventListener('change', (e) => { setShare(e.target.checked); renderShareStatus(); });
+        const stRow = document.createElement('div');
+        stRow.id = 'uxShareStatus';
+        stRow.className = 'text-[11px] text-slate-400 pb-2 -mt-1';
+        card.appendChild(stRow);
+        renderShareStatus();
+        document.addEventListener('visibilitychange', () => { if (!document.hidden) renderShareStatus(); });
         const delRow = document.createElement('div');
         delRow.className = 'flex items-center justify-between py-2 border-t border-slate-800';
         delRow.innerHTML = `<span><span class="block text-sm text-slate-200">Delete my shared data</span><span class="block text-[11px] text-slate-400">Removes all anonymous drive summaries, reports, and email settings stored on our server for this phone.</span></span><button id="uxDeleteDataBtn" type="button" class="px-3 py-1.5 rounded-lg bg-rose-950/70 hover:bg-rose-900/80 border border-rose-700/60 text-xs font-semibold text-rose-200 shrink-0 ml-3">Delete</button>`;

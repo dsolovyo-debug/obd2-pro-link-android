@@ -133,7 +133,7 @@ object AppConfig {
             wmi in setOf("1G1", "1GC", "1GN", "2G1", "3GC") -> "Chevrolet"
             wmi in setOf("1GT", "1GK") -> "GMC"
             wmi in setOf("1C4", "1J4", "1C6", "2C3", "3C6") -> "Jeep/Stellantis"
-            wmi in setOf("1N4", "3N1", "5N1", "JN1", "JN8") -> "Nissan"
+            wmi in setOf("1N4", "1N6", "3N1", "5N1", "JN1", "JN8", "KNM") -> "Nissan"
             wmi in setOf("JM1", "JM3", "3MZ") -> "Mazda"
             wmi in setOf("1VW", "3VW", "WVW", "WAU", "WA1") -> "VW/Audi"
             wmi in setOf("5YJ", "7SA", "XP7") -> "Tesla"
@@ -147,6 +147,13 @@ object AppConfig {
             v.startsWith("1HGCP") || v.startsWith("1HGCR") || v.startsWith("1HGCV") -> "Accord"
             v.startsWith("19XFB") || v.startsWith("2HGFB") || v.startsWith("2HGFC") || v.startsWith("19XFC") -> "Civic"
             v.startsWith("5J6RE") || v.startsWith("2HKRE") -> "CR-V"
+            // Nissan: model code is VIN characters 4-6 (Claude 2026-12-11, after a 2017 Rogue logged as "2017 Nissan")
+            make == "Nissan" && v.length >= 6 && v.substring(3, 6) in setOf("AT2", "AS5", "BT3") -> "Rogue"
+            make == "Nissan" && v.length >= 6 && v.substring(3, 6) == "BJ1" -> "Rogue Sport"
+            make == "Nissan" && v.length >= 6 && v.substring(3, 6) in setOf("AL3", "BL4", "CL4") -> "Altima"
+            make == "Nissan" && v.length >= 6 && v.substring(3, 6) in setOf("AB7", "BB7", "AB8") -> "Sentra"
+            make == "Nissan" && v.length >= 6 && v.substring(3, 6) == "AZ2" -> "Murano"
+            make == "Nissan" && v.length >= 6 && v.substring(3, 6) in setOf("DR2", "DR3") -> "Pathfinder"
             else -> ""
         }
         val label = listOf(yr, make, model).filter { it.isNotEmpty() }.joinToString(" ")
